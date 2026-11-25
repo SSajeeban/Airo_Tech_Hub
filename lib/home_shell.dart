@@ -540,7 +540,7 @@ class _HomeShellState extends State<HomeShell> {
             ],
           ),
         ),
-        body: pages[_index],
+        body: SafeArea(child: pages[_index]),
         floatingActionButton: _index == 0 ? _buildAiTeacherButton(teal) : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
@@ -668,6 +668,7 @@ class _HomeShellState extends State<HomeShell> {
       tooltip: _tr('Notifications'),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
+      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       onPressed: () => _showNotifications(notices, meetingNotifications),
       icon: Badge(
         isLabelVisible: notificationCount > 0,
@@ -690,6 +691,7 @@ class _HomeShellState extends State<HomeShell> {
           : (_tr('Switch to dark mode')),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
+      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       icon: Icon(
         dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
         size: 18,
@@ -1560,14 +1562,6 @@ class _HomeTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       children: [
-        Text(
-          member.name,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-          ).copyWith(color: colors.onSurface),
-        ),
-        const SizedBox(height: 12),
         Text(
           _tr('Notice board'),
           style: const TextStyle(

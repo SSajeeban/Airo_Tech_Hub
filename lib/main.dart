@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 
 import 'app_settings.dart';
 import 'phone_sign_in_screen.dart';
@@ -9,6 +11,9 @@ import 'mock_data.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   final prefs = await SharedPreferences.getInstance();
   final phone = prefs.getString('signed_in_phone');
   final member = phone == null ? null : MockDb.findMemberByPhone(phone);
