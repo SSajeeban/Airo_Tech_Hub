@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -116,17 +117,27 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
   String get _fingerprintKey => 'member_${widget.member.id}_fingerprint';
+  String get _vibrationKey => 'member_${widget.member.id}_vibration';
+  int _vibrationLevel = 2;
+
+  void _haptic() {
+    if (_vibrationLevel == 1) HapticFeedback.lightImpact();
+    if (_vibrationLevel == 2) HapticFeedback.mediumImpact();
+    if (_vibrationLevel == 3) HapticFeedback.heavyImpact();
+  }
   String get _securityKey => 'member_${widget.member.id}_security';
 
   Future<void> _loadFingerprintSetting() async {
     try {
       final preferences = await SharedPreferences.getInstance();
       final enabled = preferences.getBool(_fingerprintKey) ?? false;
+      final vibration = preferences.getInt('${_vibrationKey}_level') ?? 2;
       if (!mounted) return;
       final type = await _lockStore.loadType();
       if (!mounted) return;
       setState(() {
         _fingerprintEnabled = enabled;
+        _vibrationLevel = vibration;
         _lockType = type;
         _securityEnabled = type != LockType.none;
       });
@@ -1088,6 +1099,25 @@ class _HomeShellState extends State<HomeShell> {
                       },
                     ),
                   ],
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.vibration),
+                  title: Text(_tr('Vibration')),
+                  subtitle: Slider(
+                    min: 0,
+                    max: 3,
+                    divisions: 3,
+                    value: _vibrationLevel.toDouble(),
+                    label: ['Off', 'Light', 'Medium', 'Strong'][_vibrationLevel],
+                    onChanged: (v) async {
+                      setLocal(() {});
+                      setState(() => _vibrationLevel = v.round());
+                      final p = await SharedPreferences.getInstance();
+                      await p.setInt('${_vibrationKey}_level', v.round());
+                      _haptic();
+                    },
+                  ),
                 ),
               ],
             ),
