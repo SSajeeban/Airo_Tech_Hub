@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
@@ -11,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
+
 import 'app_lock.dart';
 
 import 'admin/core/constants/app_colors.dart';
@@ -51,7 +51,16 @@ class _HomeShellState extends State<HomeShell> {
   String? _memberImage;
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
-  static const List<String> _extraFields = ['email', 'dob', 'gender', 'address', 'bio', 'parentName', 'parentPhone', 'school'];
+  static const List<String> _extraFields = [
+    'email',
+    'dob',
+    'gender',
+    'address',
+    'bio',
+    'parentName',
+    'parentPhone',
+    'school',
+  ];
   final Map<String, String> _extra = {};
   Timer? _timer;
   String _currentTime = '';
@@ -116,7 +125,6 @@ class _HomeShellState extends State<HomeShell> {
       }
     }
   }
-  String get _fingerprintKey => 'member_${widget.member.id}_fingerprint';
   String get _vibrationKey => 'member_${widget.member.id}_vibration';
   int _vibrationLevel = 2;
 
@@ -127,6 +135,7 @@ class _HomeShellState extends State<HomeShell> {
   }
   String get _securityKey => 'member_${widget.member.id}_security';
 
+  String get _fingerprintKey => 'member_${widget.member.id}_fingerprint';
   Future<void> _loadFingerprintSetting() async {
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -144,8 +153,10 @@ class _HomeShellState extends State<HomeShell> {
     } catch (_) {}
   }
 
-
-  Future<bool> _authenticate(String reason, {bool biometricOnly = false}) async {
+  Future<bool> _authenticate(
+    String reason, {
+    bool biometricOnly = false,
+  }) async {
     try {
       final supported = await _auth.isDeviceSupported();
       if (!supported) return false;
@@ -159,7 +170,10 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Future<bool> _toggleFingerprint(bool value) async {
-    final ok = await _authenticate(value ? 'Turn on fingerprint lock' : 'Turn off fingerprint lock', biometricOnly: true);
+    final ok = await _authenticate(
+      value ? 'Turn on fingerprint lock' : 'Turn off fingerprint lock',
+      biometricOnly: true,
+    );
     if (!ok) return false;
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -170,21 +184,6 @@ class _HomeShellState extends State<HomeShell> {
     if (mounted) setState(() => _fingerprintEnabled = value);
     return true;
   }
-
-
-  Future<bool> _toggleSecurity(bool value) async {
-    final ok = await _authenticate(value ? 'Turn on app security' : 'Turn off app security');
-    if (!ok) return false;
-    try {
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.setBool(_securityKey, value);
-    } catch (_) {
-      return false;
-    }
-    if (mounted) setState(() => _securityEnabled = value);
-    return true;
-  }
-
 
   Future<void> _startLockCheck() async {
     await _loadFingerprintSetting();
@@ -215,8 +214,6 @@ class _HomeShellState extends State<HomeShell> {
       if (type == LockType.none) _fingerprintEnabled = false;
     });
   }
-
-
 
   @override
   void dispose() {
@@ -273,11 +270,12 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     const navy = Color(0xFF1F2A5A);
     const teal = Color(0xFF1B9A85);
-    final isWide = MediaQuery.of(context).size.width >= 800;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 800;
     final notices = MockDb.notices
         .where((notice) => notice.groupId == widget.group.id)
         .toList();
-    
+
     final isDark = _isDarkMode;
     final theme = ThemeData(
       brightness: isDark ? Brightness.dark : Brightness.light,
@@ -401,17 +399,31 @@ class _HomeShellState extends State<HomeShell> {
           ),
           titleSpacing: 0,
           title: Image.asset(
-                  _isDarkMode
-                      ? 'assets/images/logo_dark.png'
-                      : 'assets/images/logo.png',
-                  height: 28,
-                  errorBuilder: (_, _, _) => Text(widget.group.name),
+            _isDarkMode
+                ? 'assets/images/logo_dark.png'
+                : 'assets/images/logo.png',
+            width: screenWidth < 420
+                ? (screenWidth * 0.28).clamp(76.0, 112.0)
+                : null,
+            height: screenWidth >= 420 ? 28 : 22,
+            errorBuilder: (_, _, _) => SizedBox(
+              width: screenWidth < 420 ? (screenWidth * 0.28) : null,
+              child: Text(
+                widget.group.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
           actions: [
-            _buildCompactClock(),
+            if (MediaQuery.sizeOf(context).width >= 420) _buildCompactClock(),
             _buildNotificationButton(notices),
-            _buildThemeButton(),
-            _buildLanguageToggle(teal),
+            if (MediaQuery.sizeOf(context).width < 420)
+              _buildCompactSettingsMenu(teal)
+            else ...[
+              _buildThemeButton(),
+              _buildLanguageToggle(teal),
+            ],
             const SizedBox(width: 4),
             _buildProfileAvatar(teal),
             const SizedBox(width: 8),
@@ -501,18 +513,15 @@ class _HomeShellState extends State<HomeShell> {
                 ),
                 title: Text(
                   _tr('My Attendance'),
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface,
-                  ),
+                  style: TextStyle(color: theme.colorScheme.onSurface),
                 ),
                 onTap: () {
                   final navigator = Navigator.of(context);
                   navigator.pop();
                   navigator.push(
                     MaterialPageRoute(
-                      builder: (_) => AttendanceScreen(
-                        groupName: widget.group.name,
-                      ),
+                      builder: (_) =>
+                          AttendanceScreen(groupName: widget.group.name),
                     ),
                   );
                 },
@@ -581,6 +590,9 @@ class _HomeShellState extends State<HomeShell> {
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
+          labelBehavior: MediaQuery.sizeOf(context).width < 400
+              ? NavigationDestinationLabelBehavior.alwaysHide
+              : NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (i) => setState(() => _index = i),
           destinations: [
             NavigationDestination(
@@ -660,15 +672,6 @@ class _HomeShellState extends State<HomeShell> {
           const SizedBox(width: 10),
           _buildThemeButton(foreground: foreground),
           const SizedBox(width: 14),
-          Text(
-            _memberName,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-              color: _isDarkMode ? Colors.white : const Color(0xFF1F2A5A),
-            ),
-          ),
-          const SizedBox(width: 8),
           _buildProfileAvatar(teal),
         ],
       ),
@@ -739,6 +742,62 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Widget _buildCompactSettingsMenu(Color teal) {
+    return PopupMenuButton<String>(
+      key: const ValueKey('member-compact-settings'),
+      tooltip: _tr('Settings'),
+      icon: const Icon(Icons.tune_rounded),
+      onSelected: (value) {
+        if (value == 'theme') {
+          setState(() => AppSettings.instance.toggleTheme());
+        } else {
+          setState(() => AppSettings.instance.setLanguage(value));
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'theme',
+          child: Row(
+            children: [
+              Icon(
+                _isDarkMode
+                    ? Icons.light_mode_outlined
+                    : Icons.dark_mode_outlined,
+                color: teal,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                _isDarkMode
+                    ? _tr('Switch to light mode')
+                    : _tr('Switch to dark mode'),
+              ),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        for (final (language, label) in [
+          ('English', 'EN'),
+          ('Tamil', 'த'),
+          ('Sinhala', 'සි'),
+        ])
+          PopupMenuItem(
+            value: language,
+            child: Row(
+              children: [
+                SizedBox(width: 24, child: Text(label)),
+                const SizedBox(width: 12),
+                Text(language),
+                if (_language == language) ...[
+                  const Spacer(),
+                  const Icon(Icons.check, size: 18),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   void _showNotifications(
     List<Notice> notices,
     List<MockMeetingNotification> meetingNotifications,
@@ -758,8 +817,8 @@ class _HomeShellState extends State<HomeShell> {
               ? Text(
                   _tr('You are all caught up. There are no notifications yet.'),
                 )
-              : SizedBox(
-                  width: 360,
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 360),
                   child: ListView(
                     shrinkWrap: true,
                     children: [
@@ -997,46 +1056,45 @@ class _HomeShellState extends State<HomeShell> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_tr('Personal details')),
-        content: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              radius: 36,
-              backgroundColor: const Color(0xFF1B9A85),
-              backgroundImage: _memberImage != null
-                  ? MemoryImage(base64Decode(_memberImage!))
-                  : null,
-              child: _memberImage == null
-                  ? Text(
-                      initial,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 28,
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _profileDetail(_tr('Name'), _memberName),
-                  const SizedBox(height: 12),
-                  _profileDetail(_tr('Phone'), _memberPhone),
-                  const SizedBox(height: 12),
-                  _profileDetail(
-                    _tr('Group'),
-                    widget.group.name,
-                  ),
-                ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 36,
+                backgroundColor: const Color(0xFF1B9A85),
+                backgroundImage: _memberImage != null
+                    ? MemoryImage(base64Decode(_memberImage!))
+                    : null,
+                child: _memberImage == null
+                    ? Text(
+                        initial,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 28,
+                        ),
+                      )
+                    : null,
               ),
-            ),
-          ],
-        )),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _profileDetail(_tr('Name'), _memberName),
+                    const SizedBox(height: 12),
+                    _profileDetail(_tr('Phone'), _memberPhone),
+                    const SizedBox(height: 12),
+                    _profileDetail(_tr('Group'), widget.group.name),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -1093,10 +1151,12 @@ class _HomeShellState extends State<HomeShell> {
                       contentPadding: EdgeInsets.zero,
                       title: Text(_tr('Fingerprint')),
                       value: _fingerprintEnabled,
-                      onChanged: !_securityEnabled ? null : (v) async {
-                        await _toggleFingerprint(v);
-                        setLocal(() {});
-                      },
+                      onChanged: !_securityEnabled
+                          ? null
+                          : (v) async {
+                              await _toggleFingerprint(v);
+                              setLocal(() {});
+                            },
                     ),
                   ],
                 ),
@@ -1149,7 +1209,8 @@ class _HomeShellState extends State<HomeShell> {
     _nameController.text = _memberName;
     _phoneController.text = _memberPhone;
     final extraCtrls = <String, TextEditingController>{
-      for (final k in _extraFields) k: TextEditingController(text: _extra[k] ?? ''),
+      for (final k in _extraFields)
+        k: TextEditingController(text: _extra[k] ?? ''),
     };
     final formKey = GlobalKey<FormState>();
     String? tempImage = _memberImage;
@@ -1324,7 +1385,11 @@ class _HomeShellState extends State<HomeShell> {
             _memberName = name;
             _memberPhone = phone;
             _memberImage = tempImage;
-            _extra..clear()..addAll({for (final k in _extraFields) k: extraCtrls[k]!.text.trim()});
+            _extra
+              ..clear()
+              ..addAll({
+                for (final k in _extraFields) k: extraCtrls[k]!.text.trim(),
+              });
           });
         }
       } catch (error) {
@@ -1337,24 +1402,92 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  List<Widget> _buildExtraFields(Map<String, TextEditingController> c, StateSetter setS) {
+  List<Widget> _buildExtraFields(
+    Map<String, TextEditingController> c,
+    StateSetter setS,
+  ) {
     return [
       const SizedBox(height: 8),
-      TextFormField(controller: c['email'], keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: _tr('Email (optional)')), validator: (v) => (v == null || v.trim().isEmpty || v.contains('@')) ? null : 'Enter a valid email'),
+      TextFormField(
+        controller: c['email'],
+        keyboardType: TextInputType.emailAddress,
+        decoration: InputDecoration(labelText: _tr('Email (optional)')),
+        validator: (v) => (v == null || v.trim().isEmpty || v.contains('@'))
+            ? null
+            : 'Enter a valid email',
+      ),
       const SizedBox(height: 8),
-      TextFormField(controller: c['dob'], readOnly: true, decoration: InputDecoration(labelText: _tr('Date of birth'), suffixIcon: const Icon(Icons.calendar_today, size: 18)), onTap: () async { final d = await showDatePicker(context: context, initialDate: DateTime(2010), firstDate: DateTime(1950), lastDate: DateTime.now()); if (d != null) { c['dob']!.text = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'; setS(() {}); } }),
+      TextFormField(
+        controller: c['dob'],
+        readOnly: true,
+        decoration: InputDecoration(
+          labelText: _tr('Date of birth'),
+          suffixIcon: const Icon(Icons.calendar_today, size: 18),
+        ),
+        onTap: () async {
+          final d = await showDatePicker(
+            context: context,
+            initialDate: DateTime(2010),
+            firstDate: DateTime(1950),
+            lastDate: DateTime.now(),
+          );
+          if (d != null) {
+            c['dob']!.text =
+                '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+            setS(() {});
+          }
+        },
+      ),
       const SizedBox(height: 8),
-      DropdownButtonFormField<String>(initialValue: ['Male', 'Female', 'Other'].contains(c['gender']!.text) ? c['gender']!.text : null, decoration: InputDecoration(labelText: _tr('Gender (optional)')), items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(), onChanged: (v) { c['gender']!.text = v ?? ''; setS(() {}); }),
+      DropdownButtonFormField<String>(
+        initialValue: ['Male', 'Female', 'Other'].contains(c['gender']!.text)
+            ? c['gender']!.text
+            : null,
+        decoration: InputDecoration(labelText: _tr('Gender (optional)')),
+        items: [
+          'Male',
+          'Female',
+          'Other',
+        ].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+        onChanged: (v) {
+          c['gender']!.text = v ?? '';
+          setS(() {});
+        },
+      ),
       const SizedBox(height: 8),
-      TextFormField(controller: c['address'], decoration: InputDecoration(labelText: _tr('Address / City'))),
+      TextFormField(
+        controller: c['address'],
+        decoration: InputDecoration(labelText: _tr('Address / City')),
+      ),
       const SizedBox(height: 8),
-      TextFormField(controller: c['bio'], maxLines: 2, maxLength: 120, decoration: InputDecoration(labelText: _tr('About me'))),
+      TextFormField(
+        controller: c['bio'],
+        maxLines: 2,
+        maxLength: 120,
+        decoration: InputDecoration(labelText: _tr('About me')),
+      ),
       const SizedBox(height: 8),
-      TextFormField(controller: c['parentName'], decoration: InputDecoration(labelText: _tr('Parent / Guardian name'))),
+      TextFormField(
+        controller: c['parentName'],
+        decoration: InputDecoration(labelText: _tr('Parent / Guardian name')),
+      ),
       const SizedBox(height: 8),
-      TextFormField(controller: c['parentPhone'], keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: _tr('Parent / Guardian phone')), validator: (v) => (v == null || v.trim().isEmpty || RegExp(r'^0\d{9}$').hasMatch(v.trim())) ? null : 'Enter 10 digits starting with 0'),
+      TextFormField(
+        controller: c['parentPhone'],
+        keyboardType: TextInputType.phone,
+        decoration: InputDecoration(labelText: _tr('Parent / Guardian phone')),
+        validator: (v) =>
+            (v == null ||
+                v.trim().isEmpty ||
+                RegExp(r'^0\d{9}$').hasMatch(v.trim()))
+            ? null
+            : 'Enter 10 digits starting with 0',
+      ),
       const SizedBox(height: 8),
-      TextFormField(controller: c['school'], decoration: InputDecoration(labelText: _tr('School name'))),
+      TextFormField(
+        controller: c['school'],
+        decoration: InputDecoration(labelText: _tr('School name')),
+      ),
     ];
   }
 
@@ -1397,8 +1530,9 @@ class _HomeShellState extends State<HomeShell> {
                           builder: (_) => _CropScreen(imageBytes: bytes),
                         ),
                       );
-                      if (cropped != null)
+                      if (cropped != null) {
                         onImageSelected(base64Encode(cropped));
+                      }
                     }
                   } catch (e) {
                     if (mounted) {
@@ -1663,11 +1797,7 @@ class _HomeTab extends StatelessWidget {
         const SizedBox(height: 20),
         Material(
           color: Colors.transparent,
-          child: TimetableBoard(
-            group: group,
-            member: member,
-            isDark: isDark,
-          ),
+          child: TimetableBoard(group: group, member: member, isDark: isDark),
         ),
         const SizedBox(height: 20),
         Container(
@@ -1739,8 +1869,11 @@ class _UsageRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
                 label,
