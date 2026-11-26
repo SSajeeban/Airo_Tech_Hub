@@ -55,7 +55,7 @@ class PortalScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Image.asset(
-                          'assets/images/logo.png',
+                          Theme.of(context).brightness == Brightness.dark ? 'assets/images/logo_dark.png' : 'assets/images/logo.png',
                           width: 100,
                           height: 48,
                           fit: BoxFit.contain,
