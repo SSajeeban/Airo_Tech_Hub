@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:vibration/vibration.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -12,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'app_lock.dart';
+import 'haptics.dart';
 
 import 'admin/core/constants/app_colors.dart';
 import 'admin/core/constants/app_icons.dart';
@@ -129,9 +131,9 @@ class _HomeShellState extends State<HomeShell> {
   int _vibrationLevel = 2;
 
   void _haptic() {
-    if (_vibrationLevel == 1) HapticFeedback.lightImpact();
-    if (_vibrationLevel == 2) HapticFeedback.mediumImpact();
-    if (_vibrationLevel == 3) HapticFeedback.heavyImpact();
+    if (_vibrationLevel == 1) Vibration.vibrate(duration: 20, amplitude: 60);
+    if (_vibrationLevel == 2) Vibration.vibrate(duration: 50, amplitude: 150);
+    if (_vibrationLevel == 3) Vibration.vibrate(duration: 100, amplitude: 255);
   }
   String get _securityKey => 'member_${widget.member.id}_security';
 
@@ -147,6 +149,7 @@ class _HomeShellState extends State<HomeShell> {
       setState(() {
         _fingerprintEnabled = enabled;
         _vibrationLevel = vibration;
+        AppHaptics.level = vibration;
         _lockType = type;
         _securityEnabled = type != LockType.none;
       });
@@ -160,10 +163,12 @@ class _HomeShellState extends State<HomeShell> {
     try {
       final supported = await _auth.isDeviceSupported();
       if (!supported) return false;
-      return await _auth.authenticate(
+      final ok = await _auth.authenticate(
         localizedReason: reason,
         biometricOnly: biometricOnly,
       );
+      AppHaptics.tap();
+      return ok;
     } catch (_) {
       return false;
     }
@@ -1173,6 +1178,7 @@ class _HomeShellState extends State<HomeShell> {
                     onChanged: (v) async {
                       setLocal(() {});
                       setState(() => _vibrationLevel = v.round());
+                      AppHaptics.level = v.round();
                       final p = await SharedPreferences.getInstance();
                       await p.setInt('${_vibrationKey}_level', v.round());
                       _haptic();

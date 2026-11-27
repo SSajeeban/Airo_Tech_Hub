@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 
 import 'app_settings.dart';
+import 'haptics.dart';
 import 'phone_sign_in_screen.dart';
 import 'portal_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,7 @@ class AiroApp extends StatelessWidget {
       listenable: AppSettings.instance,
       builder: (context, _) => MaterialApp(
         title: 'Airo Techhub',
+        builder: (context, child) => Listener(onPointerDown: (_) => AppHaptics.tap(), child: SafeArea(top: false, child: child ?? const SizedBox.shrink())),
         debugShowCheckedModeBanner: false,
         themeMode: AppSettings.instance.themeMode,
         theme: ThemeData(
