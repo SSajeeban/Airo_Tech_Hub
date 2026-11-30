@@ -11,6 +11,8 @@ class MemberChatMessage {
   final String content;
   final ChatMessageType type;
   final DateTime sentAt;
+  final Uint8List? attachmentBytes;
+  final String? fileName;
 
   const MemberChatMessage({
     required this.id,
@@ -21,6 +23,8 @@ class MemberChatMessage {
     required this.content,
     required this.type,
     required this.sentAt,
+    this.attachmentBytes,
+    this.fileName,
   });
 }
 
@@ -59,6 +63,43 @@ class MockChatStore extends ChangeNotifier {
               message.conversationId == conversationId,
         )
         .toList();
+  }
+
+  void sendAttachment({
+    required int groupId,
+    required int senderId,
+    required String senderName,
+    required String conversationId,
+    required String fileName,
+    required Uint8List bytes,
+    required ChatMessageType type,
+  }) {
+    if (bytes.isEmpty || fileName.trim().isEmpty) return;
+
+    if (type == ChatMessageType.text) {
+      throw ArgumentError('Invalid attachment type');
+    }
+
+    if (bytes.length > 10 * 1024 * 1024) {
+      throw ArgumentError('Attachment exceeds 10 MB');
+    }
+
+    _messages.add(
+      MemberChatMessage(
+        id: 'message_${_nextId++}',
+        groupId: groupId,
+        senderId: senderId,
+        senderName: senderName,
+        conversationId: conversationId,
+        content: fileName,
+        type: type,
+        sentAt: DateTime.now(),
+        attachmentBytes: Uint8List.fromList(bytes),
+        fileName: fileName,
+      ),
+    );
+
+    notifyListeners();
   }
 
   void sendText({
