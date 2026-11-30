@@ -1,3 +1,4 @@
+import '../services/auth_service.dart' as auth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +6,8 @@ import 'core/providers/app_providers.dart';
 import 'core/routes/app_router.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
+import 'models/user_session.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 void main() {
   runApp(const AdminEntry());
@@ -18,7 +21,36 @@ class AdminEntry extends StatefulWidget {
 }
 
 class _AdminEntryState extends State<AdminEntry> {
-  late final Future<StorageService> _init = StorageService.init();
+  late final Future<StorageService> _init = _prepare();
+
+  Future<StorageService> _prepare() async {
+    final storage = await StorageService.init();
+    final user = FirebaseAuth.instance.currentUser;
+    var isAdmin = false;
+    if (user != null && user.emailVerified) {
+      try {
+        isAdmin = await auth.AuthService.instance.roleFor(user.email ?? "") == auth.UserRole.admin;
+      } catch (_) {
+        // Role could not be checked, so no admin session.
+      }
+    }
+    if (!isAdmin) await storage.clearSession();
+    if (user != null && isAdmin) {
+      final email = user.email ?? "";
+      await storage.saveSession(
+        UserSession(
+          token: "firebase_session",
+          user: UserProfile(
+            id: user.uid,
+            email: email,
+            displayName: email.split("@").first,
+            role: UserRole.subscriber,
+          ),
+        ),
+      );
+    }
+    return storage;
+  }
 
   @override
   Widget build(BuildContext context) {

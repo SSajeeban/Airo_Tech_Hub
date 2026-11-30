@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "391571960833",
+    "project_id": "airo-tech-hub-26a1e",
+    "storage_bucket": "airo-tech-hub-26a1e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:391571960833:android:8474bd54d396237c60bc00",
+        "android_client_info": {
+          "package_name": "com.example.invetory_system"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBHhigg1lPnv-3gakxZvhmpgEEIW97DV5w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,17 +1,28 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'services/auth_service.dart' as auth;
+import 'services/member_service.dart';
 
 import 'app_settings.dart';
-import 'phone_sign_in_screen.dart';
-import 'portal_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'haptics.dart';
+import 'admin/admin_entry.dart' show AdminEntry;
 import 'application_screen.dart';
 import 'mock_data.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final phone = prefs.getString('signed_in_phone');
-  final member = phone == null ? null : MockDb.findMemberByPhone(phone);
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  final email = FirebaseAuth.instance.currentUser?.email;
+  Member? member;
+  if (email != null) {
+    try {
+      if (await auth.AuthService.instance.roleFor(email) == auth.UserRole.member) member = await loadMember(email);
+    } catch (_) {}
+  }
   runApp(AiroApp(startMember: member));
 }
 
@@ -26,6 +37,7 @@ class AiroApp extends StatelessWidget {
       listenable: AppSettings.instance,
       builder: (context, _) => MaterialApp(
         title: 'Airo Techhub',
+        builder: (context, child) => Listener(onPointerDown: (_) => AppHaptics.tap(), child: SafeArea(top: false, child: child ?? const SizedBox.shrink())),
         debugShowCheckedModeBanner: false,
         themeMode: AppSettings.instance.themeMode,
         theme: ThemeData(
@@ -41,7 +53,7 @@ class AiroApp extends StatelessWidget {
         ),
         home: startMember != null
             ? ApplicationScreen(member: startMember!)
-            : const PortalScreen(memberPage: PhoneSignInScreen()),
+            : const AdminEntry(),
       ),
     );
   }

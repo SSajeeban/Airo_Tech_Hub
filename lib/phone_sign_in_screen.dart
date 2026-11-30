@@ -134,7 +134,7 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
                     children: [
                       Center(
                         child: Image.asset(
-                          'assets/images/logo.png',
+                          Theme.of(context).brightness == Brightness.dark ? 'assets/images/logo_dark.png' : 'assets/images/logo.png',
                           height: compactHeight ? 48 : 84,
                           fit: BoxFit.contain,
                         ),

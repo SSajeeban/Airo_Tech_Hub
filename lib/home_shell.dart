@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:vibration/vibration.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'app_lock.dart';
+import 'haptics.dart';
 
 import 'admin/core/constants/app_icons.dart';
 import 'admin/core/providers/app_providers.dart';
@@ -119,17 +122,29 @@ class _HomeShellState extends State<HomeShell> {
       }
     }
   }
+  String get _vibrationKey => 'member_${widget.member.id}_vibration';
+  int _vibrationLevel = 2;
+
+  void _haptic() {
+    if (_vibrationLevel == 1) Vibration.vibrate(duration: 20, amplitude: 60);
+    if (_vibrationLevel == 2) Vibration.vibrate(duration: 50, amplitude: 150);
+    if (_vibrationLevel == 3) Vibration.vibrate(duration: 100, amplitude: 255);
+  }
+  String get _securityKey => 'member_${widget.member.id}_security';
 
   String get _fingerprintKey => 'member_${widget.member.id}_fingerprint';
   Future<void> _loadFingerprintSetting() async {
     try {
       final preferences = await SharedPreferences.getInstance();
       final enabled = preferences.getBool(_fingerprintKey) ?? false;
+      final vibration = preferences.getInt('${_vibrationKey}_level') ?? 2;
       if (!mounted) return;
       final type = await _lockStore.loadType();
       if (!mounted) return;
       setState(() {
         _fingerprintEnabled = enabled;
+        _vibrationLevel = vibration;
+        AppHaptics.level = vibration;
         _lockType = type;
         _securityEnabled = type != LockType.none;
       });
@@ -143,10 +158,12 @@ class _HomeShellState extends State<HomeShell> {
     try {
       final supported = await _auth.isDeviceSupported();
       if (!supported) return false;
-      return await _auth.authenticate(
+      final ok = await _auth.authenticate(
         localizedReason: reason,
         biometricOnly: biometricOnly,
       );
+      AppHaptics.tap();
+      return ok;
     } catch (_) {
       return false;
     }
@@ -537,6 +554,7 @@ class _HomeShellState extends State<HomeShell> {
       tooltip: _tr('Notifications'),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
+      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       onPressed: () => _showNotifications(notices, meetingNotifications),
       icon: Badge(
         isLabelVisible: notificationCount > 0,
@@ -559,6 +577,7 @@ class _HomeShellState extends State<HomeShell> {
           : (_tr('Switch to dark mode')),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
+      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       icon: Icon(
         dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
         size: 18,
@@ -1025,6 +1044,26 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ],
                 ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.vibration),
+                  title: Text(_tr('Vibration')),
+                  subtitle: Slider(
+                    min: 0,
+                    max: 3,
+                    divisions: 3,
+                    value: _vibrationLevel.toDouble(),
+                    label: ['Off', 'Light', 'Medium', 'Strong'][_vibrationLevel],
+                    onChanged: (v) async {
+                      setLocal(() {});
+                      setState(() => _vibrationLevel = v.round());
+                      AppHaptics.level = v.round();
+                      final p = await SharedPreferences.getInstance();
+                      await p.setInt('${_vibrationKey}_level', v.round());
+                      _haptic();
+                    },
+                  ),
+                ),
               ],
             ),
           ),
@@ -1438,14 +1477,6 @@ class _HomeTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       children: [
-        Text(
-          member.name,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-          ).copyWith(color: colors.onSurface),
-        ),
-        const SizedBox(height: 12),
         Text(
           _tr('Notice board'),
           style: const TextStyle(

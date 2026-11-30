@@ -390,6 +390,14 @@ class _MainShellState extends ConsumerState<MainShell> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.how_to_reg_outlined),
+              title: Text(_adminText(currentLang, 'Requests', 'கோரிக்கைகள்', 'ඉල්ලීම්')),
+              onTap: () {
+                Navigator.pop(context);
+                context.push('/app/requests');
+              },
+            ),
+            ListTile(
               leading: const Icon(
                 Icons.payment_outlined,
                 color: AppColors.brandBlue,

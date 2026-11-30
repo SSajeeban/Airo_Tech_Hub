@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+import '../providers/app_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +19,7 @@ import '../../features/members/screens/members_screen.dart';
 import '../../features/members/screens/member_form_screen.dart';
 import '../../features/members/screens/member_detail_screen.dart';
 import '../../features/notices/screens/notices_screen.dart';
+import '../../features/requests/screens/requests_screen.dart';
 import '../../features/payments/screens/payments_screen.dart';
 import '../../features/ai_teacher/screens/ai_teacher_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
@@ -25,7 +28,13 @@ import '../../models/app_models.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/app',
+    redirect: (context, state) {
+      if (!state.uri.path.startsWith('/app')) return null;
+      final signedIn = FirebaseAuth.instance.currentUser != null;
+      final session = ref.read(sessionProvider);
+      return signedIn && session?.token == 'firebase_session' ? null : '/';
+    },
     routes: [
       // Auth Routes - Login is the initial main page
       GoRoute(path: '/', builder: (context, state) => const LoginScreen()),
@@ -123,6 +132,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // Standalone Workspace Detail Routes
+      GoRoute(
+        path: '/app/requests',
+        builder: (context, state) => const RequestsScreen(),
+      ),
       GoRoute(
         path: '/app/notices',
         builder: (context, state) => const NoticesScreen(),

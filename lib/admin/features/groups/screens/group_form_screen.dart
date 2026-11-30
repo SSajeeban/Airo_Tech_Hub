@@ -5,7 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../models/app_models.dart';
+import '../../../models/app_models.dart'; import '../../../../services/group_service.dart';
 
 class GroupFormScreen extends ConsumerStatefulWidget {
   const GroupFormScreen({super.key, this.group});
@@ -59,7 +59,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     });
   }
 
-  void _saveGroup(String language) {
+  Future<void> _saveGroup(String language) async {
     final name = _nameController.text.trim();
     if (name.length < 2 || name.length > 120) {
       setState(() {
@@ -99,7 +99,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       customFields: customFields,
     );
 
-    ref.read(groupsProvider.notifier).update((groups) {
+    try { await saveGroup(updatedGroup); } catch (e) { debugPrint("Save group: $e"); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Could not save the group. Try again."))); return; } if (!mounted) return; ref.read(groupsProvider.notifier).update((groups) {
       if (existing == null) return [updatedGroup, ...groups];
       return [
         for (final group in groups)
