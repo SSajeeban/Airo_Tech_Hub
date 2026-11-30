@@ -1,82 +1,145 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'admin/admin_entry.dart';
-import 'admin/features/ai_teacher/screens/ai_teacher_entry.dart';
 import 'app_settings.dart';
+import 'services/auth_service.dart';
+import 'admin/admin_entry.dart';
 
-class PortalScreen extends StatelessWidget {
+class PortalScreen extends StatefulWidget {
   final Widget memberPage;
 
   const PortalScreen({super.key, required this.memberPage});
 
-  void _openMember(BuildContext context) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => memberPage));
+  @override
+  State<PortalScreen> createState() => _PortalScreenState();
+}
+
+class _PortalScreenState extends State<PortalScreen> {
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+
+  bool _obscure = true;
+  bool _createMode = false;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
   }
 
-  void _openAdmin(BuildContext context) {
-    Navigator.push(
+  void _message(String english) {
+    ScaffoldMessenger.of(
       context,
-      MaterialPageRoute(builder: (_) => const AdminEntry()),
-    );
+    ).showSnackBar(SnackBar(content: Text(tr(english))));
   }
 
-  void _openAiAssistant(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AiTeacherEntry(onExit: () => Navigator.pop(context)),
-      ),
-    );
+  Future<void> _submit() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || !email.contains('@')) {
+      _message('Enter a valid email');
+      return;
+    }
+    if (password.length < 6) {
+      _message('Password must be at least 6 characters');
+      return;
+    }
+    if (_createMode && _confirmController.text != password) {
+      _message('Passwords do not match');
+      return;
+    }
+    // Firebase Auth will be connected in the next part.
+    if (_createMode) {
+      _message("Login is not connected yet");
+      return;
+    }
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final role = await AuthService.instance.signIn(email, password);
+      if (!mounted) return;
+      if (role == UserRole.member) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => widget.memberPage));
+      } else {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AdminEntry()));
+      }
+    } on AuthFailure catch (e) {
+      if (mounted) _message(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    if (_busy) return;
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      _message('Enter a valid email');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await AuthService.instance.resetPassword(email);
+      if (mounted) _message('If this email has an account, a reset link was sent.');
+    } on AuthFailure catch (e) {
+      if (mounted) _message(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _setMode(bool create) {
+    setState(() {
+      _createMode = create;
+      _confirmController.clear();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    const teal = Color(0xFF1B9A85);
-    const outer = Colors.white;
-    const ink = Color(0xFF1F2937);
-    const muted = Color(0xFF64748B);
+    return ListenableBuilder(
+      listenable: AppSettings.instance,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+        const teal = Color(0xFF1B9A85);
 
-    return Scaffold(
-      backgroundColor: outer,
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 48,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Center(
-              child: Text(
-                '© ${DateTime.now().year} Airo Techhub',
-                key: const ValueKey('portal-footer'),
-                style: const TextStyle(
-                  color: Color(0xFF64748B),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+        return Scaffold(
+          backgroundColor: scheme.surface,
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Center(
+                  child: Text(
+                    '© ${DateTime.now().year} Airo Techhub',
+                    key: const ValueKey('portal-footer'),
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final panelHeight = constraints.maxHeight > 120
-                ? constraints.maxHeight - 56
-                : constraints.maxHeight;
-
-            return SingleChildScrollView(
+          body: SafeArea(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(14, 40, 14, 16),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 560,
-                    minHeight: panelHeight,
-                  ),
+                  constraints: const BoxConstraints(maxWidth: 460),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
@@ -85,7 +148,9 @@ class PortalScreen extends StatelessWidget {
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Image.asset(
-                                  'assets/images/logo.png',
+                                  isDark
+                                      ? 'assets/images/logo_dark.png'
+                                      : 'assets/images/logo.png',
                                   width: 194,
                                   height: 42,
                                   fit: BoxFit.contain,
@@ -93,22 +158,20 @@ class PortalScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            FilledButton.icon(
-                              onPressed: () => _openAdmin(context),
-                              icon: const Icon(
-                                Icons.admin_panel_settings_outlined,
-                                size: 19,
-                              ),
-                              label: Text(AppSettings.instance.tr('Admin')),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: teal,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 13,
-                                  vertical: 10,
-                                ),
+                            OutlinedButton(
+                              onPressed: AppSettings.instance.toggleLanguage,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: scheme.onSurface,
+                                minimumSize: const Size(52, 40),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(
+                                AppSettings.instance.languageLabel,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -116,9 +179,9 @@ class PortalScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 32),
                         Text(
-                          AppSettings.instance.tr('Welcome back'),
-                          style: const TextStyle(
-                            color: ink,
+                          tr(_createMode ? 'Create account' : 'Welcome back'),
+                          style: TextStyle(
+                            color: scheme.onSurface,
                             fontSize: 28,
                             height: 1.2,
                             fontWeight: FontWeight.w700,
@@ -126,225 +189,139 @@ class PortalScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          AppSettings.instance.tr(
-                            'Sign in to continue to your portal',
+                          tr(
+                            _createMode
+                                ? 'Use the email your admin added'
+                                : 'Sign in to continue to your portal',
                           ),
                           style: TextStyle(
-                            color: muted,
+                            color: scheme.onSurfaceVariant,
                             fontSize: 17,
                             height: 1.35,
                           ),
                         ),
                         const SizedBox(height: 26),
-                        _MemberPortalCard(
-                          title: AppSettings.instance.tr('Student or member'),
-                          subtitle: AppSettings.instance.tr(
-                            'Class, chat, meetings, and notes',
+                        TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            labelText: tr('Email'),
+                            prefixIcon: const Icon(Icons.email_outlined),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
-                          buttonLabel: AppSettings.instance.tr(
-                            'Sign in with phone',
-                          ),
-                          onTap: () => _openMember(context),
                         ),
-                        const SizedBox(height: 18),
-                        _AiAssistantCard(
-                          title: AppSettings.instance.tr('AI assistant'),
-                          subtitle: AppSettings.instance.tr(
-                            'Ask questions, get quick help',
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _passwordController,
+                          obscureText: _obscure,
+                          textInputAction: _createMode
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!_createMode) _submit();
+                          },
+                          decoration: InputDecoration(
+                            labelText: tr('Password'),
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
-                          onTap: () => _openAiAssistant(context),
+                        ),
+                        if (_createMode) ...[
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _confirmController,
+                            obscureText: _obscure,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              labelText: tr('Confirm password'),
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (!_createMode)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _forgotPassword,
+                              child: Text(tr('Forgot password?')),
+                            ),
+                          )
+                        else
+                          const SizedBox(height: 8),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 56,
+                          child: FilledButton(
+                            onPressed: _submit,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: teal,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: Text(
+                              tr(_createMode ? 'CREATE ACCOUNT' : 'SIGN IN'),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              tr(
+                                _createMode
+                                    ? 'Already have an account?'
+                                    : 'New here?',
+                              ),
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => _setMode(!_createMode),
+                              child: Text(
+                                tr(
+                                  _createMode
+                                      ? 'Back to sign in'
+                                      : 'Create account',
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _MemberPortalCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final VoidCallback onTap;
-
-  const _MemberPortalCard({
-    required this.title,
-    required this.subtitle,
-    required this.buttonLabel,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const teal = Color(0xFF1B9A85);
-    const ink = Color(0xFF1F2937);
-    const muted = Color(0xFF64748B);
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDDF4EE),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.school_outlined,
-                  color: Color(0xFF087C68),
-                  size: 32,
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: ink,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 15,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 62,
-            child: FilledButton.icon(
-              onPressed: onTap,
-              icon: const Icon(Icons.phone_outlined, size: 20),
-              label: Text(
-                buttonLabel,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: teal,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AiAssistantCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _AiAssistantCard({
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const ink = Color(0xFF1F2937);
-    const muted = Color(0xFF64748B);
-
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Ink(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE2E8F0),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome,
-                  color: Color(0xFF64748B),
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: ink,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 15,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right,
-                color: Color(0xFF64748B),
-                size: 28,
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

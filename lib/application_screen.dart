@@ -4,8 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_settings.dart';
 import 'home_shell.dart';
 import 'mock_data.dart';
-import 'phone_sign_in_screen.dart';
-import 'portal_screen.dart';
+import 'teachers_screen.dart'; import 'services/accepted_service.dart';
+import 'admin/admin_entry.dart' show AdminEntry;
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 
 class ApplicationScreen extends StatefulWidget {
   final Member member;
@@ -17,7 +18,7 @@ class ApplicationScreen extends StatefulWidget {
 }
 
 class _ApplicationScreenState extends State<ApplicationScreen> {
-  Group? _selected;
+  Group? _selected; List<Group> _accepted = []; @override void initState() { super.initState(); _loadAccepted(); } Future<void> _loadAccepted() async { try { final list = await loadAcceptedTeachers(); if (mounted) setState(() => _accepted = list); } catch (e) { debugPrint("Accepted teachers: $e"); } } 
 
   Future<void> _goToSite() async {
     final confirm = await showDialog<bool>(
@@ -33,12 +34,13 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
     if (confirm != true) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('signed_in_phone');
+    await FirebaseAuth.instance.signOut();
     if (!mounted) return;
 
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
-        builder: (_) => PortalScreen(memberPage: const PhoneSignInScreen()),
+        builder: (_) => const AdminEntry(),
       ),
       (route) => false,
     );
@@ -91,7 +93,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
   @override
   Widget build(BuildContext context) {
     const teal = Color(0xFF1B9A85);
-    final groups = MockDb.groupsForMember(widget.member);
+    final groups = [...MockDb.groupsForMember(widget.member), ..._accepted];
 
     return ListenableBuilder(
       listenable: AppSettings.instance,
@@ -200,7 +202,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 6), TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FindTeachersScreen())), child: const Text('Find teachers')),
                                   TextButton(
                                     onPressed: _goToSite,
                                     style: TextButton.styleFrom(

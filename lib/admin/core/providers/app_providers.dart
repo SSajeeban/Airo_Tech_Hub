@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -102,51 +103,8 @@ class SessionNotifier extends StateNotifier<UserSession?> {
 
   SessionNotifier(this._storage, this._client) : super(_storage.getSession());
 
-  Future<void> login(String email, String password) async {
-    try {
-      final session = await _client.login(email: email, password: password);
-      state = session;
-    } catch (_) {
-      // Create guest session for testing when offline
-      final session = UserSession(
-        token: 'token_airo_${DateTime.now().millisecondsSinceEpoch}',
-        user: UserProfile(
-          id: 'user_01',
-          email: email.isNotEmpty ? email : 'demo@airotechhub.lk',
-          displayName: email.contains('@')
-              ? email.split('@').first.toUpperCase()
-              : 'AIRO Educator',
-          role: email.contains('member')
-              ? UserRole.groupMember
-              : UserRole.subscriber,
-        ),
-      );
-      await _storage.saveSession(session);
-      state = session;
-    }
-  }
-
   Future<void> register(String name, String email, String password) async {
-    try {
-      final session = await _client.register(
-        displayName: name,
-        email: email,
-        password: password,
-      );
-      state = session;
-    } catch (_) {
-      final session = UserSession(
-        token: 'token_airo_${DateTime.now().millisecondsSinceEpoch}',
-        user: UserProfile(
-          id: 'user_new',
-          email: email,
-          displayName: name,
-          role: UserRole.subscriber,
-        ),
-      );
-      await _storage.saveSession(session);
-      state = session;
-    }
+    throw Exception("Account creation is not available yet");
   }
 
   Future<bool> updateProfile({
@@ -181,7 +139,17 @@ class SessionNotifier extends StateNotifier<UserSession?> {
     }
   }
 
+  Future<void> startAdminSession() async {
+    final user = FirebaseAuth.instance.currentUser!;
+    final email = user.email ?? '';
+    final profile = UserProfile(id: user.uid, email: email, displayName: email.split('@').first, role: UserRole.subscriber);
+    final session = UserSession(token: 'firebase_session', user: profile);
+    await _storage.saveSession(session);
+    state = session;
+  }
+
   Future<void> logout() async {
+    await FirebaseAuth.instance.signOut();
     await _storage.clearSession();
     state = null;
   }

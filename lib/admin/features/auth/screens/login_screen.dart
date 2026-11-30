@@ -1,7 +1,9 @@
+import '../../../../application_screen.dart';
+import '../../../../services/member_service.dart';
+import '../../../../services/auth_service.dart' as auth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
@@ -15,9 +17,9 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'rasiksafran@gmail.com');
-  final _passwordController = TextEditingController(text: '••••••••••');
-  bool _isLoading = false;
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isLoading = false; bool _obscurePassword = true;
   String? _errorMessage;
 
   @override
@@ -25,11 +27,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  Future<void> _openAiroWebsite() async {
-    final uri = Uri.parse('https://airotechhub.lk/');
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _handleLogin() async {
@@ -41,9 +38,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      await ref
-          .read(sessionProvider.notifier)
-          .login(_emailController.text.trim(), _passwordController.text.trim());
+      final role = await auth.AuthService.instance.signIn(_emailController.text.trim(), _passwordController.text);
+      if (role == auth.UserRole.member) {
+        if (mounted) {
+          final member = await loadMember(_emailController.text); if (member == null) throw Exception("Member details not found."); if (!mounted) return; Navigator.of(context, rootNavigator: true).pushReplacement(MaterialPageRoute(builder: (_) => ApplicationScreen(member: member)));
+        }
+        return;
+      }
+      await ref.read(sessionProvider.notifier).startAdminSession();
       if (mounted) {
         context.go('/app');
       }
@@ -299,6 +301,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       : const Color(0xFF1E293B),
                                 ),
                                 decoration: InputDecoration(
+                                  hintText: 'Username or email address',
                                   filled: true,
                                   fillColor: isDark
                                       ? const Color(0xFF263A5B)
@@ -360,14 +363,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const SizedBox(height: 6),
                               TextFormField(
                                 controller: _passwordController,
-                                obscureText: true,
+                                obscureText: _obscurePassword,
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: isDark
                                       ? Colors.white
                                       : const Color(0xFF1E293B),
                                 ),
-                                decoration: InputDecoration(
+                                decoration: InputDecoration( suffixIcon: IconButton(icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined), onPressed: () => setState(() => _obscurePassword = !_obscurePassword)),
                                   filled: true,
                                   fillColor: isDark
                                       ? const Color(0xFF263A5B)
@@ -448,25 +451,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(height: 22),
-                              Center(
-                                child: TextButton(
-                                  onPressed: _openAiroWebsite,
-                                  child: Text(
-                                    localText(
-                                      english: 'Back to the site',
-                                      tamil: 'தளத்திற்கு திரும்பு',
-                                      sinhala: 'වෙබ් අඩවියට ආපසු',
-                                    ),
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? const Color(0xFF9BD8CF)
-                                          : const Color(0xFF14877C),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
                               Center(
                                 child: Wrap(
                                   alignment: WrapAlignment.center,

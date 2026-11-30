@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in with a verified email.
+    function signedIn() {
+      return request.auth != null
+          && request.auth.token.email_verified == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return signedIn()
+          && exists(/databases/$(database)/documents/admins/$(myEmail()));
+    }
+
+    // Admins are created only from the Firebase console.
+    match /admins/{email} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // A member can read only their own document.
+    // Any admin can read and write members for now (per-teacher limits come later).
+    match /members/{email} {
+      allow read: if signedIn() && (myEmail() == email || isAdmin());
+      allow write: if isAdmin();
+    }
+
+// Student requests to a teacher. Document id is studentEmail__teacherEmail.
+    match /requests/{id} {
+      allow create: if signedIn()
+          && request.resource.data.studentEmail == myEmail()
+          && request.resource.data.status == "pending"
+          && id == myEmail() + "__" + request.resource.data.teacherEmail
+          && exists(/databases/$(database)/documents/members/$(myEmail()));
+      allow read: if signedIn()
+          && (resource.data.studentEmail == myEmail() || resource.data.teacherEmail == myEmail());
+      allow update: if signedIn()
+          && resource.data.teacherEmail == myEmail()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+          && request.resource.data.status in ["accepted", "rejected"];
+      allow delete: if false;
+    }
+
+    match /groups/{groupId} { allow read: if isAdmin() && resource.data.teacherEmail == myEmail(); allow create: if isAdmin() && request.resource.data.teacherEmail == myEmail(); allow update: if isAdmin() && resource.data.teacherEmail == myEmail() && request.resource.data.teacherEmail == myEmail(); allow delete: if isAdmin() && resource.data.teacherEmail == myEmail(); } // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

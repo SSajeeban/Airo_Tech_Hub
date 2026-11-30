@@ -48,3 +48,9 @@ app.*.map.json
 .widget_preview/
 
 /android/build/
+
+# Local backups and secrets
+*.bak*
+/Airo_Tech_Hub/
+*adminsdk*.json
+serviceAccountKey.json
