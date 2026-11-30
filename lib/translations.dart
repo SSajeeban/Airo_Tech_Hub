@@ -1,4 +1,14 @@
 const Map<String, String> tamilTexts = {
+  'My Account': 'எனது கணக்கு',
+  'View Profile': 'சுயவிவரத்தைப் பார்க்க',
+  'Switch profile / Exit': 'சுயவிவரம் மாற்று / வெளியேறு',
+
+  'More': 'மேலும்',
+  'Settings': 'அமைப்புகள்',
+  'Security': 'பாதுகாப்பு',
+  'Screen lock type': 'திரைப் பூட்டு வகை',
+  'Fingerprint': 'கைரேகை',
+
   'My Attendance': 'எனது வருகைப் பதிவு',
   'Overall Attendance': 'மொத்த வருகை',
   'Total Classes': 'மொத்த வகுப்புகள்',
@@ -179,6 +189,16 @@ const Map<String, String> tamilTexts = {
 };
 
 const Map<String, String> sinhalaTexts = {
+  'My Account': 'මගේ ගිණුම',
+  'View Profile': 'පැතිකඩ බලන්න',
+  'Switch profile / Exit': 'පැතිකඩ මාරු කරන්න / පිටවන්න',
+
+  'More': 'තවත්',
+  'Settings': 'සැකසුම්',
+  'Security': 'ආරක්ෂාව',
+  'Screen lock type': 'තිර අගුළු වර්ගය',
+  'Fingerprint': 'ඇඟිලි සලකුණ',
+
   'My Attendance': 'මගේ පැමිණීම',
   'Overall Attendance': 'සමස්ත පැමිණීම',
   'Total Classes': 'මුළු පන්ති',
