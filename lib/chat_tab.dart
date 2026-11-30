@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'admin/core/constants/app_icons.dart';
 import 'app_settings.dart';
+import 'mock_data.dart';
+import 'member_chat_contact.dart';
+import 'member_chat_screen.dart';
 
 enum _PresenceStatus {
   online,
@@ -17,7 +20,17 @@ enum _PresenceStatus {
 class ChatTab extends StatefulWidget {
   final String memberName;
 
-  const ChatTab({super.key, required this.memberName});
+  final int? memberId;
+  final Group? group;
+  final VoidCallback? onOpenAiTeacher;
+
+  const ChatTab({
+    super.key,
+    required this.memberName,
+    this.memberId,
+    this.group,
+    this.onOpenAiTeacher,
+  });
 
   @override
   State<ChatTab> createState() => _ChatTabState();
@@ -25,7 +38,8 @@ class ChatTab extends StatefulWidget {
 
 class _ChatTabState extends State<ChatTab> {
   String _tr(String value) => AppSettings.instance.tr(value);
-  String _filter = 'Chats';
+  String _filter = 'All';
+  String _searchQuery = '';
   _PresenceStatus _presenceStatus = _PresenceStatus.online;
   bool _isPresenceMenuOpen = false;
 
@@ -64,7 +78,7 @@ class _ChatTabState extends State<ChatTab> {
   @override
   Widget build(BuildContext context) {
     const teal = Color(0xFF1B9A85);
-    const filters = ['Unread', 'Channels', 'Chats'];
+    const filters = ['All', 'Unread', 'Teachers', 'Groups'];
     final colors = Theme.of(context).colorScheme;
 
     return Column(
@@ -80,18 +94,18 @@ class _ChatTabState extends State<ChatTab> {
               ),
               const Spacer(),
               IconButton(
-                tooltip: _tr('Channels'),
+                tooltip: _tr('Groups'),
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _filter = 'Channels'),
+                onPressed: () => setState(() => _filter = 'Groups'),
                 icon: Icon(
                   AppIcons.groups,
-                  color: _filter == 'Channels' ? teal : colors.onSurfaceVariant,
+                  color: _filter == 'Groups' ? teal : colors.onSurfaceVariant,
                 ),
               ),
               IconButton(
                 tooltip: _tr('New chat'),
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _filter = 'Chats'),
+                onPressed: _showNewChatContacts,
                 icon: Icon(
                   AppIcons.conversation,
                   color: colors.onSurfaceVariant,
@@ -103,8 +117,9 @@ class _ChatTabState extends State<ChatTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
+            onChanged: (value) => setState(() => _searchQuery = value.trim()),
             decoration: InputDecoration(
-              hintText: _tr('Search'),
+              hintText: _tr('Search chats'),
               prefixIcon: const Icon(AppIcons.search),
               filled: true,
               fillColor: colors.surfaceContainerHighest,
@@ -144,7 +159,7 @@ class _ChatTabState extends State<ChatTab> {
                               color: _filter == f
                                   ? Colors.white
                                   : colors.onSurface,
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -156,12 +171,45 @@ class _ChatTabState extends State<ChatTab> {
             ),
           ),
         ),
+        if (widget.onOpenAiTeacher != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Material(
+              color: teal.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(16),
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF1B9A85), Color(0xFF6366F1)],
+                    ),
+                  ),
+                  child: const Icon(Icons.auto_awesome, color: Colors.white),
+                ),
+                title: const Text(
+                  'Airo AI Teacher',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(_tr('Ask AI Teacher')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: widget.onOpenAiTeacher,
+              ),
+            ),
+          ),
         Divider(height: 24, color: colors.outlineVariant),
         Expanded(
           child: Center(
             child: Text(
-              _filter == 'Chats'
-                  ? _tr('No chats yet. Start a conversation.')
+              _filter == 'All'
+                  ? (_searchQuery.isEmpty
+                        ? _tr('No chats yet. Start a conversation.')
+                        : _tr('No matching chats'))
                   : _tr('Nothing in this section yet.'),
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
@@ -229,6 +277,150 @@ class _ChatTabState extends State<ChatTab> {
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _openConversation(MemberChatContact contact) async {
+    final memberId = widget.memberId;
+    final group = widget.group;
+
+    if (!mounted || memberId == null || group == null) {
+      return;
+    }
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => Theme(
+          data: Theme.of(context),
+          child: MemberChatScreen(
+            memberId: memberId,
+            groupId: group.id,
+            memberName: widget.memberName,
+            contact: contact,
+          ),
+        ),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _showNewChatContacts() {
+    final memberId = widget.memberId;
+    final group = widget.group;
+
+    if (memberId == null || group == null) {
+      return;
+    }
+
+    final contacts = MemberChatContact.forGroup(
+      memberId: memberId,
+      group: group,
+    );
+
+    String query = '';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, updateSheet) {
+            final filtered = contacts.where((contact) {
+              return contact.name.toLowerCase().contains(query.toLowerCase());
+            }).toList();
+
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: SizedBox(
+                height: MediaQuery.sizeOf(context).height * 0.60,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _tr('New chat'),
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: TextField(
+                        onChanged: (value) {
+                          updateSheet(() => query = value.trim());
+                        },
+                        decoration: InputDecoration(
+                          hintText: _tr('Search contacts'),
+                          prefixIcon: const Icon(Icons.search),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(child: Text(_tr('No contacts found')))
+                          : ListView.builder(
+                              itemCount: filtered.length,
+                              itemBuilder: (context, index) {
+                                final contact = filtered[index];
+
+                                final role = switch (contact.type) {
+                                  ChatContactType.teacher => 'Teacher',
+                                  ChatContactType.student => 'Student',
+                                  ChatContactType.group => 'Group Chat',
+                                };
+
+                                final icon = switch (contact.type) {
+                                  ChatContactType.teacher => Icons.school,
+                                  ChatContactType.student => Icons.person,
+                                  ChatContactType.group => Icons.groups,
+                                };
+
+                                return ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor: const Color(0xFF1B9A85)
+                                        .withValues(alpha: 0.12),
+                                    child: Icon(
+                                      icon,
+                                      color: const Color(0xFF1B9A85),
+                                    ),
+                                  ),
+                                  title: Text(contact.name),
+                                  subtitle: Text(_tr(role)),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () {
+                                    Navigator.pop(sheetContext);
+                                    _openConversation(contact);
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

@@ -12,7 +12,6 @@ import 'package:local_auth/local_auth.dart';
 
 import 'app_lock.dart';
 
-import 'admin/core/constants/app_colors.dart';
 import 'admin/core/constants/app_icons.dart';
 import 'admin/core/providers/app_providers.dart';
 import 'admin/core/services/storage_service.dart';
@@ -40,7 +39,6 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   String _tr(String value) => AppSettings.instance.tr(value);
   int _index = 0;
-  bool _sidebarExpanded = true;
   String get _language => AppSettings.instance.language;
   bool get _isTamil => AppSettings.instance.isTamil;
 
@@ -62,7 +60,6 @@ class _HomeShellState extends State<HomeShell> {
   ];
   final Map<String, String> _extra = {};
   Timer? _timer;
-  String _currentTime = '';
   final LocalAuthentication _auth = LocalAuthentication();
   bool _fingerprintEnabled = false;
   bool _securityEnabled = false;
@@ -86,9 +83,7 @@ class _HomeShellState extends State<HomeShell> {
 
   void _updateClock() {
     if (mounted) {
-      setState(() {
-        _currentTime = AppDateHelper.formatClock(DateTime.now());
-      });
+      setState(() {});
     }
   }
 
@@ -256,10 +251,8 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF1F2A5A);
     const teal = Color(0xFF1B9A85);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final isWide = screenWidth >= 800;
     final notices = MockDb.notices
         .where((notice) => notice.groupId == widget.group.id)
         .toList();
@@ -312,7 +305,12 @@ class _HomeShellState extends State<HomeShell> {
         isTamil: _isTamil,
         isDark: isDark,
       ),
-      ChatTab(memberName: _memberName),
+      ChatTab(
+        memberName: _memberName,
+        memberId: widget.member.id,
+        group: widget.group,
+        onOpenAiTeacher: _openAiTeacher,
+      ),
       NoticesTab(
         notices: MockDb.notices
             .where((n) => n.groupId == widget.group.id)
@@ -326,48 +324,6 @@ class _HomeShellState extends State<HomeShell> {
       const LibraryTab(),
     ];
 
-    if (isWide) {
-      return Theme(
-        data: theme,
-        child: Scaffold(
-          backgroundColor: _isDarkMode
-              ? const Color(0xFF111827)
-              : const Color(0xFFF8FAFC),
-          body: Column(
-            children: [
-              _buildTopAppBar(teal, notices),
-              Divider(
-                height: 1,
-                thickness: 1,
-                color: _isDarkMode
-                    ? const Color(0xFF374151)
-                    : const Color(0xFFE2E8F0),
-              ),
-              Expanded(
-                child: Row(
-                  children: [
-                    if (_sidebarExpanded) _buildSidebar(navy, teal),
-                    Expanded(
-                      child: Container(
-                        color: _isDarkMode
-                            ? const Color(0xFF111827)
-                            : const Color(0xFFF8FAFB),
-                        child: pages[_index],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          floatingActionButton: _index == 0
-              ? _buildAiTeacherButton(teal)
-              : null,
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-        ),
-      );
-    }
-
     // Mobile / Narrow screen layout
     return Theme(
       data: theme,
@@ -377,26 +333,19 @@ class _HomeShellState extends State<HomeShell> {
             : const Color(0xFFF8FAFB),
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          leadingWidth: 48,
-          leading: Builder(
-            builder: (context) => IconButton(
-              tooltip: _tr('Menu'),
-              icon: const Icon(Icons.menu),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          ),
-          titleSpacing: 0,
-          title: Image.asset(
-            _isDarkMode
-                ? 'assets/images/logo_dark.png'
-                : 'assets/images/logo.png',
-            width: screenWidth < 420
-                ? (screenWidth * 0.28).clamp(76.0, 112.0)
-                : null,
-            height: screenWidth >= 420 ? 28 : 22,
-            errorBuilder: (_, _, _) => SizedBox(
-              width: screenWidth < 420 ? (screenWidth * 0.28) : null,
-              child: Text(
+          centerTitle: false,
+          titleSpacing: 8,
+          title: Align(
+            alignment: Alignment.centerLeft,
+            child: Image.asset(
+              _isDarkMode
+                  ? 'assets/images/logo_dark.png'
+                  : 'assets/images/logo.png',
+              height: 28,
+              width: screenWidth < 360 ? 58 : 76,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              errorBuilder: (_, _, _) => Text(
                 widget.group.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -404,174 +353,15 @@ class _HomeShellState extends State<HomeShell> {
             ),
           ),
           actions: [
-            if (MediaQuery.sizeOf(context).width >= 420) _buildCompactClock(),
+            if (screenWidth >= 600) _buildCompactClock(),
             _buildNotificationButton(notices),
-            if (MediaQuery.sizeOf(context).width < 420)
-              _buildCompactSettingsMenu(teal)
-            else ...[
-              _buildThemeButton(),
-              _buildLanguageToggle(teal),
-            ],
             const SizedBox(width: 4),
+            Center(child: _buildLanguageToggle(teal)),
+            _buildThemeButton(),
+            const SizedBox(width: 8),
             _buildProfileAvatar(teal),
             const SizedBox(width: 8),
           ],
-        ),
-        drawer: Drawer(
-          backgroundColor: theme.colorScheme.surface,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              UserAccountsDrawerHeader(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.headingLight, AppColors.accentHover],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                currentAccountPicture: CircleAvatar(
-                  backgroundColor: Colors.white,
-                  backgroundImage: _memberImage != null
-                      ? MemoryImage(base64Decode(_memberImage!))
-                      : null,
-                  child: _memberImage == null
-                      ? Text(
-                          _memberName.isNotEmpty
-                              ? _memberName[0].toUpperCase()
-                              : 'A',
-                          style: const TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        )
-                      : null,
-                ),
-                accountName: Text(
-                  _memberName,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                accountEmail: Text(widget.group.name),
-              ),
-              _buildDrawerItem(
-                AppIcons.home,
-                AppIcons.homeActive,
-                _tr('Home'),
-                0,
-                AppColors.accent,
-                teal,
-              ),
-              _buildDrawerItem(
-                AppIcons.chat,
-                AppIcons.chatActive,
-                _tr('Chat'),
-                1,
-                AppColors.brandBlue,
-                teal,
-              ),
-              _buildDrawerItem(
-                Icons.campaign_outlined,
-                Icons.campaign,
-                _tr('Notices'),
-                2,
-                AppColors.warning,
-                teal,
-              ),
-              _buildDrawerItem(
-                AppIcons.meetings,
-                AppIcons.meetingsActive,
-                _tr('Meetings'),
-                3,
-                AppColors.brandBlue,
-                teal,
-              ),
-              _buildDrawerItem(
-                AppIcons.library,
-                AppIcons.libraryActive,
-                _tr('Library'),
-                4,
-                AppColors.brandGreen,
-                teal,
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.calendar_today_outlined,
-                  color: AppColors.brandBlue,
-                ),
-                title: Text(
-                  _tr('My Attendance'),
-                  style: TextStyle(color: theme.colorScheme.onSurface),
-                ),
-                onTap: () {
-                  final navigator = Navigator.of(context);
-                  navigator.pop();
-                  navigator.push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          AttendanceScreen(groupName: widget.group.name),
-                    ),
-                  );
-                },
-              ),
-
-              ListTile(
-                leading: const Icon(
-                  Icons.payments_outlined,
-                  color: AppColors.brandBlue,
-                ),
-                title: Text(
-                  _tr('Payments'),
-                  style: TextStyle(color: theme.colorScheme.onSurface),
-                ),
-                subtitle: Text(
-                  _tr('Monthly fee due: Date not set'),
-                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                onTap: _openPaymentReminder,
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.settings_outlined,
-                  color: AppColors.brandBlue,
-                ),
-                title: Text(
-                  _tr('Settings'),
-                  style: TextStyle(color: theme.colorScheme.onSurface),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  _showSettings();
-                },
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(
-                  Icons.switch_account_outlined,
-                  color: Colors.redAccent,
-                ),
-                title: Text(
-                  _isTamil
-                      ? 'சுயவிவரம் மாற்று / வெளியேறு'
-                      : 'Switch profile / Exit',
-                  style: const TextStyle(color: Colors.redAccent),
-                ),
-                onTap: () {
-                  Navigator.pop(context);
-                  Navigator.of(context).pop();
-                },
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Center(
-                  child: Text(
-                    '© ${DateTime.now().year} Airo Techhub',
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
         body: pages[_index],
         floatingActionButton: _index == 0 ? _buildAiTeacherButton(teal) : null,
@@ -581,7 +371,13 @@ class _HomeShellState extends State<HomeShell> {
           labelBehavior: MediaQuery.sizeOf(context).width < 400
               ? NavigationDestinationLabelBehavior.alwaysHide
               : NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: (i) => setState(() => _index = i),
+          onDestinationSelected: (i) {
+            if (i == 4) {
+              _showMoreOptions();
+            } else {
+              setState(() => _index = i);
+            }
+          },
           destinations: [
             NavigationDestination(
               icon: Icon(AppIcons.home),
@@ -604,9 +400,8 @@ class _HomeShellState extends State<HomeShell> {
               label: _tr('Meetings'),
             ),
             NavigationDestination(
-              icon: Icon(AppIcons.library),
-              selectedIcon: Icon(AppIcons.libraryActive),
-              label: _tr('Library'),
+              icon: const Icon(Icons.more_horiz),
+              label: _tr('More'),
             ),
           ],
         ),
@@ -614,56 +409,103 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _buildTopAppBar(Color teal, List<Notice> notices) {
-    final foreground = _isDarkMode ? Colors.white : Colors.black87;
-    return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      color: _isDarkMode ? const Color(0xFF1F2937) : Colors.white,
-      child: Row(
-        children: [
-          IconButton(
-            icon: Icon(Icons.menu, color: foreground),
-            onPressed: () =>
-                setState(() => _sidebarExpanded = !_sidebarExpanded),
-          ),
-          const SizedBox(width: 8),
-          Image.asset(
-            _isDarkMode
-                ? 'assets/images/logo_dark.png'
-                : 'assets/images/logo.png',
-            height: 36,
-            errorBuilder: (_, _, _) => const Text(
-              'AIRO TECHHUB',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF1B9A85),
-                letterSpacing: 1.2,
+  Future<void> _showMoreOptions() async {
+    final theme = _buildMemberTheme();
+
+    final action = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: _tr('More'),
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (menuContext, _, _) {
+        final screenWidth = MediaQuery.sizeOf(menuContext).width;
+        final menuWidth = (screenWidth * 0.60).clamp(190.0, 260.0).toDouble();
+
+        return Theme(
+          data: theme,
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.bottomRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12, bottom: 88),
+                child: Material(
+                  color: theme.colorScheme.surface,
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    width: menuWidth,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(AppIcons.library, size: 20),
+                            title: Text(_tr('Library')),
+                            onTap: () => Navigator.pop(menuContext, 'library'),
+                          ),
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.calendar_today_outlined,
+                              size: 20,
+                            ),
+                            title: Text(_tr('My Attendance')),
+                            onTap: () =>
+                                Navigator.pop(menuContext, 'attendance'),
+                          ),
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.payments_outlined,
+                              size: 20,
+                            ),
+                            title: Text(_tr('Payments')),
+                            onTap: () => Navigator.pop(menuContext, 'payments'),
+                          ),
+                          ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.settings_outlined,
+                              size: 20,
+                            ),
+                            title: Text(_tr('Settings')),
+                            onTap: () => Navigator.pop(menuContext, 'settings'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-          const Spacer(),
-          Text(
-            _currentTime,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.2,
-            ),
-          ),
-          const SizedBox(width: 16),
-          _buildNotificationButton(notices, foreground: foreground),
-          const SizedBox(width: 10),
-          _buildLanguageToggle(teal),
-          const SizedBox(width: 10),
-          _buildThemeButton(foreground: foreground),
-          const SizedBox(width: 14),
-          _buildProfileAvatar(teal),
-        ],
-      ),
+        );
+      },
     );
+
+    if (!mounted) return;
+
+    switch (action) {
+      case 'library':
+        setState(() => _index = 4);
+        break;
+      case 'attendance':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => AttendanceScreen(groupName: widget.group.name),
+          ),
+        );
+        break;
+      case 'payments':
+        _showPaymentReminder();
+        break;
+      case 'settings':
+        _showSettings();
+        break;
+    }
   }
 
   Widget _buildCompactClock() {
@@ -728,62 +570,6 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _buildCompactSettingsMenu(Color teal) {
-    return PopupMenuButton<String>(
-      key: const ValueKey('member-compact-settings'),
-      tooltip: _tr('Settings'),
-      icon: const Icon(Icons.tune_rounded),
-      onSelected: (value) {
-        if (value == 'theme') {
-          setState(() => AppSettings.instance.toggleTheme());
-        } else {
-          setState(() => AppSettings.instance.setLanguage(value));
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 'theme',
-          child: Row(
-            children: [
-              Icon(
-                _isDarkMode
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
-                color: teal,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                _isDarkMode
-                    ? _tr('Switch to light mode')
-                    : _tr('Switch to dark mode'),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        for (final (language, label) in [
-          ('English', 'EN'),
-          ('Tamil', 'த'),
-          ('Sinhala', 'සි'),
-        ])
-          PopupMenuItem(
-            value: language,
-            child: Row(
-              children: [
-                SizedBox(width: 24, child: Text(label)),
-                const SizedBox(width: 12),
-                Text(language),
-                if (_language == language) ...[
-                  const Spacer(),
-                  const Icon(Icons.check, size: 18),
-                ],
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
   void _showNotifications(
     List<Notice> notices,
     List<MockMeetingNotification> meetingNotifications,
@@ -841,14 +627,6 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _openPaymentReminder() async {
-    Navigator.pop(context);
-    await Future<void>.delayed(Duration.zero);
-    if (mounted) {
-      _showPaymentReminder();
-    }
-  }
-
   void _showPaymentReminder() {
     showDialog<void>(
       context: context,
@@ -892,42 +670,45 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildLanguageToggle(Color teal) {
     final backgroundColor = _isDarkMode
-        ? const Color(0xFF374151)
-        : const Color(0xFFF1F5F9);
+        ? const Color(0xFF1F2937)
+        : Colors.white;
+
     final borderColor = _isDarkMode
         ? const Color(0xFF4B5563)
         : const Color(0xFFE2E8F0);
-    final selectedColor = _isDarkMode
-        ? teal.withValues(alpha: 0.32)
-        : teal.withValues(alpha: 0.16);
 
     Widget languageOption(String value, String label) {
       final selected = _language == value;
-      return InkWell(
-        onTap: () {
-          setState(() {
-            AppSettings.instance.setLanguage(value);
-          });
-        },
-        borderRadius: BorderRadius.circular(6),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? selectedColor : Colors.transparent,
+
+      return Tooltip(
+        message: value,
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: InkWell(
+            onTap: () {
+              setState(() {
+                AppSettings.instance.setLanguage(value);
+              });
+            },
             borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-              color: selected
-                  ? (_isDarkMode ? Colors.white : const Color(0xFF1E293B))
-                  : (_isDarkMode
-                        ? const Color(0xFFCBD5E1)
-                        : const Color(0xFF64748B)),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              width: 24,
+              height: 18,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? teal : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : teal,
+                ),
+              ),
             ),
           ),
         ),
@@ -936,17 +717,19 @@ class _HomeShellState extends State<HomeShell> {
 
     return Container(
       key: const ValueKey('member-language-switch'),
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(color: borderColor),
       ),
-      padding: const EdgeInsets.all(2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           languageOption('English', 'EN'),
+          const SizedBox(width: 2),
           languageOption('Tamil', 'த'),
+          const SizedBox(width: 2),
           languageOption('Sinhala', 'සි'),
         ],
       ),
@@ -955,32 +738,128 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildProfileAvatar(Color teal) {
     final initial = _memberName.isNotEmpty ? _memberName[0].toUpperCase() : 'A';
-    return Tooltip(
-      message: _tr('Profile'),
-      child: Semantics(
-        button: true,
-        label: _tr('Profile'),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: _showProfileDetails,
-          child: CircleAvatar(
-            radius: 16,
-            backgroundColor: teal,
-            backgroundImage: _memberImage != null
-                ? MemoryImage(base64Decode(_memberImage!))
-                : null,
-            child: _memberImage == null
-                ? Text(
-                    initial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+
+    return PopupMenuButton<String>(
+      tooltip: _tr('Profile'),
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 6),
+      elevation: 5,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 210, maxWidth: 280),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onSelected: (action) async {
+        if (!mounted) return;
+
+        if (action == 'profile') {
+          await _showProfileDetails();
+        } else if (action == 'exit') {
+          Navigator.of(context).pop();
+        }
+      },
+      itemBuilder: (menuContext) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: teal,
+                backgroundImage: _memberImage != null
+                    ? MemoryImage(base64Decode(_memberImage!))
+                    : null,
+                child: _memberImage == null
+                    ? Text(
+                        initial,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _memberName,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
-                  )
-                : null,
+                    Text(
+                      widget.group.name,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
+        const PopupMenuDivider(height: 1),
+        PopupMenuItem<String>(
+          value: 'profile',
+          height: 40,
+          child: Row(
+            children: [
+              Icon(Icons.person_outline, size: 18, color: teal),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _tr('View Profile'),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 16),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(height: 1),
+        PopupMenuItem<String>(
+          value: 'exit',
+          height: 40,
+          child: Row(
+            children: [
+              const Icon(
+                Icons.switch_account_outlined,
+                size: 18,
+                color: Colors.redAccent,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _tr('Switch profile / Exit'),
+                  style: const TextStyle(fontSize: 13, color: Colors.redAccent),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      child: CircleAvatar(
+        radius: 12,
+        backgroundColor: teal,
+        backgroundImage: _memberImage != null
+            ? MemoryImage(base64Decode(_memberImage!))
+            : null,
+        child: _memberImage == null
+            ? Text(
+                initial,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                ),
+              )
+            : null,
       ),
     );
   }
@@ -1041,7 +920,7 @@ class _HomeShellState extends State<HomeShell> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_tr('Personal details')),
+        title: Text(_tr('Profile')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1532,163 +1411,6 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildSidebar(Color navy, Color teal) {
-    return Container(
-      width: 220,
-      decoration: BoxDecoration(
-        color: _isDarkMode ? const Color(0xFF1F2937) : Colors.white,
-        border: Border(
-          right: BorderSide(
-            color: _isDarkMode
-                ? const Color(0xFF374151)
-                : const Color(0xFFE2E8F0),
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSidebarNavItem(
-            0,
-            AppIcons.home,
-            AppIcons.homeActive,
-            'Home',
-            AppColors.accent,
-            teal,
-          ),
-          const SizedBox(height: 6),
-          _buildSidebarNavItem(
-            1,
-            AppIcons.chat,
-            AppIcons.chatActive,
-            'Chat',
-            AppColors.brandBlue,
-            teal,
-          ),
-          const SizedBox(height: 6),
-          _buildSidebarNavItem(
-            2,
-            Icons.campaign_outlined,
-            Icons.campaign,
-            'Notices',
-            AppColors.warning,
-            teal,
-          ),
-          const SizedBox(height: 6),
-          _buildSidebarNavItem(
-            3,
-            AppIcons.meetings,
-            AppIcons.meetingsActive,
-            'Meetings',
-            AppColors.brandBlue,
-            teal,
-          ),
-          const SizedBox(height: 6),
-          _buildSidebarNavItem(
-            4,
-            AppIcons.library,
-            AppIcons.libraryActive,
-            'Library',
-            AppColors.brandGreen,
-            teal,
-          ),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.only(left: 8, bottom: 8),
-            child: Text(
-              '© ${DateTime.now().year} Airo Techhub',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSidebarNavItem(
-    int index,
-    IconData icon,
-    IconData activeIcon,
-    String label,
-    Color iconColor,
-    Color teal,
-  ) {
-    final isSelected = _index == index;
-    final textColor = _isDarkMode ? AppColors.inkDark : AppColors.inkLight;
-
-    return InkWell(
-      onTap: () => setState(() => _index = index),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? teal : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? Colors.white : iconColor,
-              size: 22,
-            ),
-            const SizedBox(width: 14),
-            Text(
-              _tr(label),
-              style: TextStyle(
-                color: isSelected ? Colors.white : textColor,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 15,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDrawerItem(
-    IconData icon,
-    IconData activeIcon,
-    String label,
-    int index,
-    Color iconColor,
-    Color teal,
-  ) {
-    final isSelected = _index == index;
-    final textColor = _isDarkMode ? AppColors.inkDark : AppColors.inkLight;
-
-    return ListTile(
-      dense: true,
-      minTileHeight: 50,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      selected: isSelected,
-      selectedTileColor: _isDarkMode
-          ? teal.withValues(alpha: 0.18)
-          : AppColors.surfaceLight,
-      leading: Icon(
-        isSelected ? activeIcon : icon,
-        size: 24,
-        color: isSelected ? teal : iconColor,
-      ),
-      title: Text(
-        label,
-        style: TextStyle(
-          color: textColor,
-          fontSize: 16,
-          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-        ),
-      ),
-      onTap: () {
-        setState(() => _index = index);
-        Navigator.pop(context);
-      },
     );
   }
 }
