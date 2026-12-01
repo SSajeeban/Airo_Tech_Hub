@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_icons.dart';
 import '../../core/providers/app_providers.dart';
+import '../../../theme_wipe.dart';
 
 String _adminText(
   String language,
@@ -34,6 +35,8 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  final _themeButtonKey = GlobalKey();
+  final _compactThemeKey = GlobalKey();
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
 
@@ -238,8 +241,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                 isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                 size: 20,
               ),
-              onPressed: () =>
-                  ref.read(themeModeProvider.notifier).toggleTheme(),
+              key: _themeButtonKey,
+              onPressed: () => themeWipe(context, from: _themeButtonKey, () => ref.read(themeModeProvider.notifier).toggleTheme()),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -775,10 +778,11 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget _buildCompactSettingsMenu(String language, bool isDark) {
     return PopupMenuButton<String>(
       key: const ValueKey('admin-compact-settings'),
+      icon: Icon(Icons.adaptive.more, key: _compactThemeKey),
       tooltip: _adminText(language, 'Settings', 'அமைப்புகள்', 'සැකසීම්'),
       onSelected: (value) {
         if (value == 'theme') {
-          ref.read(themeModeProvider.notifier).toggleTheme();
+          themeWipe(context, from: _compactThemeKey, () => ref.read(themeModeProvider.notifier).toggleTheme());
         } else {
           ref.read(languageProvider.notifier).setLanguage(value);
         }

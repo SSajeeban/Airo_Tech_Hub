@@ -1,3 +1,4 @@
+import '../../../app_settings.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +73,7 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
 
   void setTheme(ThemeMode mode) {
     state = mode;
+    if (mode != ThemeMode.system) AppSettings.instance.syncTheme(mode);
     final str = mode == ThemeMode.light
         ? 'light'
         : mode == ThemeMode.dark

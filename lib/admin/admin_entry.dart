@@ -86,6 +86,8 @@ class _AdminApp extends ConsumerWidget {
       title: 'AIRO TECHHUB Admin',
       debugShowCheckedModeBanner: false,
       themeMode: themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 500),
+      themeAnimationCurve: Curves.easeInOut,
       theme: AppTheme.lightTheme(isTamil: isTamil, isSinhala: isSinhala),
       darkTheme: AppTheme.darkTheme(isTamil: isTamil, isSinhala: isSinhala),
       routerConfig: router,

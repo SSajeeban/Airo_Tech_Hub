@@ -16,6 +16,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await AppSettings.instance.loadTheme();
   final email = FirebaseAuth.instance.currentUser?.email;
   Member? member;
   if (email != null) {

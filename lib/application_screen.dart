@@ -148,8 +148,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 24),
-                                  const Text(
-                                    'Choose an application',
+                                  Text(AppSettings.instance.tr('Choose an application'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       fontSize: 15,
@@ -193,8 +192,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                                           ),
                                         ),
                                       ),
-                                      child: const Text(
-                                        'CONTINUE',
+                                      child: Text(AppSettings.instance.tr('CONTINUE'),
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           letterSpacing: 0.4,
@@ -202,7 +200,7 @@ class _ApplicationScreenState extends State<ApplicationScreen> {
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(height: 6), TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FindTeachersScreen())), child: const Text('Find teachers')),
+                                  const SizedBox(height: 6), TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FindTeachersScreen())), child: Text(AppSettings.instance.tr('Find teachers'))),
                                   TextButton(
                                     onPressed: _goToSite,
                                     style: TextButton.styleFrom(

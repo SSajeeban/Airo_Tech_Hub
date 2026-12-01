@@ -1,4 +1,7 @@
 const Map<String, String> tamilTexts = {
+  'Choose an application': 'ஒரு செயலியைத் தேர்ந்தெடுக்கவும்',
+  'CONTINUE': 'தொடரவும்',
+  'Find teachers': 'ஆசிரியர்களைத் தேடுங்கள்',
   'My Account': 'எனது கணக்கு',
   'View Profile': 'சுயவிவரத்தைப் பார்க்க',
   'Switch profile / Exit': 'சுயவிவரம் மாற்று / வெளியேறு',
@@ -189,6 +192,9 @@ const Map<String, String> tamilTexts = {
 };
 
 const Map<String, String> sinhalaTexts = {
+  'Choose an application': 'යෙදුමක් තෝරන්න',
+  'CONTINUE': 'ඉදිරියට යන්න',
+  'Find teachers': 'ගුරුවරුන් සොයන්න',
   'My Account': 'මගේ ගිණුම',
   'View Profile': 'පැතිකඩ බලන්න',
   'Switch profile / Exit': 'පැතිකඩ මාරු කරන්න / පිටවන්න',

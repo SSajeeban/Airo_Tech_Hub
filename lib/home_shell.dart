@@ -27,6 +27,7 @@ import 'library_tab.dart';
 import 'mock_meeting_store.dart';
 import 'timetable_board.dart';
 import 'app_settings.dart';
+import 'theme_wipe.dart';
 import 'attendance_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -40,6 +41,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final _themeButtonKey = GlobalKey();
   String _tr(String value) => AppSettings.instance.tr(value);
   int _index = 0;
   String get _language => AppSettings.instance.language;
@@ -572,6 +574,7 @@ class _HomeShellState extends State<HomeShell> {
     final dark = _isDarkMode;
     final iconColor = foreground ?? (dark ? Colors.white : Colors.black87);
     return IconButton(
+      key: _themeButtonKey,
       tooltip: dark
           ? (_tr('Switch to light mode'))
           : (_tr('Switch to dark mode')),
@@ -584,7 +587,7 @@ class _HomeShellState extends State<HomeShell> {
         color: iconColor,
       ),
       onPressed: () {
-        setState(() => AppSettings.instance.toggleTheme());
+        themeWipe(context, from: _themeButtonKey, () => setState(() => AppSettings.instance.toggleTheme()));
       },
     );
   }

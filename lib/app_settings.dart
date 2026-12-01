@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'translations.dart';
 
@@ -46,8 +47,24 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
+  Future<void> loadTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('airotech_theme');
+    final phoneIsDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    final dark = saved == 'dark' || (saved != 'light' && phoneIsDark);
+    syncTheme(dark ? ThemeMode.dark : ThemeMode.light);
+  }
+
+  void syncTheme(ThemeMode mode) {
+    if (themeMode == mode) return;
+    themeMode = mode;
+    notifyListeners();
+  }
+
   void toggleTheme() {
     themeMode = themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    final value = themeMode == ThemeMode.dark ? 'dark' : 'light';
+    SharedPreferences.getInstance().then((p) => p.setString('airotech_theme', value));
     notifyListeners();
   }
 
