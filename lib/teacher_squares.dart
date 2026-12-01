@@ -110,31 +110,63 @@ class _TeacherSquaresState extends State<TeacherSquares> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    return GridView.count(
-      crossAxisCount: width >= 600 ? 4 : 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final group in _groups)
-          _Square(
-            icon: Icons.school_outlined,
-            title: group.name,
-            subtitle: group.teacher,
-            onTap: () => _openTeacher(group),
+        // Looks like a search bar; tapping it opens the Find teachers page.
+        Material(
+          color: colors.surface,
+          shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _findTeachers,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              child: Row(
+                children: [
+                  const Icon(Icons.search, color: _teal, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _t(
+                        'Find teachers',
+                        'ஆசிரியர்களைத் தேடுங்கள்',
+                        'ගුරුවරුන් සොයන්න',
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        _Square(
-          icon: Icons.person_add_alt_1_outlined,
-          title: _t(
-            'Find teachers',
-            'ஆசிரியர்களைத் தேடுங்கள்',
-            'ගුරුවරුන් සොයන්න',
-          ),
-          subtitle: '',
-          onTap: _findTeachers,
         ),
+        if (_groups.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          GridView.count(
+            crossAxisCount: width >= 600 ? 4 : 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            children: [
+              for (final group in _groups)
+                _Square(
+                  icon: Icons.school_outlined,
+                  title: group.name,
+                  subtitle: group.teacher,
+                  onTap: () => _openTeacher(group),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
