@@ -28,6 +28,7 @@ import 'mock_meeting_store.dart';
 import 'timetable_board.dart';
 import 'app_settings.dart';
 import 'theme_wipe.dart';
+import 'teacher_squares.dart';
 import 'attendance_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -312,7 +313,7 @@ class _HomeShellState extends State<HomeShell> {
         type: _lockType,
         store: _lockStore,
         onUnlocked: () => setState(() => _locked = false),
-        onExit: () => Navigator.of(context).pop(),
+        onExit: () => memberSignOut(context),
         onFingerprint: _fingerprintEnabled ? _unlockWithFingerprint : null,
       );
     }
@@ -775,7 +776,7 @@ class _HomeShellState extends State<HomeShell> {
         if (action == 'profile') {
           await _showProfileDetails();
         } else if (action == 'exit') {
-          Navigator.of(context).pop();
+          await memberSignOut(context);
         }
       },
       itemBuilder: (menuContext) => [
@@ -858,7 +859,7 @@ class _HomeShellState extends State<HomeShell> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _tr('Switch profile / Exit'),
+                  signOutLabel(),
                   style: const TextStyle(fontSize: 13, color: Colors.redAccent),
                 ),
               ),
@@ -1531,104 +1532,8 @@ class _HomeTab extends StatelessWidget {
           child: TimetableBoard(group: group, member: member, isDark: isDark),
         ),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${member.name} · Pro',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ).copyWith(color: colors.onSurface),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${_tr('Your groups')}: ${group.name}',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              _UsageRow(label: _tr('Groups'), used: 1, total: 20),
-              _UsageRow(label: _tr('Members'), used: 22, total: 25),
-              _UsageRow(
-                label: _tr('Storage'),
-                used: 0,
-                total: 2,
-                text: '0 B / 2.0 GB',
-              ),
-              _UsageRow(label: _tr('Meetings this month'), used: 0, total: 10),
-            ],
-          ),
-        ),
+        TeacherSquares(member: member),
       ],
-    );
-  }
-}
-
-class _UsageRow extends StatelessWidget {
-  final String label;
-  final int used;
-  final int total;
-  final String? text;
-
-  const _UsageRow({
-    required this.label,
-    required this.used,
-    required this.total,
-    this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const teal = Color(0xFF1B9A85);
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                text ?? '$used / $total',
-                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : used / total,
-            color: teal,
-            backgroundColor: colors.surfaceContainerHighest,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ],
-      ),
     );
   }
 }
