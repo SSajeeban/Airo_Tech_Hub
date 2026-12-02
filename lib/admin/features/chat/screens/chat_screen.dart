@@ -720,6 +720,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onNewChatMenu: _showNewChatActions,
       translate: _translateAdminChat,
       filterKeyPrefix: 'admin-chat-filter',
+      useSelectionToolbarForChatActions: true,
     );
   }
 

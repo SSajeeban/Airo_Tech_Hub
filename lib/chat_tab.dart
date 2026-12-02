@@ -34,6 +34,7 @@ class ChatTab extends StatefulWidget {
   final Future<void> Function()? onNewChatMenu;
   final String Function(String value)? translate;
   final String? filterKeyPrefix;
+  final bool useSelectionToolbarForChatActions;
 
   const ChatTab({
     super.key,
@@ -48,6 +49,7 @@ class ChatTab extends StatefulWidget {
     this.onNewChatMenu,
     this.translate,
     this.filterKeyPrefix,
+    this.useSelectionToolbarForChatActions = false,
   });
 
   @override
@@ -61,6 +63,8 @@ class _ChatTabState extends State<ChatTab> {
   String _searchQuery = '';
   List<SavedChatContact> _savedContacts = [];
   List<SavedChatGroup> _savedGroups = [];
+  MemberChatContact? _selectedContact;
+  Set<String> _selectedChatFlags = {};
 
   @override
   void initState() {
@@ -209,6 +213,153 @@ class _ChatTabState extends State<ChatTab> {
         .showSnackBar(SnackBar(content: Text(_tr('Contact saved'))));
   }
 
+  void _selectContact(MemberChatContact contact, Set<String> flags) {
+    setState(() {
+      _selectedContact = contact;
+      _selectedChatFlags = Set<String>.of(flags);
+    });
+  }
+
+  void _clearSelectedContact() {
+    setState(() {
+      _selectedContact = null;
+      _selectedChatFlags = {};
+    });
+  }
+
+  Future<void> _handleContactAction(
+    MemberChatContact contact,
+    String action,
+  ) async {
+    if (action == 'block') {
+      await _toggleContactBlock(contact);
+    } else if (action == 'delete') {
+      await _deleteConversation(contact);
+    } else {
+      await _toggleFlag(contact, action);
+    }
+  }
+
+  Future<void> _handleSelectedContactAction(String action) async {
+    final contact = _selectedContact;
+    if (contact == null) return;
+
+    await _handleContactAction(contact, action);
+    if (mounted && _selectedContact?.id == contact.id) {
+      _clearSelectedContact();
+    }
+  }
+
+  Widget _buildContactActionsMenu({
+    required MemberChatContact contact,
+    required Set<String> flags,
+    required ValueChanged<String> onSelected,
+  }) {
+    final memberId = widget.memberId;
+    if (memberId == null) return const SizedBox.shrink();
+
+    return FutureBuilder<bool>(
+      future: ChatBlockStore.isBlocked(
+        memberId: memberId,
+        contactId: contact.id,
+      ),
+      builder: (context, snapshot) {
+        final blocked = snapshot.data ?? false;
+
+        return PopupMenuButton<String>(
+          tooltip: _tr('More options'),
+          icon: const Icon(Icons.more_vert),
+          onSelected: onSelected,
+          itemBuilder: (_) => [
+            for (final entry in const [
+              ('pinned', 'Pin chat', 'Unpin chat', Icons.push_pin),
+              (
+                'muted',
+                'Mute notifications',
+                'Unmute notifications',
+                Icons.notifications_off,
+              ),
+              ('locked', 'Lock chat', 'Unlock chat', Icons.lock_outline),
+              (
+                'archived',
+                'Archive chat',
+                'Unarchive chat',
+                Icons.archive_outlined,
+              ),
+              ('unread', 'Mark as unread', 'Mark as read', Icons.mail_outline),
+            ])
+              PopupMenuItem<String>(
+                value: entry.$1,
+                child: Row(
+                  children: [
+                    Icon(entry.$4),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        _tr(flags.contains(entry.$1) ? entry.$3 : entry.$2),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (contact.type != ChatContactType.group)
+              PopupMenuItem(
+                value: 'block',
+                enabled:
+                    snapshot.connectionState == ConnectionState.done &&
+                    !snapshot.hasError,
+                child: Row(
+                  children: [
+                    Icon(blocked ? Icons.lock_open : Icons.block),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        _tr(blocked ? 'Unblock' : 'Block'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            PopupMenuItem(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.delete_outline,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      _tr('Delete chat'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSelectedContactActions(MemberChatContact contact) {
+    return _buildContactActionsMenu(
+      contact: contact,
+      flags: _selectedChatFlags,
+      onSelected: _handleSelectedContactAction,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const teal = Color(0xFF1B9A85);
@@ -226,19 +377,43 @@ class _ChatTabState extends State<ChatTab> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              _tr('Chat'),
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
+          child:
+              !widget.useSelectionToolbarForChatActions ||
+                  _selectedContact == null
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _tr('Chat'),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                )
+              : Row(
+                  children: [
+                    IconButton(
+                      tooltip: _tr('Cancel selection'),
+                      onPressed: _clearSelectedContact,
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    Expanded(
+                      child: Text(
+                        '1',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    _buildSelectedContactActions(_selectedContact!),
+                  ],
+                ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
-            onChanged: (value) => setState(() => _searchQuery = value.trim()),
+            onChanged: (value) => setState(() {
+              _searchQuery = value.trim();
+              _selectedContact = null;
+              _selectedChatFlags = {};
+            }),
             decoration: InputDecoration(
               hintText: _tr('Search chats'),
               prefixIcon: const Icon(AppIcons.search),
@@ -273,7 +448,11 @@ class _ChatTabState extends State<ChatTab> {
                         borderRadius: BorderRadius.circular(20),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(20),
-                          onTap: () => setState(() => _filter = f),
+                          onTap: () => setState(() {
+                            _filter = f;
+                            _selectedContact = null;
+                            _selectedChatFlags = {};
+                          }),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -488,6 +667,13 @@ class _ChatTabState extends State<ChatTab> {
                             fontSize: 13,
                           ),
                         ),
+                        selected:
+                            widget.useSelectionToolbarForChatActions &&
+                            _selectedContact?.id == contact.id,
+                        selectedTileColor:
+                            widget.useSelectionToolbarForChatActions
+                            ? colors.primaryContainer.withValues(alpha: 0.45)
+                            : null,
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -505,123 +691,36 @@ class _ChatTabState extends State<ChatTab> {
                                   color: colors.onSurfaceVariant,
                                 ),
                               ),
-                            FutureBuilder<bool>(
-                              future: ChatBlockStore.isBlocked(
-                                memberId: memberId,
-                                contactId: contact.id,
+                            if (!widget.useSelectionToolbarForChatActions)
+                              _buildContactActionsMenu(
+                                contact: contact,
+                                flags: flags[contact.id] ?? const {},
+                                onSelected: (action) =>
+                                    _handleContactAction(contact, action),
                               ),
-                              builder: (context, snapshot) {
-                                final blocked = snapshot.data ?? false;
-
-                                return PopupMenuButton<String>(
-                                  tooltip: _tr('More options'),
-                                  icon: const Icon(Icons.more_vert),
-                                  onSelected: (value) async {
-                                    if (value == 'block') {
-                                      await _toggleContactBlock(contact);
-                                    } else if (value == 'delete') {
-                                      await _deleteConversation(contact);
-                                    } else {
-                                      await _toggleFlag(contact, value);
-                                    }
-                                  },
-                                  itemBuilder: (_) => [
-                                    for (final entry in const [
-                                      (
-                                        'pinned',
-                                        'Pin chat',
-                                        'Unpin chat',
-                                        Icons.push_pin,
-                                      ),
-                                      (
-                                        'muted',
-                                        'Mute notifications',
-                                        'Unmute notifications',
-                                        Icons.notifications_off,
-                                      ),
-                                      (
-                                        'locked',
-                                        'Lock chat',
-                                        'Unlock chat',
-                                        Icons.lock_outline,
-                                      ),
-                                      (
-                                        'archived',
-                                        'Archive chat',
-                                        'Unarchive chat',
-                                        Icons.archive_outlined,
-                                      ),
-                                      (
-                                        'unread',
-                                        'Mark as unread',
-                                        'Mark as read',
-                                        Icons.mail_outline,
-                                      ),
-                                    ])
-                                      PopupMenuItem<String>(
-                                        value: entry.$1,
-                                        child: Row(
-                                          children: [
-                                            Icon(entry.$4),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              _tr(
-                                                has(contact, entry.$1)
-                                                    ? entry.$3
-                                                    : entry.$2,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    if (contact.type != ChatContactType.group)
-                                      PopupMenuItem(
-                                        value: 'block',
-                                        enabled:
-                                            snapshot.connectionState ==
-                                                ConnectionState.done &&
-                                            !snapshot.hasError,
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              blocked
-                                                  ? Icons.lock_open
-                                                  : Icons.block,
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              _tr(
-                                                blocked ? 'Unblock' : 'Block',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.delete_outline,
-                                            color: colors.error,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            _tr('Delete chat'),
-                                            style: TextStyle(
-                                              color: colors.error,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
                           ],
                         ),
-                        onTap: () => _openConversation(contact),
+                        onLongPress: widget.useSelectionToolbarForChatActions
+                            ? () => _selectContact(
+                                contact,
+                                flags[contact.id] ?? {},
+                              )
+                            : null,
+                        onTap: () {
+                          if (!widget.useSelectionToolbarForChatActions) {
+                            _openConversation(contact);
+                            return;
+                          }
+
+                          final selected = _selectedContact;
+                          if (selected == null) {
+                            _openConversation(contact);
+                          } else if (selected.id == contact.id) {
+                            _clearSelectedContact();
+                          } else {
+                            _selectContact(contact, flags[contact.id] ?? {});
+                          }
+                        },
                       );
                     },
                   );

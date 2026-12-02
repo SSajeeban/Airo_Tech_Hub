@@ -361,6 +361,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('long press moves Admin chat actions to the top toolbar', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService(await SharedPreferences.getInstance());
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_chatApp(storage));
+    await tester.pumpAndSettle();
+
+    final groupsFilter = find.byKey(const ValueKey('admin-chat-filter-3'));
+    await tester.ensureVisible(groupsFilter);
+    await tester.tap(groupsFilter);
+    await tester.pumpAndSettle();
+
+    final groupTile = find.widgetWithText(
+      ListTile,
+      'Advanced Mathematics Cohort 2026',
+    );
+    expect(groupTile, findsOneWidget);
+    expect(find.byTooltip('More options'), findsNothing);
+
+    await tester.longPress(groupTile);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'selection toolbar');
+    expect(find.byTooltip('Cancel selection'), findsOneWidget);
+    expect(find.byTooltip('More options'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'top actions menu');
+    for (final option in [
+      'Pin chat',
+      'Mute notifications',
+      'Lock chat',
+      'Archive chat',
+      'Mark as unread',
+      'Delete chat',
+    ]) {
+      expect(find.text(option), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Pin chat'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cancel selection'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Admin chat inbox fits phone, tablet, and landscape sizes', (
     tester,
   ) async {
