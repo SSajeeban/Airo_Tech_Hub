@@ -1,3 +1,5 @@
+import 'chat_settings_store.dart';
+
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material;
@@ -38,6 +40,7 @@ import 'member_chat_contact.dart';
 import 'chat_profile_avatar.dart';
 import 'mock_chat_store.dart';
 import 'chat_message_info_screen.dart';
+import 'chat_transliteration_service.dart';
 
 class MemberChatScreen extends StatefulWidget {
   final int memberId;
@@ -98,6 +101,54 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     );
     _loadChatTheme();
     _loadBlockedStatus();
+    _loadTypingLanguage();
+  }
+
+  String _typingLanguage = 'English';
+
+  Future<void> _loadTypingLanguage() async {
+    try {
+      final language = await ChatSettingsStore.getLanguage(
+        memberId: widget.memberId,
+        groupId: widget.groupId,
+        contactId: widget.contact.id,
+      );
+      if (mounted) setState(() => _typingLanguage = language);
+    } catch (_) {
+      /* Keep default language. */
+    }
+  }
+
+  Future<void> _chooseTypingLanguage() async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(_tr('Typing language')),
+        children: [
+          for (final language in ChatSettingsStore.languages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, language),
+              child: Text(language),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null || _chatRestricted) return;
+    try {
+      await ChatSettingsStore.setLanguage(
+        memberId: widget.memberId,
+        groupId: widget.groupId,
+        contactId: widget.contact.id,
+        language: selected,
+      );
+      if (mounted) setState(() => _typingLanguage = selected);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_tr('Could not update chat'))));
+      }
+    }
   }
 
   @override
@@ -116,7 +167,10 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       _saveEditedMessage();
       return;
     }
-    final text = _controller.text.trim();
+    final text = ChatTransliterationService.convert(
+      _controller.text.trim(),
+      _typingLanguage,
+    );
 
     if (text.isEmpty) return;
 
@@ -1339,6 +1393,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                     listenable: _store,
                     builder: (context, child) => _buildReplyPreview(),
                   ),
+                if (!_chatRestricted && !_selectionMode && !_voiceRecordingOpen)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _chooseTypingLanguage,
+                      icon: const Icon(Icons.language, size: 18),
+                      label: Text(_typingLanguage),
+                    ),
+                  ),
                 if (_chatRestricted)
                   _buildBlockedComposer()
                 else if (_voiceRecordingOpen)
@@ -1392,9 +1455,43 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                     },
                                     minLines: 1,
                                     maxLines: 5,
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (value) {
+                                      final selection = _controller.selection;
+
+                                      if (!_isEditingMessage &&
+                                          selection.isCollapsed &&
+                                          selection.baseOffset ==
+                                              value.length &&
+                                          !_controller
+                                              .value
+                                              .composing
+                                              .isValid &&
+                                          value.endsWith(' ')) {
+                                        final converted =
+                                            ChatTransliterationService.convert(
+                                              value,
+                                              _typingLanguage,
+                                            );
+
+                                        if (converted != value) {
+                                          _controller.value = TextEditingValue(
+                                            text: converted,
+                                            selection: TextSelection.collapsed(
+                                              offset: converted.length,
+                                            ),
+                                          );
+                                        }
+                                      }
+
+                                      setState(() {});
+                                    },
                                     decoration: InputDecoration(
-                                      hintText: _tr('Message'),
+                                      hintText: switch (_typingLanguage) {
+                                        'Tamil' => 'செய்தி',
+                                        'Sinhala' => 'පණිවිඩය',
+                                        'Tanglish' => 'Message type pannunga',
+                                        _ => 'Message',
+                                      },
                                       border: InputBorder.none,
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
@@ -2447,7 +2544,10 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     if (_chatRestricted || _selectionMode || !_isEditingMessage) return;
 
     final messageId = _editingMessageId;
-    final text = _controller.text.trim();
+    final text = ChatTransliterationService.convert(
+      _controller.text.trim(),
+      _typingLanguage,
+    );
 
     if (messageId == null || text.isEmpty) return;
 

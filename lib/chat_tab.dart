@@ -1,3 +1,6 @@
+import 'app_lock.dart';
+import 'chat_settings_store.dart';
+import 'chat_block_store.dart';
 import 'chat_group_store.dart';
 import 'new_chat_group_screen.dart';
 import 'chat_group_details_screen.dart';
@@ -168,7 +171,14 @@ class _ChatTabState extends State<ChatTab> {
   @override
   Widget build(BuildContext context) {
     const teal = Color(0xFF1B9A85);
-    const filters = ['All', 'Unread', 'Teachers', 'Groups', 'Channels'];
+    const filters = [
+      'All',
+      'Unread',
+      'Teachers',
+      'Groups',
+      'Channels',
+      'Archived',
+    ];
     final colors = Theme.of(context).colorScheme;
 
     return Column(
@@ -293,7 +303,7 @@ class _ChatTabState extends State<ChatTab> {
               final store = MockChatStore.instance;
               final contacts = _allContacts(memberId: memberId, group: group);
 
-              final chats = contacts.where((contact) {
+              final candidates = contacts.where((contact) {
                 if (!contact.name.toLowerCase().contains(
                   _searchQuery.toLowerCase(),
                 )) {
@@ -310,7 +320,7 @@ class _ChatTabState extends State<ChatTab> {
                   return false;
                 }
 
-                if (_filter == 'Unread' || _filter == 'Channels') return false;
+                if (_filter == 'Channels') return false;
 
                 return true;
               }).toList();
@@ -326,82 +336,241 @@ class _ChatTabState extends State<ChatTab> {
                 );
               }
 
-              chats.sort((a, b) {
-                final aMessages = messagesFor(a);
-                final bMessages = messagesFor(b);
+              return FutureBuilder<Map<String, Set<String>>>(
+                future: _loadChatFlags(
+                  memberId: memberId,
+                  groupId: group.id,
+                  contacts: candidates,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text(_tr('Could not load chats')));
+                  }
 
-                final aTime = aMessages.isEmpty
-                    ? 0
-                    : aMessages.last.sentAt.millisecondsSinceEpoch;
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                final bTime = bMessages.isEmpty
-                    ? 0
-                    : bMessages.last.sentAt.millisecondsSinceEpoch;
+                  final flags = snapshot.data!;
+                  bool has(MemberChatContact c, String flag) =>
+                      flags[c.id]?.contains(flag) ?? false;
+                  final chats = candidates
+                      .where(
+                        (c) =>
+                            !(has(c, 'deleted') && messagesFor(c).isEmpty) &&
+                            (has(c, 'archived') == (_filter == 'Archived')) &&
+                            (_filter != 'Unread' || has(c, 'unread')),
+                      )
+                      .toList();
 
-                return bTime.compareTo(aTime);
-              });
+                  chats.sort((a, b) {
+                    final pinOrder = (has(b, 'pinned') ? 1 : 0).compareTo(
+                      has(a, 'pinned') ? 1 : 0,
+                    );
+                    if (pinOrder != 0) return pinOrder;
+                    final aMessages = messagesFor(a);
+                    final bMessages = messagesFor(b);
 
-              if (chats.isEmpty) {
-                return Center(
-                  child: Text(
-                    _tr('No matching chats'),
-                    style: TextStyle(color: colors.onSurfaceVariant),
-                  ),
-                );
-              }
+                    final aTime = aMessages.isEmpty
+                        ? 0
+                        : aMessages.last.sentAt.millisecondsSinceEpoch;
 
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: 12),
-                itemCount: chats.length,
-                itemBuilder: (context, index) {
-                  final contact = chats[index];
-                  final messages = messagesFor(contact);
-                  final last = messages.isEmpty ? null : messages.last;
+                    final bTime = bMessages.isEmpty
+                        ? 0
+                        : bMessages.last.sentAt.millisecondsSinceEpoch;
 
-                  return ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 5,
-                    ),
-                    leading: ChatProfileAvatar(
-                      key: ValueKey(contact.id),
-                      name: contact.name,
-                      photoBase64: contact.photoBase64,
-                      memberId: contact.id.startsWith('student:')
-                          ? int.tryParse(contact.id.split(':').last)
-                          : null,
-                      isGroup: contact.type == ChatContactType.group,
-                      radius: 25,
-                    ),
-                    title: Text(
-                      contact.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.onSurface,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                    return bTime.compareTo(aTime);
+                  });
+
+                  if (chats.isEmpty) {
+                    return Center(
+                      child: Text(
+                        _tr('No matching chats'),
+                        style: TextStyle(color: colors.onSurfaceVariant),
                       ),
-                    ),
-                    subtitle: Text(
-                      last?.content ?? _tr('Start a conversation'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.onSurfaceVariant,
-                        fontSize: 13,
-                      ),
-                    ),
-                    trailing: last == null
-                        ? null
-                        : Text(
-                            DateFormat('h:mm a').format(last.sentAt),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: colors.onSurfaceVariant,
-                            ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    itemCount: chats.length,
+                    itemBuilder: (context, index) {
+                      final contact = chats[index];
+                      final messages = messagesFor(contact);
+                      final last = messages.isEmpty ? null : messages.last;
+
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 5,
+                        ),
+                        leading: ChatProfileAvatar(
+                          key: ValueKey(contact.id),
+                          name: contact.name,
+                          photoBase64: contact.photoBase64,
+                          memberId: contact.id.startsWith('student:')
+                              ? int.tryParse(contact.id.split(':').last)
+                              : null,
+                          isGroup: contact.type == ChatContactType.group,
+                          radius: 25,
+                        ),
+                        title: Text(
+                          contact.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
                           ),
-                    onTap: () => _openConversation(contact),
+                        ),
+                        subtitle: Text(
+                          has(contact, 'locked')
+                              ? _tr('Locked chat')
+                              : (last?.content ?? _tr('Start a conversation')),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (has(contact, 'pinned'))
+                              const Icon(Icons.push_pin, size: 16),
+                            if (has(contact, 'muted'))
+                              const Icon(Icons.notifications_off, size: 16),
+                            if (has(contact, 'unread'))
+                              const Icon(Icons.circle, size: 10, color: teal),
+                            if (last != null && !has(contact, 'locked'))
+                              Text(
+                                DateFormat('h:mm a').format(last.sentAt),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            FutureBuilder<bool>(
+                              future: ChatBlockStore.isBlocked(
+                                memberId: memberId,
+                                contactId: contact.id,
+                              ),
+                              builder: (context, snapshot) {
+                                final blocked = snapshot.data ?? false;
+
+                                return PopupMenuButton<String>(
+                                  tooltip: _tr('More options'),
+                                  icon: const Icon(Icons.more_vert),
+                                  onSelected: (value) async {
+                                    if (value == 'block') {
+                                      await _toggleContactBlock(contact);
+                                    } else if (value == 'delete') {
+                                      await _deleteConversation(contact);
+                                    } else {
+                                      await _toggleFlag(contact, value);
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    for (final entry in const [
+                                      (
+                                        'pinned',
+                                        'Pin chat',
+                                        'Unpin chat',
+                                        Icons.push_pin,
+                                      ),
+                                      (
+                                        'muted',
+                                        'Mute notifications',
+                                        'Unmute notifications',
+                                        Icons.notifications_off,
+                                      ),
+                                      (
+                                        'locked',
+                                        'Lock chat',
+                                        'Unlock chat',
+                                        Icons.lock_outline,
+                                      ),
+                                      (
+                                        'archived',
+                                        'Archive chat',
+                                        'Unarchive chat',
+                                        Icons.archive_outlined,
+                                      ),
+                                      (
+                                        'unread',
+                                        'Mark as unread',
+                                        'Mark as read',
+                                        Icons.mail_outline,
+                                      ),
+                                    ])
+                                      PopupMenuItem<String>(
+                                        value: entry.$1,
+                                        child: Row(
+                                          children: [
+                                            Icon(entry.$4),
+                                            const SizedBox(width: 12),
+                                            Text(
+                                              _tr(
+                                                has(contact, entry.$1)
+                                                    ? entry.$3
+                                                    : entry.$2,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    if (contact.type != ChatContactType.group)
+                                      PopupMenuItem(
+                                        value: 'block',
+                                        enabled:
+                                            snapshot.connectionState ==
+                                                ConnectionState.done &&
+                                            !snapshot.hasError,
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              blocked
+                                                  ? Icons.lock_open
+                                                  : Icons.block,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Text(
+                                              _tr(
+                                                blocked ? 'Unblock' : 'Block',
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.delete_outline,
+                                            color: colors.error,
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Text(
+                                            _tr('Delete chat'),
+                                            style: TextStyle(
+                                              color: colors.error,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                        onTap: () => _openConversation(contact),
+                      );
+                    },
                   );
                 },
               );
@@ -580,6 +749,275 @@ class _ChatTabState extends State<ChatTab> {
         .showSnackBar(SnackBar(content: Text(_tr('Coming soon'))));
   }
 
+  Future<void> _toggleContactBlock(MemberChatContact contact) async {
+    final memberId = widget.memberId;
+
+    if (memberId == null || contact.type == ChatContactType.group) {
+      return;
+    }
+
+    try {
+      final blocked = await ChatBlockStore.isBlocked(
+        memberId: memberId,
+        contactId: contact.id,
+      );
+
+      if (!mounted || widget.memberId != memberId) return;
+
+      final shouldBlock = !blocked;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            '${_tr(shouldBlock ? 'Block' : 'Unblock')} ${contact.name}?',
+          ),
+          content: Text(
+            _tr(
+              shouldBlock
+                  ? 'You will not be able to send messages or make calls to this contact.'
+                  : 'You will be able to send messages and make calls to this contact again.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_tr('Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_tr(shouldBlock ? 'Block' : 'Unblock')),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || widget.memberId != memberId || confirmed != true) {
+        return;
+      }
+
+      await ChatBlockStore.setBlocked(
+        memberId: memberId,
+        contactId: contact.id,
+        blocked: shouldBlock,
+      );
+
+      if (!mounted || widget.memberId != memberId) return;
+
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _tr(shouldBlock ? 'Contact blocked' : 'Contact unblocked'),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_tr('Could not update blocked status'))),
+      );
+    }
+  }
+
+  Future<Map<String, Set<String>>> _loadChatFlags({
+    required int memberId,
+    required int groupId,
+    required List<MemberChatContact> contacts,
+  }) async {
+    final result = <String, Set<String>>{};
+    for (final contact in contacts) {
+      final flags = <String>{};
+      for (final flag in [
+        'deleted',
+        'pinned',
+        'muted',
+        'locked',
+        'archived',
+        'unread',
+      ]) {
+        if (await ChatSettingsStore.getFlag(
+          memberId: memberId,
+          groupId: groupId,
+          contactId: contact.id,
+          setting: flag,
+        )) {
+          flags.add(flag);
+        }
+      }
+      result[contact.id] = flags;
+    }
+    return result;
+  }
+
+  AppLockStore _chatLock(int memberId, int groupId, String contactId) =>
+      AppLockStore('chat_${memberId}_${groupId}_$contactId');
+
+  Future<bool> _authenticateChat(
+    int memberId,
+    int groupId,
+    String contactId,
+  ) async {
+    final store = _chatLock(memberId, groupId, contactId);
+    final type = await store.loadType();
+    if (!mounted || type == LockType.none) return false;
+    return await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+            builder: (routeContext) => LockUnlockScreen(
+              type: type,
+              store: store,
+              onUnlocked: () => Navigator.pop(routeContext, true),
+              onExit: () => Navigator.pop(routeContext, false),
+            ),
+          ),
+        ) ==
+        true;
+  }
+
+  Future<void> _toggleFlag(MemberChatContact contact, String flag) async {
+    final memberId = widget.memberId;
+    final group = widget.group;
+    if (memberId == null || group == null) return;
+    try {
+      final current = await ChatSettingsStore.getFlag(
+        memberId: memberId,
+        groupId: group.id,
+        contactId: contact.id,
+        setting: flag,
+      );
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+      if (flag == 'locked') {
+        if (current) {
+          if (!await _authenticateChat(memberId, group.id, contact.id)) return;
+        } else {
+          final store = _chatLock(memberId, group.id, contact.id);
+          final saved = await Navigator.of(context).push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => LockSetupScreen(type: LockType.pin, store: store),
+            ),
+          );
+          if (saved != true) return;
+        }
+      }
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+      await ChatSettingsStore.setFlag(
+        memberId: memberId,
+        groupId: group.id,
+        contactId: contact.id,
+        setting: flag,
+        value: !current,
+      );
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_tr('Could not update chat'))));
+      }
+    }
+  }
+
+  Future<void> _deleteConversation(MemberChatContact contact) async {
+    final memberId = widget.memberId;
+    final group = widget.group;
+
+    if (memberId == null || group == null) return;
+
+    try {
+      final locked = await ChatSettingsStore.getFlag(
+        memberId: memberId,
+        groupId: group.id,
+        contactId: contact.id,
+        setting: 'locked',
+      );
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+      if (locked && !await _authenticateChat(memberId, group.id, contact.id)) {
+        return;
+      }
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_tr('Delete chat')),
+        content: Text('${_tr('Delete chat')} - ${contact.name}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_tr('Delete')),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted ||
+        confirmed != true ||
+        widget.memberId != memberId ||
+        widget.group?.id != group.id) {
+      return;
+    }
+
+    try {
+      await ChatSettingsStore.setFlag(
+        memberId: memberId,
+        groupId: group.id,
+        contactId: contact.id,
+        setting: 'deleted',
+        value: true,
+      );
+
+      MockChatStore.instance.clearChat(
+        memberId: memberId,
+        groupId: group.id,
+        conversationId: MockChatStore.instance.conversationKey(
+          memberId: memberId,
+          contactId: contact.id,
+        ),
+      );
+
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+
+      setState(() {});
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_tr('Chat deleted'))));
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_tr('Could not delete chat'))));
+    }
+  }
+
   Future<void> _openConversation(MemberChatContact contact) async {
     final memberId = widget.memberId;
     final group = widget.group;
@@ -588,6 +1026,64 @@ class _ChatTabState extends State<ChatTab> {
       return;
     }
 
+    try {
+      final locked = await ChatSettingsStore.getFlag(
+        memberId: memberId,
+        groupId: group.id,
+        contactId: contact.id,
+        setting: 'locked',
+      );
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+      if (locked && !await _authenticateChat(memberId, group.id, contact.id)) {
+        return;
+      }
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+
+    try {
+      await ChatSettingsStore.setFlag(
+        memberId: memberId,
+        groupId: group.id,
+        contactId: contact.id,
+        setting: 'deleted',
+        value: false,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_tr('Could not open chat'))));
+      }
+      return;
+    }
+
+    if (!mounted ||
+        widget.memberId != memberId ||
+        widget.group?.id != group.id) {
+      return;
+    }
+
+    await ChatSettingsStore.setFlag(
+      memberId: memberId,
+      groupId: group.id,
+      contactId: contact.id,
+      setting: 'unread',
+      value: false,
+    );
+    if (!mounted ||
+        widget.memberId != memberId ||
+        widget.group?.id != group.id) {
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => Theme(
