@@ -9,6 +9,7 @@ class ChatStarredMessagesScreen extends StatefulWidget {
   final int groupId;
   final String conversationId;
   final String contactName;
+  final String Function(String value)? translate;
 
   const ChatStarredMessagesScreen({
     super.key,
@@ -16,6 +17,7 @@ class ChatStarredMessagesScreen extends StatefulWidget {
     required this.groupId,
     required this.conversationId,
     required this.contactName,
+    this.translate,
   });
 
   @override
@@ -30,7 +32,8 @@ class _ChatStarredMessagesScreenState extends State<ChatStarredMessagesScreen> {
   bool _searchOpen = false;
   String _query = '';
 
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
 
   List<MemberChatMessage> get _messages => _store
       .starredMessagesFor(

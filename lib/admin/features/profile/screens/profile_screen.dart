@@ -100,19 +100,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(
-            SnackBar(
-              content: Text(
-                adminUiText(
-                  ref.read(languageProvider),
-                  english: 'Logo saved locally: $error',
-                  tamil: 'லோகோ உள்ளூரில் சேமிக்கப்பட்டது: $error',
-                  sinhala: 'ලාංඡනය උපාංගයේ සුරකින ලදී: $error',
-                ),
-              ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            adminUiText(
+              ref.read(languageProvider),
+              english: 'Logo saved locally: $error',
+              tamil: 'லோகோ உள்ளூரில் சேமிக்கப்பட்டது: $error',
+              sinhala: 'ලාංඡනය උපාංගයේ සුරකින ලදී: $error',
             ),
-          );
+          ),
+        ),
+      );
     }
   }
 
@@ -216,21 +215,45 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             if (_profilePhotoBase64.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.visibility_outlined),
-                title: Text(adminUiText(language, english: 'View photo', tamil: 'படத்தைப் பார்க்க', sinhala: 'ඡායාරූපය බලන්න')),
+                title: Text(
+                  adminUiText(
+                    language,
+                    english: 'View photo',
+                    tamil: 'படத்தைப் பார்க்க',
+                    sinhala: 'ඡායාරූපය බලන්න',
+                  ),
+                ),
                 onTap: () => Navigator.pop(context, 'view'),
               ),
             if (_profilePhotoBase64.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.crop_outlined),
-                title: Text(adminUiText(language, english: 'Edit photo', tamil: 'படத்தைத் திருத்து', sinhala: 'ඡායාරූපය සංස්කරණය කරන්න')),
+                title: Text(
+                  adminUiText(
+                    language,
+                    english: 'Edit photo',
+                    tamil: 'படத்தைத் திருத்து',
+                    sinhala: 'ඡායාරූපය සංස්කරණය කරන්න',
+                  ),
+                ),
                 onTap: () => Navigator.pop(context, 'edit'),
               ),
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
               title: Text(
                 _profilePhotoBase64.isEmpty
-                    ? adminUiText(language, english: 'Add photo', tamil: 'படத்தைச் சேர்', sinhala: 'ඡායාරූපයක් එක් කරන්න')
-                    : adminUiText(language, english: 'Change photo', tamil: 'படத்தை மாற்று', sinhala: 'ඡායාරූපය වෙනස් කරන්න'),
+                    ? adminUiText(
+                        language,
+                        english: 'Add photo',
+                        tamil: 'படத்தைச் சேர்',
+                        sinhala: 'ඡායාරූපයක් එක් කරන්න',
+                      )
+                    : adminUiText(
+                        language,
+                        english: 'Change photo',
+                        tamil: 'படத்தை மாற்று',
+                        sinhala: 'ඡායාරූපය වෙනස් කරන්න',
+                      ),
               ),
               onTap: () => Navigator.pop(context, 'change'),
             ),
@@ -238,7 +261,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.red),
                 title: Text(
-                  adminUiText(language, english: 'Remove photo', tamil: 'படத்தை நீக்கு', sinhala: 'ඡායාරූපය ඉවත් කරන්න'),
+                  adminUiText(
+                    language,
+                    english: 'Remove photo',
+                    tamil: 'படத்தை நீக்கு',
+                    sinhala: 'ඡායාරූපය ඉවත් කරන්න',
+                  ),
                   style: const TextStyle(color: Colors.red),
                 ),
                 onTap: () => Navigator.pop(context, 'remove'),
@@ -283,7 +311,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(adminUiText(ref.read(languageProvider), english: 'Teacher name is required.', tamil: 'ஆசிரியர் பெயர் தேவை.', sinhala: 'ගුරුවරයාගේ නම අවශ්‍යය.')),
+          content: Text(
+            adminUiText(
+              ref.read(languageProvider),
+              english: 'Teacher name is required.',
+              tamil: 'ஆசிரியர் பெயர் தேவை.',
+              sinhala: 'ගුරුවරයාගේ නම අවශ්‍යය.',
+            ),
+          ),
         ),
       );
       return;
@@ -291,7 +326,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(adminUiText(ref.read(languageProvider), english: 'Enter a valid email address.', tamil: 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.', sinhala: 'වලංගු විද්‍යුත් තැපැල් ලිපිනයක් ඇතුළත් කරන්න.')),
+          content: Text(
+            adminUiText(
+              ref.read(languageProvider),
+              english: 'Enter a valid email address.',
+              tamil: 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.',
+              sinhala: 'වලංගු විද්‍යුත් තැපැල් ලිපිනයක් ඇතුළත් කරන්න.',
+            ),
+          ),
         ),
       );
       return;
@@ -307,8 +349,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       SnackBar(
         content: Text(
           savedToServer
-              ? adminUiText(ref.read(languageProvider), english: 'Profile settings saved successfully!', tamil: 'சுயவிவர அமைப்புகள் வெற்றிகரமாகச் சேமிக்கப்பட்டன!', sinhala: 'පැතිකඩ සැකසුම් සාර්ථකව සුරකින ලදී!')
-              : adminUiText(ref.read(languageProvider), english: 'Profile saved locally. Server unavailable.', tamil: 'சுயவிவரம் உள்ளூரில் சேமிக்கப்பட்டது. சேவையகம் கிடைக்கவில்லை.', sinhala: 'පැතිකඩ උපාංගයේ සුරකින ලදී. සේවාදායකය ලබා ගත නොහැක.'),
+              ? adminUiText(
+                  ref.read(languageProvider),
+                  english: 'Profile settings saved successfully!',
+                  tamil: 'சுயவிவர அமைப்புகள் வெற்றிகரமாகச் சேமிக்கப்பட்டன!',
+                  sinhala: 'පැතිකඩ සැකසුම් සාර්ථකව සුරකින ලදී!',
+                )
+              : adminUiText(
+                  ref.read(languageProvider),
+                  english: 'Profile saved locally. Server unavailable.',
+                  tamil: 'சுயவிவரம் உள்ளூரில் சேமிக்கப்பட்டது. சேவையகம் கிடைக்கவில்லை.',
+                  sinhala: 'පැතිකඩ උපාංගයේ සුරකින ලදී. සේවාදායකය ලබා ගත නොහැක.',
+                ),
         ),
       ),
     );
@@ -488,6 +540,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        centerTitle: true,
+        leading: BackButton(onPressed: _closeProfile),
         title: Text(
           adminUiText(
             language,
@@ -496,19 +550,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             sinhala: 'පැතිකඩ',
           ),
         ),
-        actions: [
-          IconButton(
-            tooltip: adminUiText(
-              language,
-              english: 'Close',
-              tamil: 'மூடு',
-              sinhala: 'වසන්න',
-            ),
-            icon: const Icon(Icons.close),
-            color: Colors.red,
-            onPressed: _closeProfile,
-          ),
-        ],
       ),
 
       body: SingleChildScrollView(
@@ -613,7 +654,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     TextField(
                       controller: _organizationController,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Organization Name', tamil: 'நிறுவனத்தின் பெயர்', sinhala: 'ආයතනයේ නම'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Organization Name',
+                          tamil: 'நிறுவனத்தின் பெயர்',
+                          sinhala: 'ආයතනයේ නම',
+                        ),
                         prefixIcon: Icon(Icons.business_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -625,7 +671,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     TextField(
                       controller: _teacherNameController,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Teacher Name', tamil: 'ஆசிரியர் பெயர்', sinhala: 'ගුරුවරයාගේ නම'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Teacher Name',
+                          tamil: 'ஆசிரியர் பெயர்',
+                          sinhala: 'ගුරුවරයාගේ නම',
+                        ),
                         prefixIcon: Icon(Icons.person_outline),
                         border: OutlineInputBorder(),
                       ),
@@ -637,7 +688,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     TextField(
                       controller: _subjectController,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Subject / Specialization', tamil: 'பாடம் / சிறப்புத் துறை', sinhala: 'විෂය / විශේෂීකරණය'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Subject / Specialization',
+                          tamil: 'பாடம் / சிறப்புத் துறை',
+                          sinhala: 'විෂය / විශේෂීකරණය',
+                        ),
                         prefixIcon: Icon(Icons.book_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -649,7 +705,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     TextField(
                       controller: _qualificationController,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Qualification', tamil: 'தகுதி', sinhala: 'සුදුසුකම'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Qualification',
+                          tamil: 'தகுதி',
+                          sinhala: 'සුදුසුකම',
+                        ),
                         prefixIcon: Icon(Icons.school_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -662,7 +723,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       controller: _experienceController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Teaching Experience (Years)', tamil: 'கற்பித்தல் அனுபவம் (ஆண்டுகள்)', sinhala: 'ඉගැන්වීමේ පළපුරුද්ද (වසර)'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Teaching Experience (Years)',
+                          tamil: 'கற்பித்தல் அனுபவம் (ஆண்டுகள்)',
+                          sinhala: 'ඉගැන්වීමේ පළපුරුද්ද (වසර)',
+                        ),
                         prefixIcon: Icon(Icons.work_outline),
                         border: OutlineInputBorder(),
                       ),
@@ -675,7 +741,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       controller: _contactController,
                       keyboardType: TextInputType.phone,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Contact Number', tamil: 'தொடர்பு எண்', sinhala: 'සම්බන්ධතා අංකය'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Contact Number',
+                          tamil: 'தொடர்பு எண்',
+                          sinhala: 'සම්බන්ධතා අංකය',
+                        ),
                         prefixIcon: Icon(Icons.phone_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -688,7 +759,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Teacher Email Address', tamil: 'ஆசிரியர் மின்னஞ்சல் முகவரி', sinhala: 'ගුරු විද්‍යුත් තැපැල් ලිපිනය'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Teacher Email Address',
+                          tamil: 'ஆசிரியர் மின்னஞ்சல் முகவரி',
+                          sinhala: 'ගුරු විද්‍යුත් තැපැල් ලිපිනය',
+                        ),
                         prefixIcon: Icon(Icons.email_outlined),
                         border: OutlineInputBorder(),
                       ),
@@ -710,10 +786,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       color: AppColors.accent,
                     ),
                     title: Text(
-                      adminUiText(language, english: 'Subscription Plan', tamil: 'சந்தா திட்டம்', sinhala: 'දායකත්ව සැලැස්ම'),
+                      adminUiText(
+                        language,
+                        english: 'Subscription Plan',
+                        tamil: 'சந்தா திட்டம்',
+                        sinhala: 'දායකත්ව සැලැස්ම',
+                      ),
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: Text(adminUiText(language, english: 'Pro Educator Tier • Active', tamil: 'ப்ரோ கல்வியாளர் நிலை • செயலில்', sinhala: 'ප්‍රෝ අධ්‍යාපක මට්ටම • සක්‍රිය')),
+                    subtitle: Text(
+                      adminUiText(
+                        language,
+                        english: 'Pro Educator Tier • Active',
+                        tamil: 'ப்ரோ கல்வியாளர் நிலை • செயலில்',
+                        sinhala: 'ප්‍රෝ අධ්‍යාපක මට්ටම • සක්‍රිය',
+                      ),
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                   ),
 
@@ -725,10 +813,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       color: AppColors.brandBlue,
                     ),
                     title: Text(
-                      adminUiText(language, english: 'Custom Organization Logo', tamil: 'தனிப்பயன் நிறுவன லோகோ', sinhala: 'අභිරුචි ආයතනික ලාංඡනය'),
+                      adminUiText(
+                        language,
+                        english: 'Custom Organization Logo',
+                        tamil: 'தனிப்பயன் நிறுவன லோகோ',
+                        sinhala: 'අභිරුචි ආයතනික ලාංඡනය',
+                      ),
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    subtitle: Text(adminUiText(language, english: 'Enabled for student portal', tamil: 'மாணவர் போர்ட்டலுக்கு இயக்கப்பட்டது', sinhala: 'ශිෂ්‍ය ද්වාරය සඳහා සක්‍රිය කර ඇත')),
+                    subtitle: Text(
+                      adminUiText(
+                        language,
+                        english: 'Enabled for student portal',
+                        tamil: 'மாணவர் போர்ட்டலுக்கு இயக்கப்பட்டது',
+                        sinhala: 'ශිෂ්‍ය ද්වාරය සඳහා සක්‍රිය කර ඇත',
+                      ),
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _pickOrganizationLogo,
                   ),
@@ -741,7 +841,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       color: AppColors.warning,
                     ),
                     title: Text(
-                      adminUiText(language, english: 'Change Password', tamil: 'கடவுச்சொல்லை மாற்று', sinhala: 'මුරපදය වෙනස් කරන්න'),
+                      adminUiText(
+                        language,
+                        english: 'Change Password',
+                        tamil: 'கடவுச்சொல்லை மாற்று',
+                        sinhala: 'මුරපදය වෙනස් කරන්න',
+                      ),
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -756,7 +861,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             // Save Changes Button
             ElevatedButton(
               onPressed: _saveProfile,
-              child: Text(adminUiText(language, english: 'Save Changes', tamil: 'மாற்றங்களைச் சேமி', sinhala: 'වෙනස්කම් සුරකින්න')),
+              child: Text(
+                adminUiText(
+                  language,
+                  english: 'Save Changes',
+                  tamil: 'மாற்றங்களைச் சேமி',
+                  sinhala: 'වෙනස්කම් සුරකින්න',
+                ),
+              ),
             ),
           ],
         ),

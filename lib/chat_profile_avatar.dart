@@ -9,6 +9,7 @@ class ChatProfileAvatar extends StatefulWidget {
   final bool isGroup;
   final double radius;
   final String? photoBase64;
+  final String? photoUrl;
 
   const ChatProfileAvatar({
     super.key,
@@ -17,6 +18,7 @@ class ChatProfileAvatar extends StatefulWidget {
     this.isGroup = false,
     this.radius = 25,
     this.photoBase64,
+    this.photoUrl,
   });
 
   @override
@@ -24,7 +26,7 @@ class ChatProfileAvatar extends StatefulWidget {
 }
 
 class _ChatProfileAvatarState extends State<ChatProfileAvatar> {
-  late Future<MemoryImage?> _photo;
+  late Future<ImageProvider<Object>?> _photo;
 
   @override
   void initState() {
@@ -38,12 +40,13 @@ class _ChatProfileAvatarState extends State<ChatProfileAvatar> {
 
     if (oldWidget.memberId != widget.memberId ||
         oldWidget.isGroup != widget.isGroup ||
-        oldWidget.photoBase64 != widget.photoBase64) {
+        oldWidget.photoBase64 != widget.photoBase64 ||
+        oldWidget.photoUrl != widget.photoUrl) {
       _photo = _loadPhoto();
     }
   }
 
-  Future<MemoryImage?> _loadPhoto() async {
+  Future<ImageProvider<Object>?> _loadPhoto() async {
     final groupPhoto = widget.photoBase64;
 
     if (groupPhoto != null && groupPhoto.isNotEmpty) {
@@ -52,6 +55,11 @@ class _ChatProfileAvatarState extends State<ChatProfileAvatar> {
       } catch (_) {
         return null;
       }
+    }
+
+    final photoUrl = widget.photoUrl?.trim();
+    if (photoUrl != null && photoUrl.isNotEmpty) {
+      return NetworkImage(photoUrl);
     }
 
     final id = widget.memberId;
@@ -78,7 +86,7 @@ class _ChatProfileAvatarState extends State<ChatProfileAvatar> {
 
     final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
 
-    return FutureBuilder<MemoryImage?>(
+    return FutureBuilder<ImageProvider<Object>?>(
       future: _photo,
       builder: (context, snapshot) {
         final photo = snapshot.data;

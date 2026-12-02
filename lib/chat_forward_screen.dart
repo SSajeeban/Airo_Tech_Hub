@@ -6,11 +6,13 @@ import 'member_chat_contact.dart';
 class ChatForwardScreen extends StatefulWidget {
   final List<MemberChatContact> contacts;
   final int messageCount;
+  final String Function(String value)? translate;
 
   const ChatForwardScreen({
     super.key,
     required this.contacts,
     required this.messageCount,
+    this.translate,
   });
 
   @override
@@ -26,7 +28,8 @@ class _ChatForwardScreenState extends State<ChatForwardScreen> {
 
   static const _accent = Color(0xFF1B9A85);
 
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
 
   List<MemberChatContact> get _selectedContacts => widget.contacts
       .where((contact) => _selectedIds.contains(contact.id))

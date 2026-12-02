@@ -27,6 +27,13 @@ class ChatTab extends StatefulWidget {
   final int? memberId;
   final Group? group;
   final VoidCallback? onOpenAiTeacher;
+  final List<MemberChatContact> Function()? contactsProvider;
+  final int? Function(MemberChatContact contact)? groupIdProvider;
+  final String? Function(MemberChatContact contact)? conversationIdProvider;
+  final Future<void> Function(MemberChatContact contact)? onOpenConversation;
+  final Future<void> Function()? onNewChatMenu;
+  final String Function(String value)? translate;
+  final String? filterKeyPrefix;
 
   const ChatTab({
     super.key,
@@ -34,6 +41,13 @@ class ChatTab extends StatefulWidget {
     this.memberId,
     this.group,
     this.onOpenAiTeacher,
+    this.contactsProvider,
+    this.groupIdProvider,
+    this.conversationIdProvider,
+    this.onOpenConversation,
+    this.onNewChatMenu,
+    this.translate,
+    this.filterKeyPrefix,
   });
 
   @override
@@ -41,7 +55,8 @@ class ChatTab extends StatefulWidget {
 }
 
 class _ChatTabState extends State<ChatTab> {
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
   String _filter = 'All';
   String _searchQuery = '';
   List<SavedChatContact> _savedContacts = [];
@@ -71,7 +86,7 @@ class _ChatTabState extends State<ChatTab> {
 
   Future<void> _loadSavedContacts() async {
     final memberId = widget.memberId;
-    if (memberId == null) return;
+    if (memberId == null || widget.contactsProvider != null) return;
 
     try {
       final contacts = await ChatContactStore.load(memberId);
@@ -141,6 +156,32 @@ class _ChatTabState extends State<ChatTab> {
         ),
       ),
     ];
+  }
+
+  int? _groupIdFor(MemberChatContact contact) {
+    final provider = widget.groupIdProvider;
+    return provider == null ? widget.group?.id : provider(contact);
+  }
+
+  String _conversationIdFor(MemberChatContact contact) {
+    final provider = widget.conversationIdProvider;
+    if (provider != null) return provider(contact) ?? '';
+    final memberId = widget.memberId;
+    if (memberId == null) return '';
+    return MockChatStore.instance.conversationKey(
+      memberId: memberId,
+      contactId: contact.id,
+    );
+  }
+
+  List<MemberChatContact> _contactsFor({
+    required int memberId,
+    required Group? group,
+  }) {
+    final provider = widget.contactsProvider;
+    if (provider != null) return provider();
+    if (group == null) return const [];
+    return _allContacts(memberId: memberId, group: group);
   }
 
   Future<void> _openNewContact() async {
@@ -219,10 +260,13 @@ class _ChatTabState extends State<ChatTab> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final f in filters)
+                  for (final (index, f) in filters.indexed)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: Material(
+                        key: widget.filterKeyPrefix == null
+                            ? null
+                            : ValueKey('${widget.filterKeyPrefix}-$index'),
                         color: _filter == f
                             ? teal
                             : colors.surfaceContainerHighest,
@@ -296,12 +340,13 @@ class _ChatTabState extends State<ChatTab> {
             builder: (context, child) {
               final memberId = widget.memberId;
               final group = widget.group;
-              if (memberId == null || group == null) {
+              if (memberId == null ||
+                  (group == null && widget.contactsProvider == null)) {
                 return const SizedBox.shrink();
               }
 
               final store = MockChatStore.instance;
-              final contacts = _allContacts(memberId: memberId, group: group);
+              final contacts = _contactsFor(memberId: memberId, group: group);
 
               final candidates = contacts.where((contact) {
                 if (!contact.name.toLowerCase().contains(
@@ -320,27 +365,34 @@ class _ChatTabState extends State<ChatTab> {
                   return false;
                 }
 
-                if (_filter == 'Channels') return false;
+                if (_filter == 'Channels') {
+                  return widget.contactsProvider != null &&
+                      contact.id.startsWith('channel:');
+                }
+
+                if (_filter == 'Groups' &&
+                    widget.contactsProvider != null &&
+                    contact.id.startsWith('channel:')) {
+                  return false;
+                }
 
                 return true;
               }).toList();
 
               List<MemberChatMessage> messagesFor(MemberChatContact contact) {
                 return store.messagesFor(
-                  groupId: group.id,
+                  groupId: _groupIdFor(contact) ?? group?.id ?? 0,
                   viewerId: memberId,
-                  conversationId: store.conversationKey(
-                    memberId: memberId,
-                    contactId: contact.id,
-                  ),
+                  conversationId: _conversationIdFor(contact),
                 );
               }
 
               return FutureBuilder<Map<String, Set<String>>>(
                 future: _loadChatFlags(
                   memberId: memberId,
-                  groupId: group.id,
                   contacts: candidates,
+                  groupIdFor: (contact) =>
+                      _groupIdFor(contact) ?? group?.id ?? 0,
                 ),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
@@ -408,6 +460,7 @@ class _ChatTabState extends State<ChatTab> {
                           key: ValueKey(contact.id),
                           name: contact.name,
                           photoBase64: contact.photoBase64,
+                          photoUrl: contact.photoUrl,
                           memberId: contact.id.startsWith('student:')
                               ? int.tryParse(contact.id.split(':').last)
                               : null,
@@ -692,6 +745,12 @@ class _ChatTabState extends State<ChatTab> {
   }
 
   Future<void> _showAddMenu() async {
+    final onNewChatMenu = widget.onNewChatMenu;
+    if (onNewChatMenu != null) {
+      await onNewChatMenu();
+      return;
+    }
+
     final selected = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
@@ -824,8 +883,8 @@ class _ChatTabState extends State<ChatTab> {
 
   Future<Map<String, Set<String>>> _loadChatFlags({
     required int memberId,
-    required int groupId,
     required List<MemberChatContact> contacts,
+    required int Function(MemberChatContact contact) groupIdFor,
   }) async {
     final result = <String, Set<String>>{};
     for (final contact in contacts) {
@@ -840,7 +899,7 @@ class _ChatTabState extends State<ChatTab> {
       ]) {
         if (await ChatSettingsStore.getFlag(
           memberId: memberId,
-          groupId: groupId,
+          groupId: groupIdFor(contact),
           contactId: contact.id,
           setting: flag,
         )) {
@@ -878,25 +937,25 @@ class _ChatTabState extends State<ChatTab> {
 
   Future<void> _toggleFlag(MemberChatContact contact, String flag) async {
     final memberId = widget.memberId;
-    final group = widget.group;
-    if (memberId == null || group == null) return;
+    final groupId = _groupIdFor(contact);
+    if (memberId == null || groupId == null) return;
     try {
       final current = await ChatSettingsStore.getFlag(
         memberId: memberId,
-        groupId: group.id,
+        groupId: groupId,
         contactId: contact.id,
         setting: flag,
       );
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
       if (flag == 'locked') {
         if (current) {
-          if (!await _authenticateChat(memberId, group.id, contact.id)) return;
+          if (!await _authenticateChat(memberId, groupId, contact.id)) return;
         } else {
-          final store = _chatLock(memberId, group.id, contact.id);
+          final store = _chatLock(memberId, groupId, contact.id);
           final saved = await Navigator.of(context).push<bool>(
             MaterialPageRoute<bool>(
               builder: (_) => LockSetupScreen(type: LockType.pin, store: store),
@@ -907,12 +966,12 @@ class _ChatTabState extends State<ChatTab> {
       }
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
       await ChatSettingsStore.setFlag(
         memberId: memberId,
-        groupId: group.id,
+        groupId: groupId,
         contactId: contact.id,
         setting: flag,
         value: !current,
@@ -929,28 +988,28 @@ class _ChatTabState extends State<ChatTab> {
 
   Future<void> _deleteConversation(MemberChatContact contact) async {
     final memberId = widget.memberId;
-    final group = widget.group;
+    final groupId = _groupIdFor(contact);
 
-    if (memberId == null || group == null) return;
+    if (memberId == null || groupId == null) return;
 
     try {
       final locked = await ChatSettingsStore.getFlag(
         memberId: memberId,
-        groupId: group.id,
+        groupId: groupId,
         contactId: contact.id,
         setting: 'locked',
       );
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
-      if (locked && !await _authenticateChat(memberId, group.id, contact.id)) {
+      if (locked && !await _authenticateChat(memberId, groupId, contact.id)) {
         return;
       }
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
     } catch (_) {
@@ -978,14 +1037,14 @@ class _ChatTabState extends State<ChatTab> {
     if (!mounted ||
         confirmed != true ||
         widget.memberId != memberId ||
-        widget.group?.id != group.id) {
+        _groupIdFor(contact) != groupId) {
       return;
     }
 
     try {
       await ChatSettingsStore.setFlag(
         memberId: memberId,
-        groupId: group.id,
+        groupId: groupId,
         contactId: contact.id,
         setting: 'deleted',
         value: true,
@@ -993,16 +1052,13 @@ class _ChatTabState extends State<ChatTab> {
 
       MockChatStore.instance.clearChat(
         memberId: memberId,
-        groupId: group.id,
-        conversationId: MockChatStore.instance.conversationKey(
-          memberId: memberId,
-          contactId: contact.id,
-        ),
+        groupId: groupId,
+        conversationId: _conversationIdFor(contact),
       );
 
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
 
@@ -1021,29 +1077,33 @@ class _ChatTabState extends State<ChatTab> {
   Future<void> _openConversation(MemberChatContact contact) async {
     final memberId = widget.memberId;
     final group = widget.group;
+    final groupId = _groupIdFor(contact);
 
-    if (!mounted || memberId == null || group == null) {
+    if (!mounted ||
+        memberId == null ||
+        groupId == null ||
+        (group == null && widget.onOpenConversation == null)) {
       return;
     }
 
     try {
       final locked = await ChatSettingsStore.getFlag(
         memberId: memberId,
-        groupId: group.id,
+        groupId: groupId,
         contactId: contact.id,
         setting: 'locked',
       );
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
-      if (locked && !await _authenticateChat(memberId, group.id, contact.id)) {
+      if (locked && !await _authenticateChat(memberId, groupId, contact.id)) {
         return;
       }
       if (!mounted ||
           widget.memberId != memberId ||
-          widget.group?.id != group.id) {
+          _groupIdFor(contact) != groupId) {
         return;
       }
     } catch (_) {
@@ -1053,7 +1113,7 @@ class _ChatTabState extends State<ChatTab> {
     try {
       await ChatSettingsStore.setFlag(
         memberId: memberId,
-        groupId: group.id,
+        groupId: groupId,
         contactId: contact.id,
         setting: 'deleted',
         value: false,
@@ -1068,44 +1128,49 @@ class _ChatTabState extends State<ChatTab> {
 
     if (!mounted ||
         widget.memberId != memberId ||
-        widget.group?.id != group.id) {
+        _groupIdFor(contact) != groupId) {
       return;
     }
 
     await ChatSettingsStore.setFlag(
       memberId: memberId,
-      groupId: group.id,
+      groupId: groupId,
       contactId: contact.id,
       setting: 'unread',
       value: false,
     );
     if (!mounted ||
         widget.memberId != memberId ||
-        widget.group?.id != group.id) {
+        _groupIdFor(contact) != groupId) {
       return;
     }
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => Theme(
-          data: Theme.of(context),
-          child: MemberChatScreen(
-            memberId: memberId,
-            groupId: group.id,
-            memberName: widget.memberName,
-            contact: contact,
-            forwardContactsProvider: () {
-              if (!mounted ||
-                  widget.memberId != memberId ||
-                  widget.group?.id != group.id) {
-                return <MemberChatContact>[];
-              }
+    final onOpenConversation = widget.onOpenConversation;
+    if (onOpenConversation != null) {
+      await onOpenConversation(contact);
+    } else {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => Theme(
+            data: Theme.of(context),
+            child: MemberChatScreen(
+              memberId: memberId,
+              groupId: group!.id,
+              memberName: widget.memberName,
+              contact: contact,
+              forwardContactsProvider: () {
+                if (!mounted ||
+                    widget.memberId != memberId ||
+                    widget.group?.id != group.id) {
+                  return <MemberChatContact>[];
+                }
 
-              return _allContacts(memberId: memberId, group: group);
-            },
+                return _allContacts(memberId: memberId, group: group);
+              },
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
     if (mounted) {
       setState(() {});
@@ -1195,6 +1260,7 @@ class _ChatTabState extends State<ChatTab> {
                                     key: ValueKey(contact.id),
                                     name: contact.name,
                                     photoBase64: contact.photoBase64,
+                                    photoUrl: contact.photoUrl,
                                     memberId: contact.id.startsWith('student:')
                                         ? int.tryParse(
                                             contact.id.split(':').last,

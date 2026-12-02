@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../chat_tab.dart';
+import '../../../../translations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
+import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../models/app_models.dart';
 import '../../../../member_chat_contact.dart';
@@ -52,11 +55,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   static const _channelName = 'Advanced Mathematics Cohort 2026';
   static const _adminId = 9001;
-  int _selectedTab = 1;
+  int _selectedTab = 0;
   bool _isChannelOpen = false;
   String _activeChannelName = _channelName;
   late String _chatStatus;
-  final List<GroupModel> _localGroups = [];
   final List<String> _localChannels = [];
   final List<_LocalChatContact> _localContacts = [];
   final _chatStore = MockChatStore.instance;
@@ -98,10 +100,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
   }
 
-  List<GroupModel> get _groups => [
-    ...ref.read(groupsProvider),
-    ..._localGroups,
-  ];
+  List<GroupModel> get _groups => [...ref.read(groupsProvider)];
 
   List<MemberModel> get _members => ref.read(membersProvider);
 
@@ -137,32 +136,131 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .toList();
   }
 
+  String _translateAdminChat(String value) {
+    final language = ref.read(languageProvider);
+    return adminUiText(
+      language,
+      english: value,
+      tamil: tamilTexts[value] ?? value,
+      sinhala: sinhalaTexts[value] ?? value,
+    );
+  }
+
+  List<MemberChatContact> _adminContacts() {
+    final contacts = <MemberChatContact>[];
+    for (final member in _members) {
+      contacts.add(
+        MemberChatContact(
+          id: 'student:${member.id}',
+          name: member.name,
+          type: ChatContactType.student,
+          photoUrl: member.photoUrl,
+        ),
+      );
+    }
+    for (final group in _groups) {
+      final groupId = _chatGroupId(group);
+      contacts.add(
+        MemberChatContact(
+          id: 'group:$groupId',
+          name: group.name,
+          type: ChatContactType.group,
+        ),
+      );
+    }
+    for (final (index, name) in _localChannels.indexed) {
+      contacts.add(
+        MemberChatContact(
+          id: 'channel:$index:${Uri.encodeComponent(name)}',
+          name: name,
+          type: ChatContactType.group,
+        ),
+      );
+    }
+    for (final contact in _localContacts) {
+      contacts.add(
+        MemberChatContact(
+          id: 'saved:${contact.phone}',
+          name: contact.name,
+          type: ChatContactType.student,
+        ),
+      );
+    }
+    return contacts;
+  }
+
+  GroupModel? _groupForContact(MemberChatContact contact) {
+    if (contact.id.startsWith('group:')) {
+      final groupId = int.tryParse(contact.id.substring('group:'.length));
+      for (final group in _groups) {
+        if (_chatGroupId(group) == groupId) return group;
+      }
+      return null;
+    } else if (contact.id.startsWith('student:')) {
+      final memberId = contact.id.substring('student:'.length);
+      final member = _members.where((item) => item.id == memberId);
+      return member.isEmpty ? null : _groupForMember(member.first);
+    }
+    return _groups.isEmpty ? null : _groups.first;
+  }
+
+  int? _adminGroupId(MemberChatContact contact) {
+    final group = _groupForContact(contact);
+    if (group != null) return _chatGroupId(group);
+    if (contact.id.startsWith('student:')) {
+      final memberId = contact.id.substring('student:'.length);
+      if (_members.any((member) => member.id == memberId)) return 0;
+    }
+    return null;
+  }
+
+  String? _adminConversationId(MemberChatContact contact) {
+    final groupId = _adminGroupId(contact);
+    if (groupId == null) return null;
+    if (contact.id.startsWith('group:')) return 'group:$groupId';
+    if (contact.id.startsWith('channel:')) {
+      return 'channel:$groupId:${contact.id}';
+    }
+    if (contact.id.startsWith('student:')) {
+      return 'admin:$groupId:${contact.id.substring('student:'.length)}';
+    }
+    if (contact.id.startsWith('saved:')) {
+      final phone = contact.id.substring('saved:'.length);
+      final localContact = _localContacts.where((item) => item.phone == phone);
+      if (localContact.isNotEmpty) {
+        return 'admin:$groupId:${localContact.first.id}';
+      }
+    }
+    return 'admin:$groupId:${contact.id}';
+  }
+
+  List<AdminChatForwardTarget> _forwardTargetsFor(MemberChatContact current) {
+    return [
+      for (final contact in _adminContacts())
+        if (contact.id != current.id)
+          AdminChatForwardTarget(
+            name: contact.name,
+            contact: contact,
+            groupId: _adminGroupId(contact) ?? 0,
+            conversationIdOverride: _adminConversationId(contact),
+          ),
+    ];
+  }
+
   void _openGroupConversation(GroupModel group) {
     final groupId = _chatGroupId(group);
     final members = _membersForGroup(group);
+    final contact = MemberChatContact(
+      id: 'group:$groupId',
+      name: group.name,
+      type: ChatContactType.group,
+    );
     _openConversation(
       chatGroupId: groupId,
       conversationId: 'group:$groupId',
-      contact: MemberChatContact(
-        id: 'group:$groupId',
-        name: group.name,
-        type: ChatContactType.group,
-      ),
+      contact: contact,
       group: group,
       groupMembers: members,
-      forwardTargets: [
-        for (final member in members)
-          AdminChatForwardTarget(
-            name: member.name,
-            contact: MemberChatContact(
-              id: 'student:${member.id}',
-              name: member.name,
-              type: ChatContactType.student,
-            ),
-            groupId: groupId,
-            conversationIdOverride: 'admin:$groupId:${member.id}',
-          ),
-      ],
     );
   }
 
@@ -176,6 +274,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         id: 'student:${member.id}',
         name: member.name,
         type: ChatContactType.student,
+        photoUrl: member.photoUrl,
       ),
       group: group,
       member: member,
@@ -190,12 +289,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       chatGroupId: groupId,
       conversationId: 'admin:$groupId:${contact.id}',
       contact: MemberChatContact(
-        id: 'student:${contact.id}',
+        id: 'saved:${contact.phone}',
         name: contact.name,
         type: ChatContactType.student,
       ),
-      group: group,
-      groupMembers: _membersForGroup(group),
     );
   }
 
@@ -206,8 +303,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     GroupModel? group,
     MemberModel? member,
     List<MemberModel> groupMembers = const [],
-    List<AdminChatForwardTarget> forwardTargets = const [],
+    List<AdminChatForwardTarget>? forwardTargets,
   }) {
+    final resolvedForwardTargets =
+        forwardTargets ?? _forwardTargetsFor(contact);
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => AdminChatConversationScreen(
@@ -219,9 +318,47 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           group: group,
           member: member,
           groupMembers: groupMembers,
-          forwardTargets: forwardTargets,
+          forwardTargets: resolvedForwardTargets,
         ),
       ),
+    );
+  }
+
+  Future<void> _openAdminContact(MemberChatContact contact) async {
+    if (contact.id.startsWith('group:')) {
+      final group = _groupForContact(contact);
+      if (group != null) _openGroupConversation(group);
+      return;
+    }
+
+    if (contact.id.startsWith('student:')) {
+      final memberId = contact.id.substring('student:'.length);
+      final member = _members.where((item) => item.id == memberId);
+      if (member.isNotEmpty) {
+        _openMemberConversation(member.first);
+      }
+      return;
+    }
+
+    if (contact.id.startsWith('saved:')) {
+      final phone = contact.id.substring('saved:'.length);
+      final localContact = _localContacts.where((item) => item.phone == phone);
+      if (localContact.isNotEmpty) {
+        _openLocalContactConversation(localContact.first);
+      }
+      return;
+    }
+
+    final group = _groupForContact(contact);
+    final groupId = _adminGroupId(contact);
+    final conversationId = _adminConversationId(contact);
+    if (group == null || groupId == null || conversationId == null) return;
+    _openConversation(
+      chatGroupId: groupId,
+      conversationId: conversationId,
+      contact: contact,
+      group: group,
+      groupMembers: _membersForGroup(group),
     );
   }
 
@@ -278,7 +415,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     switch (action) {
       case 'contacts':
-        setState(() => _selectedTab = 1);
+        await _showAdminContacts();
         break;
       case 'group':
         await _createGroup();
@@ -290,6 +427,61 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await _createContact();
         break;
     }
+  }
+
+  Future<void> _showAdminContacts() async {
+    final contacts = _adminContacts();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _translateAdminChat('All contacts'),
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: contacts.length,
+                itemBuilder: (context, index) {
+                  final contact = contacts[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.accentLight,
+                      child: contact.type == ChatContactType.group
+                          ? const Icon(
+                              Icons.groups_outlined,
+                              color: AppColors.accent,
+                            )
+                          : Text(
+                              contact.name.isEmpty
+                                  ? '?'
+                                  : contact.name.characters.first.toUpperCase(),
+                            ),
+                    ),
+                    title: Text(contact.name),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _openAdminContact(contact);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _createGroup() async {
@@ -332,9 +524,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       schedule: '',
       createdAt: now,
     );
+    ref.read(groupsProvider.notifier).state = [..._groups, group];
     setState(() {
-      _localGroups.add(group);
-      _selectedTab = 4;
+      _selectedTab = 3;
     });
     _openGroupConversation(group);
   }
@@ -369,12 +561,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _disposeAfterDialog(nameController);
     if (!mounted || name == null) return;
 
-    setState(() {
-      _localChannels.add(name);
-      _activeChannelName = name;
-      _isChannelOpen = true;
-      _selectedTab = 2;
-    });
+    setState(() => _localChannels.add(name));
+    final contact = _adminContacts()
+        .where((item) => item.id.startsWith('channel:') && item.name == name)
+        .last;
+    await _openAdminContact(contact);
   }
 
   Future<void> _createContact() async {
@@ -516,6 +707,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(groupsProvider);
+    ref.watch(membersProvider);
+    ref.watch(languageProvider);
+    return ChatTab(
+      memberName: 'Admin',
+      memberId: _adminId,
+      contactsProvider: _adminContacts,
+      groupIdProvider: _adminGroupId,
+      conversationIdProvider: _adminConversationId,
+      onOpenConversation: _openAdminContact,
+      onNewChatMenu: _showNewChatActions,
+      translate: _translateAdminChat,
+      filterKeyPrefix: 'admin-chat-filter',
+    );
+  }
+
+  Widget buildLegacyInbox(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 760;
