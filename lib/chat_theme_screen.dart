@@ -21,11 +21,13 @@ class ChatThemeScreen extends StatefulWidget {
   final ChatThemeOption currentTheme;
 
   final Uint8List? currentWallpaper;
+  final String Function(String value)? translate;
 
   const ChatThemeScreen({
     super.key,
     required this.currentTheme,
     this.currentWallpaper,
+    this.translate,
   });
 
   @override
@@ -39,7 +41,8 @@ class _ChatThemeScreenState extends State<ChatThemeScreen> {
   Uint8List? _selectedWallpaper;
   bool _pickingWallpaper = false;
 
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
 
   @override
   void initState() {

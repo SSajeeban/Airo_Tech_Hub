@@ -1,15 +1,20 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../chat_bell.dart';
+import '../../../../services/chat_service.dart';
+import '../../../../services/member_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../chat_tab.dart';
+import '../../../../translations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
+import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../models/app_models.dart';import 'dart:async';
-
-import 'package:firebase_auth/firebase_auth.dart';
-
-import '../../../../services/chat_service.dart';
+import '../../../models/app_models.dart';
+import '../../../../member_chat_contact.dart';
+import '../../../../mock_chat_store.dart';
+import 'admin_chat_conversation_screen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -21,49 +26,85 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _searchController = TextEditingController();
-  List<ChatPerson> _students = [];
-  bool _studentsLoading = true;
-  ChatPerson? _openStudent;
-  List<ChatMessage> _messages = [];
-  StreamSubscription<List<FbChatMessage>>? _chatSub;
+  final List<ChatMessage> _messages = [
+    ChatMessage(
+      id: 'msg_1',
+      senderName: 'Academic Coordinator',
+      text: 'Good morning everyone! Please make sure to download the Calculus assignment from the Library tab before today\'s 5:30 PM session.',
+      timestamp: DateTime.now().subtract(const Duration(hours: 3)),
+      isMe: false,
+    ),
+    ChatMessage(
+      id: 'msg_2',
+      senderName: 'Kavindu Perera',
+      text: 'Thank you Sir! Is the formula cheat sheet included in the same folder?',
+      timestamp: DateTime.now().subtract(const Duration(hours: 2, minutes: 40)),
+      isMe: false,
+    ),
+    ChatMessage(
+      id: 'msg_3',
+      senderName: 'You',
+      text: 'Yes Kavindu, both the assignment set and the formula sheet are uploaded in the Combined Mathematics folder.',
+      timestamp: DateTime.now().subtract(const Duration(hours: 2, minutes: 15)),
+      isMe: true,
+    ),
+    ChatMessage(
+      id: 'msg_4',
+      senderName: 'Senthil Kumar',
+      text: 'Will there be a live recording uploaded after the session?',
+      timestamp: DateTime.now().subtract(const Duration(minutes: 45)),
+      isMe: false,
+    ),
+  ];
 
-  int _selectedTab = 2;
+  static const _channelName = 'Advanced Mathematics Cohort 2026';
+  static const _adminId = 9001;
+  int _selectedTab = 0;
   bool _isChannelOpen = false;
+  String _activeChannelName = _channelName;
   late String _chatStatus;
+  final List<String> _localChannels = [];
+  final List<_LocalChatContact> _localContacts = [];
+  final _chatStore = MockChatStore.instance;
+  List<ChatPerson> _students = [];
 
   @override
   void initState() {
     super.initState();
     _chatStatus = ref.read(storageServiceProvider).getChatStatus();
-    ChatHub.instance.addListener(_onHub);
+    _chatStore.addListener(_onChatStoreChanged);
+    ChatHub.instance.addListener(_onChatStoreChanged);
     _loadStudents();
+  }
+
+  void _onChatStoreChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _chatStore.removeListener(_onChatStoreChanged);
+    ChatHub.instance.removeListener(_onChatStoreChanged);
     _messageController.dispose();
     _searchController.dispose();
-    _chatSub?.cancel();
-    ChatHub.instance.removeListener(_onHub);
-    ChatHub.instance.close();
     super.dispose();
   }
 
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
-    final student = _openStudent;
-    if (student == null) return;
 
-    _messageController.clear();
-    final myName =
-        FirebaseAuth.instance.currentUser?.email?.split('@').first ?? 'Teacher';
-    sendChatText(
-      otherEmail: student.email,
-      senderName: myName,
-      text: text,
-    ).catchError((Object e) {
-      debugPrint('Admin chat send: $e');
+    setState(() {
+      _messages.add(
+        ChatMessage(
+          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+          senderName: 'You',
+          text: text,
+          timestamp: DateTime.now(),
+          isMe: true,
+        ),
+      );
+      _messageController.clear();
     });
   }
 
@@ -71,67 +112,669 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     try {
       final list = await loadMyStudents();
       if (!mounted) return;
-      setState(() {
-        _students = list;
-        _studentsLoading = false;
-      });
-      _openPending();
+      for (final s in list) {
+        _chatStore.startFirebaseSync(teacherEmail: s.email, groupId: 0);
+      }
+      setState(() => _students = list);
     } catch (e) {
       debugPrint('Admin chat students: $e');
-      if (mounted) setState(() => _studentsLoading = false);
     }
   }
 
-  void _onHub() {
-    if (!mounted) return;
-    setState(() {});
-    _openPending();
+  List<GroupModel> get _groups => [...ref.read(groupsProvider)];
+
+  List<MemberModel> get _members => ref.read(membersProvider);
+
+  int _chatGroupId(GroupModel group) {
+    final digits = RegExp(r'\d+').firstMatch(group.id)?.group(0);
+    if (digits == null) {
+      throw StateError('Chat group "${group.id}" has no numeric identifier.');
+    }
+    return int.parse(digits);
   }
 
-  void _openPending() {
-    final wanted = ChatHub.instance.pending;
-    if (wanted == null) return;
+  GroupModel? _groupForMember(MemberModel member) {
+    final groupIds = <String>{
+      if (member.groupId != null) member.groupId!,
+      ...member.groupIds,
+    };
+    for (final group in _groups) {
+      if (groupIds.contains(group.id) || group.name == member.groupName) {
+        return group;
+      }
+    }
+    return null;
+  }
+
+  List<MemberModel> _membersForGroup(GroupModel group) {
+    return _members
+        .where(
+          (member) =>
+              member.groupId == group.id ||
+              member.groupIds.contains(group.id) ||
+              member.groupName == group.name,
+        )
+        .toList();
+  }
+
+  String _translateAdminChat(String value) {
+    final language = ref.read(languageProvider);
+    return adminUiText(
+      language,
+      english: value,
+      tamil: tamilTexts[value] ?? value,
+      sinhala: sinhalaTexts[value] ?? value,
+    );
+  }
+
+  List<MemberChatContact> _adminContacts() {
+    final contacts = <MemberChatContact>[];
     for (final s in _students) {
-      if (s.email.toLowerCase() != wanted) continue;
-      ChatHub.instance.pending = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openChat(s);
-      });
+      contacts.add(
+        MemberChatContact(
+          id: 'fbteacher:${s.email.toLowerCase()}',
+          name: s.name,
+          type: ChatContactType.student,
+        ),
+      );
+    }
+    for (final member in _members) {
+      contacts.add(
+        MemberChatContact(
+          id: 'student:${member.id}',
+          name: member.name,
+          type: ChatContactType.student,
+          photoUrl: member.photoUrl,
+        ),
+      );
+    }
+    for (final group in _groups) {
+      final groupId = _chatGroupId(group);
+      contacts.add(
+        MemberChatContact(
+          id: 'group:$groupId',
+          name: group.name,
+          type: ChatContactType.group,
+        ),
+      );
+    }
+    for (final (index, name) in _localChannels.indexed) {
+      contacts.add(
+        MemberChatContact(
+          id: 'channel:$index:${Uri.encodeComponent(name)}',
+          name: name,
+          type: ChatContactType.group,
+        ),
+      );
+    }
+    for (final contact in _localContacts) {
+      contacts.add(
+        MemberChatContact(
+          id: 'saved:${contact.phone}',
+          name: contact.name,
+          type: ChatContactType.student,
+        ),
+      );
+    }
+    return contacts;
+  }
+
+  GroupModel? _groupForContact(MemberChatContact contact) {
+    if (contact.id.startsWith('group:')) {
+      final groupId = int.tryParse(contact.id.substring('group:'.length));
+      for (final group in _groups) {
+        if (_chatGroupId(group) == groupId) return group;
+      }
+      return null;
+    } else if (contact.id.startsWith('student:')) {
+      final memberId = contact.id.substring('student:'.length);
+      final member = _members.where((item) => item.id == memberId);
+      return member.isEmpty ? null : _groupForMember(member.first);
+    }
+    return _groups.isEmpty ? null : _groups.first;
+  }
+
+  int? _adminGroupId(MemberChatContact contact) {
+    if (contact.id.startsWith('fbteacher:')) return 0;
+    final group = _groupForContact(contact);
+    if (group != null) return _chatGroupId(group);
+    if (contact.id.startsWith('student:')) {
+      final memberId = contact.id.substring('student:'.length);
+      if (_members.any((member) => member.id == memberId)) return 0;
+    }
+    return null;
+  }
+
+  String? _adminConversationId(MemberChatContact contact) {
+    if (contact.id.startsWith('fbteacher:')) {
+      return 'fb:${contact.id.substring(10)}';
+    }
+    final groupId = _adminGroupId(contact);
+    if (groupId == null) return null;
+    if (contact.id.startsWith('group:')) return 'group:$groupId';
+    if (contact.id.startsWith('channel:')) {
+      return 'channel:$groupId:${contact.id}';
+    }
+    if (contact.id.startsWith('student:')) {
+      return 'admin:$groupId:${contact.id.substring('student:'.length)}';
+    }
+    if (contact.id.startsWith('saved:')) {
+      final phone = contact.id.substring('saved:'.length);
+      final localContact = _localContacts.where((item) => item.phone == phone);
+      if (localContact.isNotEmpty) {
+        return 'admin:$groupId:${localContact.first.id}';
+      }
+    }
+    return 'admin:$groupId:${contact.id}';
+  }
+
+  List<AdminChatForwardTarget> _forwardTargetsFor(MemberChatContact current) {
+    return [
+      for (final contact in _adminContacts())
+        if (contact.id != current.id)
+          AdminChatForwardTarget(
+            name: contact.name,
+            contact: contact,
+            groupId: _adminGroupId(contact) ?? 0,
+            conversationIdOverride: _adminConversationId(contact),
+          ),
+    ];
+  }
+
+  void _openGroupConversation(GroupModel group) {
+    final groupId = _chatGroupId(group);
+    final members = _membersForGroup(group);
+    final contact = MemberChatContact(
+      id: 'group:$groupId',
+      name: group.name,
+      type: ChatContactType.group,
+    );
+    _openConversation(
+      chatGroupId: groupId,
+      conversationId: 'group:$groupId',
+      contact: contact,
+      group: group,
+      groupMembers: members,
+    );
+  }
+
+  void _openMemberConversation(MemberModel member) {
+    final group = _groupForMember(member);
+    final groupId = group == null ? 0 : _chatGroupId(group);
+    _openConversation(
+      chatGroupId: groupId,
+      conversationId: 'admin:$groupId:${member.id}',
+      contact: MemberChatContact(
+        id: 'student:${member.id}',
+        name: member.name,
+        type: ChatContactType.student,
+        photoUrl: member.photoUrl,
+      ),
+      group: group,
+      member: member,
+      groupMembers: group == null ? const [] : _membersForGroup(group),
+    );
+  }
+
+  void _openLocalContactConversation(_LocalChatContact contact) {
+    final group = _groups.first;
+    final groupId = _chatGroupId(group);
+    _openConversation(
+      chatGroupId: groupId,
+      conversationId: 'admin:$groupId:${contact.id}',
+      contact: MemberChatContact(
+        id: 'saved:${contact.phone}',
+        name: contact.name,
+        type: ChatContactType.student,
+      ),
+    );
+  }
+
+  void _openConversation({
+    required int chatGroupId,
+    required String conversationId,
+    required MemberChatContact contact,
+    GroupModel? group,
+    MemberModel? member,
+    List<MemberModel> groupMembers = const [],
+    List<AdminChatForwardTarget>? forwardTargets,
+  }) {
+    final resolvedForwardTargets =
+        forwardTargets ?? _forwardTargetsFor(contact);
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AdminChatConversationScreen(
+          adminId: _adminId,
+          chatGroupId: chatGroupId,
+          adminName: 'Admin',
+          contact: contact,
+          conversationIdOverride: conversationId,
+          group: group,
+          member: member,
+          groupMembers: groupMembers,
+          forwardTargets: resolvedForwardTargets,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAdminContact(MemberChatContact contact) async {
+    if (contact.id.startsWith('fbteacher:')) {
+      final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+      if (me == null) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => AdminChatConversationScreen(
+            adminId: memberIdFor(me),
+            chatGroupId: 0,
+            adminName: me.split('@').first,
+            contact: contact,
+            conversationIdOverride: 'fb:${contact.id.substring(10)}',
+          ),
+        ),
+      );
       return;
     }
+    if (contact.id.startsWith('group:')) {
+      final group = _groupForContact(contact);
+      if (group != null) _openGroupConversation(group);
+      return;
+    }
+
+    if (contact.id.startsWith('student:')) {
+      final memberId = contact.id.substring('student:'.length);
+      final member = _members.where((item) => item.id == memberId);
+      if (member.isNotEmpty) {
+        _openMemberConversation(member.first);
+      }
+      return;
+    }
+
+    if (contact.id.startsWith('saved:')) {
+      final phone = contact.id.substring('saved:'.length);
+      final localContact = _localContacts.where((item) => item.phone == phone);
+      if (localContact.isNotEmpty) {
+        _openLocalContactConversation(localContact.first);
+      }
+      return;
+    }
+
+    final group = _groupForContact(contact);
+    final groupId = _adminGroupId(contact);
+    final conversationId = _adminConversationId(contact);
+    if (group == null || groupId == null || conversationId == null) return;
+    _openConversation(
+      chatGroupId: groupId,
+      conversationId: conversationId,
+      contact: contact,
+      group: group,
+      groupMembers: _membersForGroup(group),
+    );
   }
 
-  void _openChat(ChatPerson student) {
-    ChatHub.instance.open(student.email);
-    _chatSub?.cancel();
-    setState(() {
-      _openStudent = student;
-      _isChannelOpen = true;
-      _messages = [];
-    });
-    final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
-    _chatSub = watchChat(student.email).listen(
-      (docs) {
-        if (!mounted) return;
-        setState(() {
-          _messages = [
-            for (final d in docs)
-              ChatMessage(
-                id: d.id,
-                senderName: d.senderEmail == me ? 'You' : d.senderName,
-                text: d.text,
-                timestamp: d.sentAt,
-                isMe: d.senderEmail == me,
-              ),
-          ];
-        });
-      },
-      onError: (Object e) => debugPrint('Admin chat: $e'),
+  bool _matchesSearch(String value) {
+    final query = _searchController.text.trim().toLowerCase();
+    return query.isEmpty || value.toLowerCase().contains(query);
+  }
+
+  void _disposeAfterDialog(TextEditingController controller) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+  }
+
+  List<MemberChatMessage> _messagesForGroup(GroupModel group) {
+    final groupId = _chatGroupId(group);
+    return _chatStore.messagesFor(
+      groupId: groupId,
+      conversationId: 'group:$groupId',
+      viewerId: _adminId,
     );
+  }
+
+  Future<void> _showNewChatActions() async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.contacts_outlined),
+            title: const Text('All Contacts'),
+            onTap: () => Navigator.pop(sheetContext, 'contacts'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.group_add_outlined),
+            title: const Text('New group'),
+            onTap: () => Navigator.pop(sheetContext, 'group'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.campaign_outlined),
+            title: const Text('New channel'),
+            onTap: () => Navigator.pop(sheetContext, 'channel'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_add_alt_outlined),
+            title: const Text('New contact'),
+            onTap: () => Navigator.pop(sheetContext, 'contact'),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+
+    switch (action) {
+      case 'contacts':
+        await _showAdminContacts();
+        break;
+      case 'group':
+        await _createGroup();
+        break;
+      case 'channel':
+        await _createChannel();
+        break;
+      case 'contact':
+        await _createContact();
+        break;
+    }
+  }
+
+  Future<void> _showAdminContacts() async {
+    final contacts = _adminContacts();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.7,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _translateAdminChat('All contacts'),
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                itemCount: contacts.length,
+                itemBuilder: (context, index) {
+                  final contact = contacts[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: AppColors.accentLight,
+                      child: contact.type == ChatContactType.group
+                          ? const Icon(
+                              Icons.groups_outlined,
+                              color: AppColors.accent,
+                            )
+                          : Text(
+                              contact.name.isEmpty
+                                  ? '?'
+                                  : contact.name.characters.first.toUpperCase(),
+                            ),
+                    ),
+                    title: Text(contact.name),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _openAdminContact(contact);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createGroup() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New group'),
+        content: TextField(
+          key: const ValueKey('admin-new-group-name'),
+          controller: nameController,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Group name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = nameController.text.trim();
+              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    _disposeAfterDialog(nameController);
+    if (!mounted || name == null) return;
+
+    final now = DateTime.now();
+    final group = GroupModel(
+      id: 'local_${now.microsecondsSinceEpoch}',
+      name: name,
+      code: 'LOCAL',
+      description: '',
+      memberCount: 0,
+      schedule: '',
+      createdAt: now,
+    );
+    ref.read(groupsProvider.notifier).state = [..._groups, group];
+    setState(() {
+      _selectedTab = 3;
+    });
+    _openGroupConversation(group);
+  }
+
+  Future<void> _createChannel() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New channel'),
+        content: TextField(
+          key: const ValueKey('admin-new-channel-name'),
+          controller: nameController,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Channel name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = nameController.text.trim();
+              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    _disposeAfterDialog(nameController);
+    if (!mounted || name == null) return;
+
+    setState(() => _localChannels.add(name));
+    final contact = _adminContacts()
+        .where((item) => item.id.startsWith('channel:') && item.name == name)
+        .last;
+    await _openAdminContact(contact);
+  }
+
+  Future<void> _createContact() async {
+    final nameController = TextEditingController();
+    final phoneController = TextEditingController();
+    var countryCode = '+94';
+    String? phoneError;
+
+    final contact = await showDialog<_LocalChatContact>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('New contact'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Name'),
+              ),
+              Row(
+                children: [
+                  TextButton(
+                    key: const ValueKey('admin-new-contact-country-code'),
+                    onPressed: () async {
+                      final selected = await _chooseCountry(dialogContext);
+                      if (selected == null) return;
+                      setDialogState(() => countryCode = selected);
+                    },
+                    child: Text(countryCode),
+                  ),
+                  Expanded(
+                    child: TextFormField(
+                      controller: phoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: 'Phone number',
+                        errorText: phoneError,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final name = nameController.text.trim();
+                final digits = phoneController.text.replaceAll(
+                  RegExp(r'\D'),
+                  '',
+                );
+                if (name.isEmpty) return;
+                if (digits.length != 10) {
+                  setDialogState(() => phoneError = 'Enter exactly 10 digits');
+                  return;
+                }
+                final localNumber = digits.startsWith('0')
+                    ? digits.substring(1)
+                    : digits;
+                Navigator.pop(
+                  dialogContext,
+                  _LocalChatContact(
+                    id: 'contact_${DateTime.now().microsecondsSinceEpoch}',
+                    name: name,
+                    phone: '${countryCode.replaceAll('+', '')}$localNumber',
+                  ),
+                );
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    _disposeAfterDialog(nameController);
+    _disposeAfterDialog(phoneController);
+    if (!mounted || contact == null) return;
+    setState(() => _localContacts.add(contact));
+  }
+
+  Future<String?> _chooseCountry(BuildContext context) {
+    final searchController = TextEditingController();
+    const countries = <(String, String)>[
+      ('Canada', '+1'),
+      ('Sri Lanka', '+94'),
+      ('United Kingdom', '+44'),
+    ];
+
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: StatefulBuilder(
+          builder: (context, setDialogState) {
+            final query = searchController.text.toLowerCase();
+            final matches = countries.where(
+              (country) => country.$1.toLowerCase().contains(query),
+            );
+            return SizedBox(
+              width: 280,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: searchController,
+                    decoration: const InputDecoration(
+                      labelText: 'Search country',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  SizedBox(
+                    height: 220,
+                    child: ListView(
+                      children: [
+                        for (final country in matches)
+                          ListTile(
+                            title: Text(country.$1),
+                            trailing: Text(country.$2),
+                            onTap: () =>
+                                Navigator.pop(dialogContext, country.$2),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ).whenComplete(() => _disposeAfterDialog(searchController));
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(groupsProvider);
+    ref.watch(membersProvider);
+    ref.watch(languageProvider);
+    return ChatTab(
+      memberName: 'Admin',
+      memberId: _adminId,
+      contactsProvider: _adminContacts,
+      groupIdProvider: _adminGroupId,
+      conversationIdProvider: _adminConversationId,
+      onOpenConversation: _openAdminContact,
+      onNewChatMenu: _showNewChatActions,
+      translate: _translateAdminChat,
+      filterKeyPrefix: 'admin-chat-filter',
+      useSelectionToolbarForChatActions: true,
+    );
+  }
+
+  Widget buildLegacyInbox(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 760;
@@ -265,11 +908,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             visualDensity: VisualDensity.compact,
             icon: Icon(
               AppIcons.groups,
-              color: _selectedTab == 1
+              color: _selectedTab == 2
                   ? AppColors.accent
                   : (isDark ? AppColors.mutedDark : AppColors.mutedLight),
             ),
-            onPressed: () => setState(() => _selectedTab = 1),
+            onPressed: () => setState(() {
+              _selectedTab = 2;
+              _isChannelOpen = false;
+            }),
           ),
           IconButton(
             tooltip: isTamil
@@ -282,7 +928,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               AppIcons.conversation,
               color: isDark ? AppColors.mutedDark : AppColors.mutedLight,
             ),
-            onPressed: () => setState(() => _selectedTab = 2),
+            onPressed: _showNewChatActions,
           ),
         ],
       ),
@@ -296,6 +942,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         height: 42,
         child: TextField(
           controller: _searchController,
+          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: isTamil
                 ? 'தேடுங்கள்'
@@ -333,127 +980,240 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Widget _buildTabs(BuildContext context, bool isTamil, bool isSinhala) {
     final labels = isTamil
-        ? ['படிக்காதவை', 'சேனல்கள்', 'அரட்டைகள்']
+        ? ['படிக்காதவை', 'அரட்டைகள்', 'சேனல்கள்', 'விருப்பமானவை', 'குழுக்கள்']
         : isSinhala
-        ? ['නොකියවූ', 'නාලිකා', 'කතාබස්']
-        : ['Unread', 'Channels', 'Chats'];
+        ? ['නොකියවූ', 'කතාබස්', 'නාලිකා', 'ප්‍රියතම', 'කණ්ඩායම්']
+        : ['Unread', 'Chats', 'Channels', 'Favorites', 'Groups'];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Row(
-        children: List.generate(labels.length, (index) {
-          final selected = _selectedTab == index;
-          return Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: Material(
-              color: selected
-                  ? AppColors.accent
-                  : (Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.surfaceDark
-                        : AppColors.surfaceLight),
-              borderRadius: BorderRadius.circular(20),
-              child: InkWell(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: List.generate(labels.length, (index) {
+            final selected = _selectedTab == index;
+            return Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: Material(
+                key: ValueKey('admin-chat-filter-$index'),
+                color: selected
+                    ? AppColors.accent
+                    : (Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.surfaceDark
+                          : AppColors.surfaceLight),
                 borderRadius: BorderRadius.circular(20),
-                onTap: () => setState(() => _selectedTab = index),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Text(
-                    labels[index],
-                    style: TextStyle(
-                      color: selected
-                          ? Colors.white
-                          : (Theme.of(context).brightness == Brightness.dark
-                                ? AppColors.inkDark
-                                : AppColors.mutedLight),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => setState(() {
+                    _selectedTab = index;
+                    _isChannelOpen = false;
+                  }),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      labels[index],
+                      style: TextStyle(
+                        color: selected
+                            ? Colors.white
+                            : (Theme.of(context).brightness == Brightness.dark
+                                  ? AppColors.inkDark
+                                  : AppColors.mutedLight),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        }),
+            );
+          }),
+        ),
       ),
     );
   }
 
   Widget _buildMobileList(BuildContext context, bool isTamil, bool isSinhala) {
-    return _buildStudentList(
-      context,
-      isTamil,
-      isSinhala,
-      const EdgeInsets.fromLTRB(12, 4, 12, 12),
-    );
+    return _buildFilteredList(context, isTamil, isSinhala, wide: false);
   }
 
   Widget _buildWideList(BuildContext context, bool isTamil, bool isSinhala) {
-    return _buildStudentList(
-      context,
-      isTamil,
-      isSinhala,
-      const EdgeInsets.fromLTRB(8, 4, 8, 12),
+    return _buildFilteredList(context, isTamil, isSinhala, wide: true);
+  }
+
+  Widget _buildFilteredList(
+    BuildContext context,
+    bool isTamil,
+    bool isSinhala, {
+    required bool wide,
+  }) {
+    final listPadding = EdgeInsets.fromLTRB(
+      wide ? 8 : 12,
+      4,
+      wide ? 8 : 12,
+      12,
+    );
+
+    switch (_selectedTab) {
+      case 1:
+        final members = _members
+            .where(
+              (member) => _matchesSearch('${member.name} ${member.groupName}'),
+            )
+            .toList();
+        final contacts = _localContacts
+            .where((contact) => _matchesSearch(contact.name))
+            .toList();
+        if (members.isEmpty && contacts.isEmpty) {
+          return _buildInboxEmpty(context, isTamil, isSinhala);
+        }
+        return ListView(
+          padding: listPadding,
+          children: [
+            for (final member in members) _buildMemberTile(member),
+            for (final contact in contacts) _buildLocalContactTile(contact),
+          ],
+        );
+      case 2:
+        return ListView(
+          padding: listPadding,
+          children: [
+            if (_matchesSearch(_channelName))
+              _buildChannelTile(
+                context,
+                isTamil,
+                isSinhala,
+                name: _channelName,
+              ),
+            for (final channel in _localChannels)
+              if (_matchesSearch(channel))
+                _buildChannelTile(context, isTamil, isSinhala, name: channel),
+          ],
+        );
+      case 4:
+        final groups = _groups
+            .where((group) => _matchesSearch(group.name))
+            .toList();
+        if (groups.isEmpty) {
+          return _buildInboxEmpty(context, isTamil, isSinhala);
+        }
+        return ListView(
+          padding: listPadding,
+          children: [for (final group in groups) _buildGroupTile(group)],
+        );
+      default:
+        return _buildInboxEmpty(context, isTamil, isSinhala);
+    }
+  }
+
+  Widget _buildMemberTile(MemberModel member) {
+    final group = _groupForMember(member);
+    final messages = group == null
+        ? const <MemberChatMessage>[]
+        : _chatStore.messagesFor(
+            groupId: _chatGroupId(group),
+            conversationId: 'admin:${_chatGroupId(group)}:${member.id}',
+            viewerId: _adminId,
+          );
+    final preview = messages.isEmpty ? member.groupName : messages.last.content;
+
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: AppColors.accentLight,
+          child: Text(
+            member.initial.isEmpty ? member.name[0] : member.initial,
+            style: const TextStyle(
+              color: AppColors.accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        title: Text(member.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: () => _openMemberConversation(member),
+      ),
     );
   }
 
-  Widget _buildStudentList(
+  Widget _buildLocalContactTile(_LocalChatContact contact) {
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: AppColors.accentLight,
+          child: Icon(Icons.person_outline, color: AppColors.accent),
+        ),
+        title: Text(contact.name),
+        subtitle: Text(contact.phone),
+        onTap: () => _openLocalContactConversation(contact),
+      ),
+    );
+  }
+
+  Widget _buildGroupTile(GroupModel group) {
+    final messages = _messagesForGroup(group);
+    final preview = messages.isEmpty
+        ? '${group.memberCount} members'
+        : messages.last.content;
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        key: ValueKey('admin-chat-group-${group.id}'),
+        leading: CircleAvatar(
+          backgroundColor: AppColors.accentLight,
+          child: const Icon(Icons.groups_outlined, color: AppColors.accent),
+        ),
+        title: Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: () => _openGroupConversation(group),
+      ),
+    );
+  }
+
+  Widget _buildChannelTile(
     BuildContext context,
     bool isTamil,
-    bool isSinhala,
-    EdgeInsets padding,
-  ) {
-    if (_studentsLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_students.isEmpty) {
-      return _buildInboxEmpty(context, isTamil, isSinhala);
-    }
+    bool isSinhala, {
+    required String name,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ListView(
-      padding: padding,
-      children: [
-        for (final s in ChatHub.instance.sorted(_students))
-          ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            selected: _openStudent?.email == s.email,
-            selectedTileColor: isDark
-                ? AppColors.accent.withValues(alpha: 0.18)
-                : AppColors.accentLight,
-            leading: CircleAvatar(
-              backgroundColor: AppColors.accentLight,
-              child: Text(
-                s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
-                style: const TextStyle(
-                  color: AppColors.accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            title: Text(
-              s.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              s.email,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
-            ),
-            trailing: ChatTrailing(
-              email: s.email,
-              time: ChatHub.instance.lastAt(s.email),
-            ),
-            onTap: () => _openChat(s),
-          ),
-      ],
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        selected: _isChannelOpen,
+        selectedTileColor: isDark
+            ? AppColors.accent.withValues(alpha: 0.18)
+            : AppColors.accentLight,
+        leading: CircleAvatar(
+          backgroundColor: AppColors.accentLight,
+          child: const Icon(Icons.tag, color: AppColors.accent, size: 20),
+        ),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          isTamil
+              ? '42 பேர் செயலில்'
+              : isSinhala
+              ? '42ක් සක්‍රියයි'
+              : '42 active',
+          style: const TextStyle(fontSize: 12),
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+        onTap: () => setState(() {
+          _activeChannelName = name;
+          _isChannelOpen = true;
+        }),
+      ),
     );
   }
 
@@ -882,25 +1642,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ? 'කතාබස් වෙත ආපසු'
                       : 'Back to chats',
                   icon: const Icon(AppIcons.back),
-                  onPressed: () {
-                    ChatHub.instance.close();
-                    setState(() => _isChannelOpen = false);
-                  },
+                  onPressed: () => setState(() => _isChannelOpen = false),
                 ),
-              const Icon(
-                Icons.person_outline,
-                color: AppColors.accent,
-                size: 20,
-              ),
+              const Icon(Icons.tag, color: AppColors.accent, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  _openStudent?.name ?? '',
+                  _activeChannelName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  isTamil
+                      ? '42 செயலில்'
+                      : isSinhala
+                      ? '42ක් සක්‍රියයි'
+                      : '42 active',
                   style: const TextStyle(
+                    color: AppColors.success,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
                   ),
                 ),
               ),
@@ -1073,6 +1842,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     );
   }
+}
+
+class _LocalChatContact {
+  const _LocalChatContact({
+    required this.id,
+    required this.name,
+    required this.phone,
+  });
+
+  final String id;
+  final String name;
+  final String phone;
 }
 
 class _StatusMenuRow extends StatelessWidget {

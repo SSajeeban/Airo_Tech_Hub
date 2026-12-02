@@ -1,3 +1,5 @@
+import 'chat_settings_store.dart';
+
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as flutter_material;
@@ -38,6 +40,7 @@ import 'member_chat_contact.dart';
 import 'chat_profile_avatar.dart';
 import 'mock_chat_store.dart';
 import 'chat_message_info_screen.dart';
+import 'chat_transliteration_service.dart';
 
 class MemberChatScreen extends StatefulWidget {
   final int memberId;
@@ -45,6 +48,12 @@ class MemberChatScreen extends StatefulWidget {
   final String memberName;
   final MemberChatContact contact;
   final List<MemberChatContact> Function()? forwardContactsProvider;
+  final String? conversationIdOverride;
+  final String Function(String value)? translate;
+  final Future<void> Function()? onOpenContactDetails;
+  final Future<int?> Function(List<MemberChatMessage> messages)?
+  onForwardMessages;
+  final ChatDeliveryStatus Function()? deliveryStatusProvider;
 
   const MemberChatScreen({
     super.key,
@@ -53,6 +62,11 @@ class MemberChatScreen extends StatefulWidget {
     required this.memberName,
     required this.contact,
     this.forwardContactsProvider,
+    this.conversationIdOverride,
+    this.translate,
+    this.onOpenContactDetails,
+    this.onForwardMessages,
+    this.deliveryStatusProvider,
   });
 
   @override
@@ -73,7 +87,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   final _scrollController = ItemScrollController();
   final _store = MockChatStore.instance;
 
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
 
   bool _isBlocked = false;
   bool _blockLoading = true;
@@ -92,12 +107,67 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   void initState() {
     super.initState();
 
-    _conversationId = _store.conversationKey(
-      memberId: widget.memberId,
-      contactId: widget.contact.id,
+    _conversationId =
+        widget.conversationIdOverride ??
+        _store.conversationKey(
+          memberId: widget.memberId,
+          contactId: widget.contact.id,
+        );
+    _store.markConversationRead(
+      groupId: widget.groupId,
+      conversationId: _conversationId,
+      readerId: widget.memberId,
     );
     _loadChatTheme();
     _loadBlockedStatus();
+    _loadTypingLanguage();
+  }
+
+  String _typingLanguage = 'English';
+
+  Future<void> _loadTypingLanguage() async {
+    try {
+      final language = await ChatSettingsStore.getLanguage(
+        memberId: widget.memberId,
+        groupId: widget.groupId,
+        contactId: widget.contact.id,
+      );
+      if (mounted) setState(() => _typingLanguage = language);
+    } catch (_) {
+      /* Keep default language. */
+    }
+  }
+
+  Future<void> _chooseTypingLanguage() async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(_tr('Typing language')),
+        children: [
+          for (final language in ChatSettingsStore.languages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, language),
+              child: Text(language),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null || _chatRestricted) return;
+    try {
+      await ChatSettingsStore.setLanguage(
+        memberId: widget.memberId,
+        groupId: widget.groupId,
+        contactId: widget.contact.id,
+        language: selected,
+      );
+      if (mounted) setState(() => _typingLanguage = selected);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_tr('Could not update chat'))));
+      }
+    }
   }
 
   @override
@@ -116,7 +186,10 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       _saveEditedMessage();
       return;
     }
-    final text = _controller.text.trim();
+    final text = ChatTransliterationService.convert(
+      _controller.text.trim(),
+      _typingLanguage,
+    );
 
     if (text.isEmpty) return;
 
@@ -126,6 +199,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       senderName: widget.memberName,
       conversationId: _conversationId,
       text: text,
+      deliveryStatus:
+          widget.deliveryStatusProvider?.call() ?? ChatDeliveryStatus.sent,
       replyToMessageId: _findReplyMessage(_replyToMessageId)?.id,
     );
 
@@ -419,6 +494,12 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   }
 
   Future<void> _openContactDetails() async {
+    final onOpenContactDetails = widget.onOpenContactDetails;
+    if (onOpenContactDetails != null) {
+      await onOpenContactDetails();
+      return;
+    }
+
     final messages = _store.messagesFor(
       groupId: widget.groupId,
       conversationId: _conversationId,
@@ -520,6 +601,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           builder: (_) => ChatThemeScreen(
             currentTheme: _chatTheme,
             currentWallpaper: _chatWallpaper,
+            translate: _tr,
           ),
         ),
       );
@@ -613,6 +695,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           messages: messages,
           onPreview: _previewImage,
           onDownload: _downloadAttachment,
+          translate: _tr,
         ),
       ),
     );
@@ -652,6 +735,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           groupId: widget.groupId,
           conversationId: _conversationId,
           contactName: widget.contact.name,
+          translate: _tr,
         ),
       ),
     );
@@ -1123,6 +1207,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                     ChatProfileAvatar(
                       name: widget.contact.name,
                       photoBase64: widget.contact.photoBase64,
+                      photoUrl: widget.contact.photoUrl,
                       memberId: widget.contact.id.startsWith('student:')
                           ? int.tryParse(widget.contact.id.split(':').last)
                           : null,
@@ -1339,6 +1424,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                     listenable: _store,
                     builder: (context, child) => _buildReplyPreview(),
                   ),
+                if (!_chatRestricted && !_selectionMode && !_voiceRecordingOpen)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _chooseTypingLanguage,
+                      icon: const Icon(Icons.language, size: 18),
+                      label: Text(_typingLanguage),
+                    ),
+                  ),
                 if (_chatRestricted)
                   _buildBlockedComposer()
                 else if (_voiceRecordingOpen)
@@ -1392,9 +1486,43 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                     },
                                     minLines: 1,
                                     maxLines: 5,
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (value) {
+                                      final selection = _controller.selection;
+
+                                      if (!_isEditingMessage &&
+                                          selection.isCollapsed &&
+                                          selection.baseOffset ==
+                                              value.length &&
+                                          !_controller
+                                              .value
+                                              .composing
+                                              .isValid &&
+                                          value.endsWith(' ')) {
+                                        final converted =
+                                            ChatTransliterationService.convert(
+                                              value,
+                                              _typingLanguage,
+                                            );
+
+                                        if (converted != value) {
+                                          _controller.value = TextEditingValue(
+                                            text: converted,
+                                            selection: TextSelection.collapsed(
+                                              offset: converted.length,
+                                            ),
+                                          );
+                                        }
+                                      }
+
+                                      setState(() {});
+                                    },
                                     decoration: InputDecoration(
-                                      hintText: _tr('Message'),
+                                      hintText: switch (_typingLanguage) {
+                                        'Tamil' => 'செய்தி',
+                                        'Sinhala' => 'පණිවිඩය',
+                                        'Tanglish' => 'Message type pannunga',
+                                        _ => 'Message',
+                                      },
                                       border: InputBorder.none,
                                       enabledBorder: InputBorder.none,
                                       focusedBorder: InputBorder.none,
@@ -2447,7 +2575,10 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     if (_chatRestricted || _selectionMode || !_isEditingMessage) return;
 
     final messageId = _editingMessageId;
-    final text = _controller.text.trim();
+    final text = ChatTransliterationService.convert(
+      _controller.text.trim(),
+      _typingLanguage,
+    );
 
     if (messageId == null || text.isEmpty) return;
 
@@ -2904,6 +3035,22 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     });
 
     try {
+      final forwardHandler = widget.onForwardMessages;
+      if (forwardHandler != null) {
+        final forwardedCount = await forwardHandler(messages);
+        if (!mounted) return;
+        if (forwardedCount == null) return;
+        if (forwardedCount == 0) {
+          _showComingSoon('Could not forward messages');
+          return;
+        }
+
+        _clearMessageSelection();
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_tr('Messages forwarded'))));
+        return;
+      }
+
       final contacts = await _loadForwardContacts();
 
       if (!mounted) return;
@@ -2922,6 +3069,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           builder: (_) => ChatForwardScreen(
             contacts: contacts,
             messageCount: messageIds.length,
+            translate: _tr,
           ),
         ),
       );
