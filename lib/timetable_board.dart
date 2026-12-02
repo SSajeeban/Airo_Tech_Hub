@@ -312,105 +312,78 @@ class _TimetableBoardState extends State<TimetableBoard> {
           ),
           const SizedBox(height: 16),
 
-          // View switches + Nav buttons
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 500;
-
-              final viewButtons = Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildViewButton(
-                    _tr('Weekly'),
-                    teal,
-                    textPrimary,
-                    cardBorder,
-                    isDark ? const Color(0xFF111827) : Colors.transparent,
+          // Nav buttons on the left, view switch on the right
+          Row(
+            children: [
+              _buildNavIconButton(
+                Icons.chevron_left,
+                _onPrev,
+                textPrimary,
+                cardBorder,
+                isDark ? const Color(0xFF111827) : Colors.transparent,
+              ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: _onToday,
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
                   ),
-                  _buildViewButton(
-                    _tr('Monthly'),
-                    teal,
-                    textPrimary,
-                    cardBorder,
-                    isDark ? const Color(0xFF111827) : Colors.transparent,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: cardBorder),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                  _buildViewButton(
-                    _tr('Yearly'),
-                    teal,
-                    textPrimary,
-                    cardBorder,
-                    isDark ? const Color(0xFF111827) : Colors.transparent,
-                  ),
-                ],
-              );
-
-              final navControls = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildNavIconButton(
-                    Icons.chevron_left,
-                    _onPrev,
-                    textPrimary,
-                    cardBorder,
-                    isDark ? const Color(0xFF111827) : Colors.transparent,
-                  ),
-                  const SizedBox(width: 6),
-                  OutlinedButton(
-                    onPressed: _onToday,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      minimumSize: Size.zero,
-                      backgroundColor: isDark
-                          ? const Color(0xFF111827)
-                          : Colors.transparent,
-                      side: BorderSide(color: cardBorder),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    child: Text(
-                      _tr('Today'),
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
+                  child: Text(
+                    _tr('Today'),
+                    style: TextStyle(
+                      color: textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  _buildNavIconButton(
-                    Icons.chevron_right,
-                    _onNext,
-                    textPrimary,
-                    cardBorder,
-                    isDark ? const Color(0xFF111827) : Colors.transparent,
+                ),
+              ),
+              const SizedBox(width: 4),
+              _buildNavIconButton(
+                Icons.chevron_right,
+                _onNext,
+                textPrimary,
+                cardBorder,
+                isDark ? const Color(0xFF111827) : Colors.transparent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  // Shrinks on small screens or with long Tamil/Sinhala words.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF111827)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final mode in const [
+                            'Weekly',
+                            'Monthly',
+                            'Yearly',
+                          ])
+                            _buildViewButton(mode, teal, textSecondary),
+                        ],
+                      ),
+                    ),
                   ),
-                ],
-              );
-
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    viewButtons,
-                    const SizedBox(height: 10),
-                    Align(alignment: Alignment.centerLeft, child: navControls),
-                  ],
-                );
-              }
-
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [...viewButtons.children, navControls],
-              );
-            },
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 20),
 
@@ -444,37 +417,25 @@ class _TimetableBoardState extends State<TimetableBoard> {
     );
   }
 
-  Widget _buildViewButton(
-    String label,
-    Color teal,
-    Color textColor,
-    Color borderColor, [
-    Color? unselectedBg,
-  ]) {
-    final englishLabel = label == _tr('Weekly')
-        ? 'Weekly'
-        : label == _tr('Monthly')
-        ? 'Monthly'
-        : 'Yearly';
-    final isSelected = _viewMode == englishLabel;
+  Widget _buildViewButton(String mode, Color teal, Color textColor) {
+    final isSelected = _viewMode == mode;
     return InkWell(
-      onTap: () => setState(() => _viewMode = englishLabel),
-      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _viewMode = mode),
+      borderRadius: BorderRadius.circular(7),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeInOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? teal : (unselectedBg ?? Colors.transparent),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? teal : borderColor, width: 1),
+          color: isSelected ? teal : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
         ),
         child: Text(
-          label,
+          _tr(mode),
           style: TextStyle(
             color: isSelected ? Colors.white : textColor,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 13,
+            fontSize: 11,
           ),
         ),
       ),
@@ -568,11 +529,7 @@ class _TimetableBoardState extends State<TimetableBoard> {
         AspectRatio(
           aspectRatio: 1,
           child: InkWell(
-            onTap: () {
-              setState(() {
-                _selectedDate = day;
-              });
-            },
+            onTap: () => setState(() => _selectedDate = day),
             borderRadius: BorderRadius.circular(9),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 260),
@@ -586,36 +543,24 @@ class _TimetableBoardState extends State<TimetableBoard> {
                   width: isSelected ? 1.5 : 1,
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _buildDateNumber(
-                    day.day,
-                    isSelected: isSelected,
-                    isToday: isToday,
-                    textColor: textColor,
-                    fontSize: 13,
-                  ),
-                  const SizedBox(height: 3),
-                  if (hasEvents)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeInOutCubic,
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? Colors.white
-                            : const Color(0xFF1B9A85),
-                        shape: BoxShape.circle,
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 5),
-                ],
+              child: _buildDateNumber(
+                day.day,
+                isSelected: isSelected,
+                isToday: isToday,
+                textColor: textColor,
+                fontSize: 13,
               ),
             ),
+          ),
+        ),
+        // Dot under the box for a day that has an event.
+        const SizedBox(height: 4),
+        Container(
+          width: 5,
+          height: 5,
+          decoration: BoxDecoration(
+            color: hasEvents ? const Color(0xFF1B9A85) : Colors.transparent,
+            shape: BoxShape.circle,
           ),
         ),
       ],

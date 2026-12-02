@@ -1,6 +1,7 @@
 import '../../../../application_screen.dart';
 import '../../../../services/member_service.dart';
 import '../../../../services/auth_service.dart' as auth;
+import '../../../../theme_wipe.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +18,7 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _themeButtonKey = GlobalKey();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false; bool _obscurePassword = true;
@@ -204,11 +206,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       tamil: 'இருள் பயன்முறை',
                                       sinhala: 'අඳුරු මාදිලිය',
                                     ),
-                              onPressed: () => ref
-                                  .read(themeModeProvider.notifier)
-                                  .setTheme(
-                                    isDark ? ThemeMode.light : ThemeMode.dark,
-                                  ),
+                              key: _themeButtonKey,
+                              onPressed: () => themeWipe(context, from: _themeButtonKey, () => ref.read(themeModeProvider.notifier).setTheme(isDark ? ThemeMode.light : ThemeMode.dark)),
                               icon: Icon(
                                 isDark
                                     ? Icons.light_mode_outlined

@@ -3,12 +3,14 @@ class Group {
   final String name;
   final String teacher;
   final String code;
+  final String teacherEmail;
 
   const Group({
     required this.id,
     required this.name,
     required this.teacher,
     required this.code,
+    this.teacherEmail = '',
   });
 }
 

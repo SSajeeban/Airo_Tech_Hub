@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+import 'chat_bell.dart';
 import 'airo_history.dart';
 import 'app_lock.dart';
 import 'chat_settings_store.dart';
@@ -19,8 +21,8 @@ import 'chat_contact_store.dart';
 import 'new_chat_contact_screen.dart';
 import 'member_chat_screen.dart';
 import 'mock_chat_store.dart';
+import 'services/accepted_service.dart';
 
-import 'package:intl/intl.dart';
 
 class ChatTab extends StatefulWidget {
   final String memberName;
@@ -123,12 +125,14 @@ class _ChatTabState extends State<ChatTab> {
   String _searchQuery = '';
   List<SavedChatContact> _savedContacts = [];
   List<SavedChatGroup> _savedGroups = [];
+  List<Group> _acceptedTeachers = [];
   MemberChatContact? _selectedContact;
   Set<String> _selectedChatFlags = {};
 
   @override
   void initState() {
     super.initState();
+    _loadAcceptedTeachers();
     _loadSavedGroups();
     _loadSavedContacts();
   }
@@ -147,6 +151,25 @@ class _ChatTabState extends State<ChatTab> {
     if (oldWidget.memberId != widget.memberId) {
       _savedContacts = [];
       _loadSavedContacts();
+    }
+  }
+
+  Future<void> _loadAcceptedTeachers() async {
+    try {
+      final teachers = await loadAcceptedTeachers();
+      if (!mounted) return;
+      final groupId = widget.group?.id;
+      if (groupId != null) {
+        for (final t in teachers) {
+          MockChatStore.instance.startFirebaseSync(
+            teacherEmail: t.teacherEmail,
+            groupId: groupId,
+          );
+        }
+      }
+      setState(() => _acceptedTeachers = teachers);
+    } catch (e) {
+      debugPrint('Accepted teachers: $e');
     }
   }
 
@@ -206,6 +229,13 @@ class _ChatTabState extends State<ChatTab> {
   }) {
     return [
       ...MemberChatContact.forGroup(memberId: memberId, group: group),
+      ..._acceptedTeachers.map(
+        (t) => MemberChatContact(
+          id: 'fbteacher:${t.teacherEmail}',
+          name: t.teacher.isEmpty ? t.teacherEmail : t.teacher,
+          type: ChatContactType.teacher,
+        ),
+      ),
       ..._savedGroups.map(
         (savedGroup) => MemberChatContact(
           id: savedGroup.id,
@@ -824,6 +854,18 @@ class _ChatTabState extends State<ChatTab> {
                     return bTime.compareTo(aTime);
                   });
 
+              final wanted = ChatHub.instance.pending;
+              if (wanted != null) {
+                for (final c in contacts) {
+                  if (c.id.toLowerCase() != 'fbteacher:$wanted') continue;
+                  ChatHub.instance.pending = null;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _openConversation(c);
+                  });
+                  break;
+                }
+              }
+
                   _visibleChats = chats;
                   if (chats.isEmpty) {
                     return Center(
@@ -917,7 +959,12 @@ class _ChatTabState extends State<ChatTab> {
                               const Icon(Icons.notifications_off, size: 16),
                             if (has(contact, 'unread'))
                               const Icon(Icons.circle, size: 10, color: teal),
-                            if (last != null && !has(contact, 'locked'))
+                            if (contact.id.startsWith('fbteacher:') && !has(contact, 'locked'))
+                              ChatTrailing(
+                                email: contact.id.substring(10),
+                                time: last?.sentAt,
+                              ),
+                            if (!contact.id.startsWith('fbteacher:') && last != null && !has(contact, 'locked'))
                               Text(
                                 DateFormat('h:mm a').format(last.sentAt),
                                 style: TextStyle(
@@ -1779,6 +1826,9 @@ class _ChatTabState extends State<ChatTab> {
         _groupIdFor(contact) != groupId) {
       return;
     }
+    if (contact.id.startsWith('fbteacher:')) {
+      ChatHub.instance.open(contact.id.substring(10));
+    }
     final onOpenConversation = widget.onOpenConversation;
     if (onOpenConversation != null) {
       await onOpenConversation(contact);
@@ -1806,6 +1856,7 @@ class _ChatTabState extends State<ChatTab> {
         ),
       );
     }
+    ChatHub.instance.close();
 
     if (!mounted ||
         widget.memberId != memberId ||

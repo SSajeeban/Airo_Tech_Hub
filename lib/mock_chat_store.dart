@@ -1,4 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart';import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+
+import 'services/chat_service.dart';
+import 'services/member_service.dart' show memberIdFor;
 
 enum ChatMessageType { text, voice, image, document }
 
@@ -138,6 +143,10 @@ class MockChatStore extends ChangeNotifier {
   }
 
   String conversationKey({required int memberId, required String contactId}) {
+    if (contactId.startsWith('fbteacher:')) {
+      return 'fb:${contactId.substring(10)}';
+    }
+
     if (contactId.startsWith('group:')) {
       return contactId;
     }
@@ -782,6 +791,10 @@ class MockChatStore extends ChangeNotifier {
     final message = text.trim();
 
     if (message.isEmpty) return;
+    if (conversationId.startsWith('fb:')) {
+      _sendToFirebase(conversationId, senderName, message, replyToMessageId);
+      return;
+    }
 
     String? validReplyId;
 
@@ -812,5 +825,88 @@ class MockChatStore extends ChangeNotifier {
     _deliveryStatuses[newMessage.id] = deliveryStatus;
 
     notifyListeners();
+  }
+  // ---- Firebase sync (text messages with accepted teachers) ----
+
+  final Map<String, StreamSubscription<List<FbChatMessage>>> _fsSubs = {};
+  String? _syncUser;
+
+  void _resetSync() {
+    for (final sub in _fsSubs.values) {
+      sub.cancel();
+    }
+    _fsSubs.clear();
+    _messages.removeWhere((m) => m.id.startsWith('fs_'));
+  }
+
+  /// Starts listening to the chat with [teacherEmail].
+  void startFirebaseSync({required String teacherEmail, required int groupId}) {
+    final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+    if (me == null) return;
+
+    if (_syncUser != me) {
+      _resetSync();
+      _syncUser = me;
+      notifyListeners();
+    }
+
+    final other = teacherEmail.trim().toLowerCase();
+    final subKey = '$other|$groupId';
+    if (_fsSubs.containsKey(subKey)) return;
+
+    final conversationId = 'fb:$other';
+    final myId = memberIdFor(me);
+
+    _fsSubs[subKey] = watchChat(other).listen(
+      (docs) {
+        _messages.removeWhere(
+          (m) =>
+              m.groupId == groupId &&
+              m.conversationId == conversationId &&
+              m.id.startsWith('fs_'),
+        );
+        for (final d in docs) {
+          _messages.add(
+            MemberChatMessage(
+              id: 'fs_${d.id}',
+              groupId: groupId,
+              senderId: d.senderEmail == me ? myId : memberIdFor(d.senderEmail),
+              senderName: d.senderName,
+              conversationId: conversationId,
+              content: d.text,
+              type: ChatMessageType.text,
+              sentAt: d.sentAt,
+              replyToMessageId: d.replyTo == null ? null : 'fs_${d.replyTo}',
+            ),
+          );
+        }
+        _messages.sort((a, b) => a.sentAt.compareTo(b.sentAt));
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Chat sync: $e'),
+    );
+  }
+
+  Future<void> _sendToFirebase(
+    String conversationId,
+    String senderName,
+    String text,
+    String? replyToMessageId,
+  ) async {
+    final other = conversationId.substring(3);
+    final replyTo =
+        (replyToMessageId != null && replyToMessageId.startsWith('fs_'))
+        ? replyToMessageId.substring(3)
+        : null;
+    try {
+      await sendChatText(
+        otherEmail: other,
+        senderName: senderName,
+        text: text,
+        replyTo: replyTo,
+      );
+    } catch (e) {
+      debugPrint('Chat send: $e');
+    }
   }
 }

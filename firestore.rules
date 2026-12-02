@@ -48,6 +48,32 @@ service cloud.firestore {
     }
 
     match /groups/{groupId} { allow read: if isAdmin() && resource.data.teacherEmail == myEmail(); allow create: if isAdmin() && request.resource.data.teacherEmail == myEmail(); allow update: if isAdmin() && resource.data.teacherEmail == myEmail() && request.resource.data.teacherEmail == myEmail(); allow delete: if isAdmin() && resource.data.teacherEmail == myEmail(); } // Everything else is closed.
+    // True when the signed in student was accepted by this teacher.
+    function acceptedBy(teacher) {
+      return exists(/databases/$(database)/documents/requests/$(myEmail() + "__" + teacher))
+          && get(/databases/$(database)/documents/requests/$(myEmail() + "__" + teacher)).data.status == "accepted";
+    }
+
+    // A teacher manages own meetings; only accepted students can read them.
+    match /meetings/{id} {
+      allow read: if signedIn()
+          && (resource.data.teacherEmail == myEmail() || acceptedBy(resource.data.teacherEmail));
+      allow create: if isAdmin() && request.resource.data.teacherEmail == myEmail();
+      allow update: if isAdmin() && resource.data.teacherEmail == myEmail()
+          && request.resource.data.teacherEmail == myEmail();
+      allow delete: if isAdmin() && resource.data.teacherEmail == myEmail();
+    }
+
+    // Chat messages: only the two people in the chat can read or write.
+    match /chats/{chatId}/messages/{messageId} {
+      allow read: if signedIn() && myEmail() in resource.data.participants;
+      allow create: if signedIn()
+        && request.resource.data.participants.size() == 2
+        && myEmail() in request.resource.data.participants
+        && request.resource.data.senderEmail == myEmail()
+        && chatId == request.resource.data.participants[0] + '__' + request.resource.data.participants[1];
+      allow update, delete: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }

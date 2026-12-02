@@ -1,3 +1,4 @@
+import '../../../chat_bell.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_icons.dart';
 import '../../core/providers/app_providers.dart';
+import '../../../theme_wipe.dart';
 
 String _adminText(
   String language,
@@ -34,6 +36,7 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  final _themeButtonKey = GlobalKey();
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
 
@@ -263,7 +266,9 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
             const SizedBox(width: 8),
           ],
-          IconButton(
+          ChatUnreadBuilder(
+            teacher: true,
+            builder: (context, unread, markRead) => IconButton(
             tooltip: _adminText(
               currentLang,
               'Notifications',
@@ -271,11 +276,33 @@ class _MainShellState extends ConsumerState<MainShell> {
               'දැනුම්දීම්',
             ),
             icon: Badge.count(
-              count: notices.length,
+              count: notices.length + unread.length,
+              isLabelVisible: notices.length + unread.length > 0,
               child: const Icon(AppIcons.notification),
             ),
-            onPressed: () => context.push('/app/notices'),
-          ),
+            onPressed: () async {
+              if (unread.isEmpty) {
+                context.push('/app/notices');
+                return;
+              }
+              final picked = await showUnreadChats(
+                context,
+                unread,
+                _adminText(currentLang, 'Notifications', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
+                _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
+                otherLabel: notices.isEmpty
+                    ? null
+                    : _adminText(currentLang, 'Notices', 'அறிவிப்புகள்', 'දැන්වීම්'),
+              );
+              if (!context.mounted || picked == null) return;
+              if (picked == '*') {
+                context.push('/app/notices');
+                return;
+              }
+              ChatHub.instance.requestOpen(picked);
+              context.go('/app/chat');
+            },
+          )),
           if (screenWidth < 380)
             _buildCompactSettingsMenu(currentLang, isDark)
           else ...[
@@ -313,8 +340,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                 isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                 size: 20,
               ),
-              onPressed: () =>
-                  ref.read(themeModeProvider.notifier).toggleTheme(),
+              key: _themeButtonKey,
+              onPressed: () => themeWipe(context, from: _themeButtonKey, () => ref.read(themeModeProvider.notifier).toggleTheme()),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12, horizontal: 2),
