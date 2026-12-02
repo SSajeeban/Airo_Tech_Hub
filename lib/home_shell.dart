@@ -1,24 +1,22 @@
-<<<<<<< Updated upstream
-import 'chat_bell.dart';
-import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
-
-=======
->>>>>>> Stashed changes
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'chat_bell.dart';
+import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
 import 'app_lock.dart';
-
 import 'admin/core/constants/app_icons.dart';
+import 'admin/core/providers/app_providers.dart';
+import 'admin/core/services/storage_service.dart';
 import 'chat_tab.dart';
 import 'meetings_tab.dart';
 import 'notices_tab.dart';
@@ -239,6 +237,20 @@ class _HomeShellState extends State<HomeShell> {
       scaffoldBackgroundColor: isDark
           ? const Color(0xFF111827)
           : const Color(0xFFF8FAFB),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 64,
+        indicatorColor: Colors.transparent,
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 10,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            color: isSelected
+                ? teal
+                : (isDark ? const Color(0xFF9CA3AF) : const Color(0xFF64748B)),
+          );
+        }),
+      ),
       cardTheme: CardThemeData(
         color: isDark ? const Color(0xFF1F2937) : Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -371,14 +383,11 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-<<<<<<< Updated upstream
         floatingActionButton: null,
-=======
->>>>>>> Stashed changes
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
-          labelBehavior: MediaQuery.sizeOf(context).width < 400
+          labelBehavior: MediaQuery.sizeOf(context).width < 360
               ? NavigationDestinationLabelBehavior.alwaysHide
               : NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (i) {
@@ -546,42 +555,43 @@ class _HomeShellState extends State<HomeShell> {
     return ChatUnreadBuilder(
       teacher: false,
       builder: (context, unread, markRead) => IconButton(
-      tooltip: _tr('Notifications'),
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
-      padding: const EdgeInsets.all(4),
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: () async {
-        if (unread.isEmpty) {
-          _showNotifications(notices, meetingNotifications);
-          return;
-        }
-        final picked = await showUnreadChats(
-          context,
-          unread,
-          _tr('Notifications'),
-          _tr('Close'),
-          otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
-        );
-        if (!mounted || picked == null) return;
-        if (picked == '*') {
-          _showNotifications(notices, meetingNotifications);
-          return;
-        }
-        setState(() => _index = 1);
-        ChatHub.instance.requestOpen(picked);
-      },
-            icon: Badge(
-        isLabelVisible: notificationCount + unread.length > 0,
-        label: Text('${notificationCount + unread.length}'),
-        child: Icon(
-          Icons.notifications_none_outlined,
-          size: 18,
-          color: iconColor,
+        tooltip: _tr('Notifications'),
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+        padding: const EdgeInsets.all(4),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: () async {
+          if (unread.isEmpty) {
+            _showNotifications(notices, meetingNotifications);
+            return;
+          }
+          final picked = await showUnreadChats(
+            context,
+            unread,
+            _tr('Notifications'),
+            _tr('Close'),
+            otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+          );
+          if (!mounted || picked == null) return;
+          if (picked == '*') {
+            _showNotifications(notices, meetingNotifications);
+            return;
+          }
+          setState(() => _index = 1);
+          ChatHub.instance.requestOpen(picked);
+        },
+        icon: Badge(
+          isLabelVisible: notificationCount + unread.length > 0,
+          label: Text('${notificationCount + unread.length}'),
+          child: Icon(
+            Icons.notifications_none_outlined,
+            size: 18,
+            color: iconColor,
+          ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildThemeButton({Color? foreground}) {
@@ -603,7 +613,11 @@ class _HomeShellState extends State<HomeShell> {
         color: iconColor,
       ),
       onPressed: () {
-        themeWipe(context, from: _themeButtonKey, () => setState(() => AppSettings.instance.toggleTheme()));
+        themeWipe(
+          context,
+          from: _themeButtonKey,
+          () => setState(() => AppSettings.instance.toggleTheme()),
+        );
       },
     );
   }
@@ -909,7 +923,6 @@ class _HomeShellState extends State<HomeShell> {
     groupId: widget.member.groupId,
   );
 
-<<<<<<< Updated upstream
   Future<void> _openAiTeacher() async {
     try {
       final storage = await StorageService.init();
@@ -947,8 +960,6 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-=======
->>>>>>> Stashed changes
   Future<void> _showProfileDetails() async {
     final initial = _memberName.isNotEmpty ? _memberName[0].toUpperCase() : 'A';
     await showDialog<void>(
@@ -1468,9 +1479,15 @@ class _HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final notices = MockDb.notices.where((n) => n.groupId == group.id).toList();
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 500
+        ? 18.0
+        : 24.0;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 20,
+      ),
       children: [
         Text(
           _tr('Notice board'),

@@ -1,4 +1,5 @@
 import '../../../app_settings.dart';
+
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import '../services/storage_service.dart';
 import '../../models/site_content.dart';
 import '../../models/user_session.dart';
 import '../../models/app_models.dart';
+import '../../models/group_learning_models.dart';
 import '../localization/admin_localizations.dart';
 
 // Storage Provider
@@ -144,7 +146,12 @@ class SessionNotifier extends StateNotifier<UserSession?> {
   Future<void> startAdminSession() async {
     final user = FirebaseAuth.instance.currentUser!;
     final email = user.email ?? '';
-    final profile = UserProfile(id: user.uid, email: email, displayName: email.split('@').first, role: UserRole.subscriber);
+    final profile = UserProfile(
+      id: user.uid,
+      email: email,
+      displayName: email.split('@').first,
+      role: UserRole.subscriber,
+    );
     final session = UserSession(token: 'firebase_session', user: profile);
     await _storage.saveSession(session);
     state = session;
@@ -272,9 +279,37 @@ final noticesProvider = StateProvider<List<NoticeModel>>((ref) {
   ];
 });
 
+final groupQuizzesProvider = StateProvider<List<GroupQuiz>>((ref) {
+  return ref.watch(storageServiceProvider).getGroupQuizzes();
+});
+
+final groupScheduledMeetingsProvider =
+    StateProvider<List<GroupScheduledMeeting>>((ref) {
+      return ref.watch(storageServiceProvider).getGroupMeetings();
+    });
+
 final meetingsProvider = StateProvider<List<MeetingModel>>((ref) {
   final now = DateTime.now();
+  final groups = ref.watch(groupsProvider);
+  final savedMeetings = ref
+      .watch(storageServiceProvider)
+      .getGroupMeetings()
+      .map((meeting) {
+        final group = groups
+            .where((group) => group.id == meeting.groupId)
+            .firstOrNull;
+        return MeetingModel(
+          id: 'group-scheduled-${meeting.id}',
+          title: meeting.title,
+          groupName: group?.name ?? 'Group',
+          scheduledTime: meeting.scheduledAt,
+          durationMinutes: 60,
+          meetingUrl: meeting.meetingLink,
+          isLive: false,
+        );
+      });
   return [
+    ...savedMeetings,
     MeetingModel(
       id: 'demo-today-meeting',
       title: 'Demo Maths Class',

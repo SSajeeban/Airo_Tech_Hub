@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../models/app_models.dart'; import '../../../../services/group_service.dart';
+import '../../../models/app_models.dart';
+import '../../../../services/group_service.dart';
 
 class GroupFormScreen extends ConsumerStatefulWidget {
   const GroupFormScreen({super.key, this.group});
@@ -99,7 +101,19 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       customFields: customFields,
     );
 
-    try { await saveGroup(updatedGroup); } catch (e) { debugPrint("Save group: $e"); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Could not save the group. Try again."))); return; } if (!mounted) return; ref.read(groupsProvider.notifier).update((groups) {
+    try {
+      await saveGroup(updatedGroup);
+    } catch (e) {
+      debugPrint("Save group: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Could not save the group. Try again.")),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    ref.read(groupsProvider.notifier).update((groups) {
       if (existing == null) return [updatedGroup, ...groups];
       return [
         for (final group in groups)
@@ -144,9 +158,15 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                       Text(
                         adminUiText(
                           language,
-                          english: 'Groups / Create',
-                          tamil: 'குழுக்கள் / உருவாக்கு',
-                          sinhala: 'කණ්ඩායම් / සාදන්න',
+                          english: widget.group == null
+                              ? 'Groups / Create'
+                              : 'Groups / Edit',
+                          tamil: widget.group == null
+                              ? 'குழுக்கள் / உருவாக்கு'
+                              : 'குழுக்கள் / திருத்து',
+                          sinhala: widget.group == null
+                              ? 'කණ්ඩායම් / සාදන්න'
+                              : 'කණ්ඩායම් / සංස්කරණය',
                         ),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(color: colors.onSurfaceVariant),

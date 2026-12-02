@@ -14,6 +14,9 @@ import '../../features/groups/screens/groups_screen.dart';
 import '../../features/groups/screens/group_form_screen.dart';
 import '../../features/groups/screens/group_actions_screen.dart';
 import '../../features/groups/screens/group_detail_screen.dart';
+import '../../features/groups/screens/group_class_schedule_screen.dart';
+import '../../features/groups/screens/group_quiz_screen.dart';
+import '../../features/groups/screens/group_meetings_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/meetings/screens/meetings_screen.dart';
 import '../../features/library/screens/library_screen.dart';
@@ -107,6 +110,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   groupId: state.pathParameters['groupId']!,
                 ),
               ),
+              GoRoute(
+                path: 'quizzes',
+                builder: (context, state) =>
+                    GroupQuizScreen(groupId: state.pathParameters['groupId']!),
+              ),
+              GoRoute(
+                path: 'meetings',
+                builder: (context, state) => GroupMeetingsScreen(
+                  groupId: state.pathParameters['groupId']!,
+                ),
+              ),
+              GoRoute(
+                path: 'schedule',
+                builder: (context, state) => GroupClassScheduleScreen(
+                  groupId: state.pathParameters['groupId']!,
+                ),
+              ),
             ],
           ),
           GoRoute(
@@ -119,7 +139,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/app/library',
-            builder: (context, state) => const LibraryScreen(),
+            builder: (context, state) => LibraryScreen(
+              returnToGroupActionsOnClose:
+                  state.extra == LibraryScreen.groupActionsSource,
+              groupId: state.uri.queryParameters['groupId'],
+            ),
           ),
           GoRoute(
             path: '/app/recording',

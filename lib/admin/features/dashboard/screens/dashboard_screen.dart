@@ -14,6 +14,8 @@ import '../../../models/app_models.dart';
 
 enum _CalendarView { weekly, monthly, yearly }
 
+enum _GroupCardAction { edit, delete }
+
 String _groupCustomField(GroupModel? group, String name) {
   if (group == null) return '';
   for (final entry in group.customFields.entries) {
@@ -189,6 +191,57 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ref.read(groupsProvider.notifier).update((groups) => [...groups, group]);
   }
 
+  Future<void> _deleteGroup(GroupModel group, String language) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          language == 'ta'
+              ? 'குழுவை நீக்கவா?'
+              : language == 'si'
+              ? 'කණ්ඩායම මකා දමන්නද?'
+              : 'Delete group?',
+        ),
+        content: Text(
+          language == 'ta'
+              ? '"${group.name}" குழுவை நீக்க விரும்புகிறீர்களா?'
+              : language == 'si'
+              ? '"${group.name}" කණ්ඩායම මකා දැමීමට ඔබට විශ්වාසද?'
+              : 'Are you sure you want to delete "${group.name}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(
+              language == 'ta'
+                  ? 'ரத்து'
+                  : language == 'si'
+                  ? 'අවලංගු කරන්න'
+                  : 'Cancel',
+            ),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: Text(
+              language == 'ta'
+                  ? 'நீக்கு'
+                  : language == 'si'
+                  ? 'මකන්න'
+                  : 'Delete',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    ref
+        .read(groupsProvider.notifier)
+        .update(
+          (groups) => groups.where((item) => item.id != group.id).toList(),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final groups = ref.watch(groupsProvider);
@@ -272,6 +325,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               onGroupSelected: (group) =>
                   context.push('/app/groups/${group.id}'),
               onAddGroup: _showCreateGroupSheet,
+              onEditGroup: (group) =>
+                  context.push('/app/groups/edit', extra: group),
+              onDeleteGroup: (group) {
+                _deleteGroup(group, language);
+              },
             ),
           ],
         );
@@ -1340,6 +1398,8 @@ class _GroupCards extends StatelessWidget {
     required this.isSinhala,
     required this.onGroupSelected,
     required this.onAddGroup,
+    required this.onEditGroup,
+    required this.onDeleteGroup,
   });
 
   final List<GroupModel> groups;
@@ -1347,6 +1407,8 @@ class _GroupCards extends StatelessWidget {
   final bool isSinhala;
   final ValueChanged<GroupModel> onGroupSelected;
   final VoidCallback onAddGroup;
+  final ValueChanged<GroupModel> onEditGroup;
+  final ValueChanged<GroupModel> onDeleteGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -1381,6 +1443,8 @@ class _GroupCards extends StatelessWidget {
                   isTamil: isTamil,
                   isSinhala: isSinhala,
                   onTap: () => onGroupSelected(group),
+                  onEdit: () => onEditGroup(group),
+                  onDelete: () => onDeleteGroup(group),
                 );
               },
             ),
@@ -1627,12 +1691,16 @@ class _GroupCard extends StatefulWidget {
     required this.isTamil,
     required this.isSinhala,
     required this.onTap,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   final GroupModel group;
   final bool isTamil;
   final bool isSinhala;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   State<_GroupCard> createState() => _GroupCardState();
@@ -1740,6 +1808,98 @@ class _GroupCardState extends State<_GroupCard> {
                       ),
                     ],
                     Positioned(
+                      left: 8,
+                      top: 8,
+                      child: PopupMenuButton<_GroupCardAction>(
+                        key: ValueKey('dashboard-group-menu-${group.id}'),
+                        tooltip: widget.isTamil
+                            ? 'மேலும் விருப்பங்கள்'
+                            : widget.isSinhala
+                            ? 'තවත් විකල්ප'
+                            : 'More options',
+                        color: Colors.white,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 6,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        ),
+                        offset: const Offset(0, 40),
+                        padding: EdgeInsets.zero,
+                        child: Container(
+                          key: ValueKey(
+                            'dashboard-group-menu-button-${group.id}',
+                          ),
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.more_vert_rounded,
+                            color: AppColors.accent,
+                            size: 20,
+                          ),
+                        ),
+                        onSelected: (action) {
+                          switch (action) {
+                            case _GroupCardAction.edit:
+                              widget.onEdit();
+                            case _GroupCardAction.delete:
+                              widget.onDelete();
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: _GroupCardAction.edit,
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.edit_outlined,
+                                  color: Color(0xFF334155),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  widget.isTamil
+                                      ? 'திருத்து'
+                                      : widget.isSinhala
+                                      ? 'සංස්කරණය කරන්න'
+                                      : 'Edit',
+                                  style: const TextStyle(
+                                    color: Color(0xFF334155),
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _GroupCardAction.delete,
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.delete_outline,
+                                  color: AppColors.danger,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  widget.isTamil
+                                      ? 'நீக்கு'
+                                      : widget.isSinhala
+                                      ? 'මකන්න'
+                                      : 'Delete',
+                                  style: const TextStyle(
+                                    color: Color(0xFF334155),
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
                       right: 8,
                       bottom: 8,
                       child: IconButton(
@@ -1751,6 +1911,15 @@ class _GroupCardState extends State<_GroupCard> {
                             : widget.isSinhala
                             ? 'රූපයක් එක් කරන්න'
                             : 'Add group image',
+                        style: IconButton.styleFrom(
+                          foregroundColor: AppColors.accent,
+                          backgroundColor: Colors.transparent,
+                          fixedSize: const Size(40, 40),
+                          minimumSize: const Size(40, 40),
+                          maximumSize: const Size(40, 40),
+                          padding: EdgeInsets.zero,
+                          shape: const CircleBorder(),
+                        ),
                         onPressed: _pickGroupImage,
                         icon: Icon(
                           Icons.add_circle_outline_rounded,

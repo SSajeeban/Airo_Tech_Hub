@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:invetory_system/admin/core/constants/app_colors.dart';
+import 'package:invetory_system/admin/core/constants/app_icons.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
 import 'package:invetory_system/admin/core/services/storage_service.dart';
 import 'package:invetory_system/admin/features/shell/main_shell.dart';
@@ -145,15 +147,64 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull, reason: 'Viewport: $size');
+      if (size.width == 393) {
+        final navigationBar = tester.widget<BottomNavigationBar>(
+          find.byType(BottomNavigationBar),
+        );
+        expect(navigationBar.items.map((item) => item.label).toList(), [
+          'Home',
+          'Chat',
+          'Meetings',
+          'Members',
+          'More',
+        ]);
+        expect(
+          tester.getCenter(find.byTooltip('Notifications')).dx,
+          lessThan(tester.getCenter(find.text('EN')).dx),
+        );
+        expect(
+          tester.getCenter(find.text('EN')).dx,
+          lessThan(tester.getCenter(find.byTooltip('Dark theme')).dx),
+        );
+        expect(
+          tester.getCenter(find.byTooltip('Dark theme')).dx,
+          lessThan(tester.getCenter(find.byTooltip('Profile menu')).dx),
+        );
+      }
     }
 
     _setViewport(tester, const Size(320, 568));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('admin-compact-settings')));
+    final narrowNavigationBar = tester.widget<BottomNavigationBar>(
+      find.byType(BottomNavigationBar),
+    );
+    expect(narrowNavigationBar.showSelectedLabels, isTrue);
+    expect(narrowNavigationBar.showUnselectedLabels, isTrue);
+    for (final label in ['Home', 'Chat', 'Meetings', 'Members', 'More']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('த'), findsOneWidget);
+    expect(find.text('සි'), findsOneWidget);
+    expect(find.byTooltip('Dark theme'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert).last);
     await tester.pumpAndSettle();
-    expect(find.text('English'), findsOneWidget);
-    expect(find.text('தமிழ்'), findsOneWidget);
-    expect(find.text('සිංහල'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Groups'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Notices'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Payments'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Recording'), findsOneWidget);
+    expect(find.text('Library'), findsNothing);
+    expect(find.text('Members Directory'), findsNothing);
+    expect(find.text('Log Out'), findsNothing);
+    final groupsTile = find.widgetWithText(ListTile, 'Groups');
+    final groupsIcon = tester.widget<Icon>(
+      find.descendant(of: groupsTile, matching: find.byIcon(AppIcons.groups)),
+    );
+    expect(groupsIcon.color, AppColors.brandBlue);
+    expect(find.byIcon(Icons.campaign_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.credit_card_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.radio_button_checked_outlined), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -178,6 +229,13 @@ void main() {
 
       final exception = tester.takeException();
       expect(exception, isNull, reason: 'Viewport: $size');
+      if (size.width == 393) {
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Chat'), findsOneWidget);
+        expect(find.text('Notices'), findsOneWidget);
+        expect(find.text('Meetings'), findsOneWidget);
+        expect(find.text('More'), findsOneWidget);
+      }
     }
 
     _setViewport(tester, const Size(320, 568));
@@ -190,11 +248,10 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('member-compact-settings')));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('English'), findsOneWidget);
-    expect(find.text('Tamil'), findsOneWidget);
-    expect(find.text('Sinhala'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('member-language-switch')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }
