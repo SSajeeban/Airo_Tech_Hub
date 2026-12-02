@@ -7,12 +7,14 @@ class MemberChatContact {
   final String name;
   final ChatContactType type;
   final String? photoBase64;
+  final String? photoUrl;
 
   const MemberChatContact({
     required this.id,
     required this.name,
     required this.type,
     this.photoBase64,
+    this.photoUrl,
   });
 
   static List<MemberChatContact> forGroup({

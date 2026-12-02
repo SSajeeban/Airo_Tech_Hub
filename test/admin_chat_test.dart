@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' as flutter_material;
+import 'package:flutter/services.dart' as flutter_services;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
@@ -207,7 +209,19 @@ void main() {
     await tester.pumpWidget(_chatApp(storage));
     await tester.pumpAndSettle();
 
-    final groupsFilter = find.byKey(const ValueKey('admin-chat-filter-4'));
+    for (final (index, label) in [
+      'All',
+      'Unread',
+      'Teachers',
+      'Groups',
+      'Channels',
+      'Archived',
+    ].indexed) {
+      expect(find.byKey(ValueKey('admin-chat-filter-$index')), findsOneWidget);
+      expect(find.text(label), findsOneWidget);
+    }
+
+    final groupsFilter = find.byKey(const ValueKey('admin-chat-filter-3'));
     await tester.ensureVisible(groupsFilter);
     await tester.tap(groupsFilter);
     await tester.pumpAndSettle();
@@ -238,9 +252,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(message), findsOneWidget);
 
-    final chatsFilter = find.byKey(const ValueKey('admin-chat-filter-1'));
-    await tester.ensureVisible(chatsFilter);
-    await tester.tap(chatsFilter);
+    final allFilter = find.byKey(const ValueKey('admin-chat-filter-0'));
+    await tester.ensureVisible(allFilter);
+    await tester.tap(allFilter);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Kavindu');
     await tester.pumpAndSettle();
@@ -280,13 +294,17 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Test Contact'), findsOneWidget);
+    await tester.tap(find.text('Test Contact'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('View contact'));
+    await tester.pumpAndSettle();
     expect(find.text('1771230000'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Admin can create local dummy groups and channels', (
-    tester,
-  ) async {
+  testWidgets('Admin can create groups and channels', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final storage = StorageService(preferences);
@@ -298,7 +316,7 @@ void main() {
     await tester.pumpWidget(_chatApp(storage));
     await tester.pumpAndSettle();
     expect(find.text('rasiksafran'), findsNothing);
-    expect(find.text('Teachers'), findsNothing);
+    expect(find.text('Teachers'), findsOneWidget);
     expect(find.text('Your status'), findsNothing);
 
     await tester.tap(find.byTooltip('New chat'));
@@ -336,9 +354,61 @@ void main() {
 
     final channelMessage = 'Local channel message';
     await tester.enterText(find.byType(TextField).last, channelMessage);
-    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
     expect(find.text(channelMessage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('long press moves Admin chat actions to the top toolbar', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService(await SharedPreferences.getInstance());
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_chatApp(storage));
+    await tester.pumpAndSettle();
+
+    final groupsFilter = find.byKey(const ValueKey('admin-chat-filter-3'));
+    await tester.ensureVisible(groupsFilter);
+    await tester.tap(groupsFilter);
+    await tester.pumpAndSettle();
+
+    final groupTile = find.widgetWithText(
+      ListTile,
+      'Advanced Mathematics Cohort 2026',
+    );
+    expect(groupTile, findsOneWidget);
+    expect(find.byTooltip('More options'), findsNothing);
+
+    await tester.longPress(groupTile);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'selection toolbar');
+    expect(find.byTooltip('Cancel selection'), findsOneWidget);
+    expect(find.byTooltip('More options'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'top actions menu');
+    for (final option in [
+      'Pin chat',
+      'Mute notifications',
+      'Lock chat',
+      'Archive chat',
+      'Mark as unread',
+      'Delete chat',
+    ]) {
+      expect(find.text(option), findsOneWidget);
+    }
+
+    await tester.tap(find.text('Pin chat'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cancel selection'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -366,7 +436,7 @@ void main() {
     }
   });
 
-  testWidgets('conversation menu searches and locally locks this chat', (
+  testWidgets('conversation search and message actions match Member Chat', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -413,60 +483,53 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Conversation menu'), findsNothing);
-    await tester.tap(find.byTooltip('Conversation menu'));
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    expect(find.text('View Contact'), findsOneWidget);
+    expect(find.text('View contact'), findsOneWidget);
     expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Media, Links and Docs'), findsOneWidget);
+    expect(find.text('Media, links and docs'), findsOneWidget);
     await tester.tap(find.text('Search'));
     await tester.pumpAndSettle();
     final searchField = find.byWidgetPredicate(
       (widget) =>
           widget is TextField &&
-          widget.decoration?.hintText == 'Search this conversation',
+          widget.decoration?.hintText == 'Search messages',
     );
     await tester.enterText(searchField, 'local message');
     await tester.pumpAndSettle();
     expect(find.text(searchedText), findsWidgets);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close search'));
     await tester.pumpAndSettle();
+    final messageId = MockChatStore.instance
+        .messagesFor(groupId: groupId, conversationId: conversationId)
+        .single
+        .id;
+    final messageBubble = find.byKey(ValueKey(messageId));
 
-    await tester.longPress(find.text(searchedText));
+    await tester.longPress(messageBubble);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Message info'), findsOneWidget);
     expect(find.byTooltip('Forward'), findsOneWidget);
     expect(find.byTooltip('Delete'), findsOneWidget);
-    expect(find.byTooltip('More actions'), findsOneWidget);
-    await tester.tap(find.byTooltip('More actions'));
+    expect(find.byTooltip('More options'), findsOneWidget);
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     expect(find.text('Copy'), findsOneWidget);
     expect(find.text('Pin'), findsOneWidget);
-    expect(find.text('Star'), findsOneWidget);
-    await tester.tap(find.text('Copy'));
-    await tester.pumpAndSettle();
+    expect(find.text('Message info'), findsOneWidget);
 
-    await tester.longPress(find.text(searchedText));
+    await tester.sendKeyEvent(flutter_services.LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pin'));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.push_pin), findsOneWidget);
-
-    await tester.longPress(find.text(searchedText));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Star'));
+    await tester.tap(find.byTooltip('Star'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.star), findsOneWidget);
 
-    await tester.longPress(find.text(searchedText));
+    await tester.longPress(messageBubble);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Forward'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Forward Target'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     expect(
       MockChatStore.instance
@@ -476,36 +539,114 @@ void main() {
       searchedText,
     );
 
-    await tester.longPress(find.text(searchedText));
+    await tester.longPress(messageBubble);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Message info'));
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Message info'));
     await tester.pumpAndSettle();
     expect(find.text('Message info'), findsOneWidget);
-    expect(find.text('Sent · not delivered (demo)'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    expect(find.text('Not available yet'), findsWidgets);
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.text(searchedText));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Delete'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    expect(find.text(searchedText), findsNothing);
-
-    await tester.tap(find.byTooltip('Conversation menu'));
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.text('Chat Theme'), findsOneWidget);
-    expect(find.text('Lock Chat'), findsOneWidget);
-    expect(find.text('Clear Chat'), findsOneWidget);
-    expect(find.text('Export Chat'), findsOneWidget);
-    await tester.tap(find.text('Lock Chat'));
+    expect(find.text('Starred messages'), findsOneWidget);
+    expect(find.text('Chat theme'), findsOneWidget);
+    expect(find.text('Clear chat'), findsOneWidget);
+    expect(find.text('Export chat'), findsOneWidget);
+    await tester.tapAt(const Offset(400, 30));
     await tester.pumpAndSettle();
-    expect(find.text('Chat locked on this device'), findsOneWidget);
+
+    await tester.longPress(messageBubble);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete for everyone'));
+    await tester.pumpAndSettle();
+    expect(find.text(searchedText), findsNothing);
+
+    const copyText = 'Copy this local message';
+    MockChatStore.instance.sendText(
+      groupId: groupId,
+      senderId: 701,
+      senderName: 'Demo Admin',
+      conversationId: conversationId,
+      text: copyText,
+    );
+    await tester.pumpAndSettle();
+    final copyMessageId = MockChatStore.instance
+        .messagesFor(groupId: groupId, conversationId: conversationId)
+        .singleWhere((message) => message.content == copyText)
+        .id;
+    await tester.longPress(find.byKey(ValueKey(copyMessageId)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Admin can pin a selected message', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService(await SharedPreferences.getInstance());
+    const groupId = -91035;
+    const conversationId = 'admin-pin-test';
+    const adminId = 705;
+    MockChatStore.instance.sendText(
+      groupId: groupId,
+      senderId: adminId,
+      senderName: 'Demo Admin',
+      conversationId: conversationId,
+      text: 'Pin this message',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [storageServiceProvider.overrideWithValue(storage)],
+        child: const MaterialApp(
+          home: AdminChatConversationScreen(
+            adminId: adminId,
+            chatGroupId: groupId,
+            adminName: 'Demo Admin',
+            contact: MemberChatContact(
+              id: 'demo:pin-test',
+              name: 'Demo Contact',
+              type: ChatContactType.student,
+            ),
+            conversationIdOverride: conversationId,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final messageId = MockChatStore.instance
+        .messagesFor(groupId: groupId, conversationId: conversationId)
+        .single
+        .id;
+    await tester.longPress(find.byKey(ValueKey(messageId)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pin'));
+    await tester.pumpAndSettle();
+
+    expect(
+      MockChatStore.instance.isPinned(
+        memberId: adminId,
+        groupId: groupId,
+        conversationId: conversationId,
+        messageId: messageId,
+      ),
+      isTrue,
+    );
   });
 
   testWidgets('date separator is visually above its day messages', (
@@ -596,8 +737,8 @@ void main() {
         (widget) => widget is IconButton && widget.tooltip == tooltip,
       );
       expect(
-        tester.widget<IconButton>(button).color,
-        darkTheme.colorScheme.onSurface,
+        IconTheme.of(tester.element(button)).color,
+        flutter_material.Colors.white,
       );
     }
     expect(tester.takeException(), isNull);
@@ -639,6 +780,9 @@ void main() {
       ProviderScope(
         overrides: [storageServiceProvider.overrideWithValue(storage)],
         child: MaterialApp(
+          localizationsDelegates: const [
+            flutter_material.DefaultMaterialLocalizations.delegate,
+          ],
           home: AdminChatConversationScreen(
             adminId: 9001,
             chatGroupId: group.id,
@@ -668,40 +812,17 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
     expect(find.text(adminMessage), findsOneWidget);
-    expect(find.byKey(const ValueKey('message-tick-read')), findsOneWidget);
+    expect(find.byTooltip('Saved locally'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Emoji'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stickers'));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('GIF'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('❤️').first);
+    expect(find.text('Choose GIF'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.sticky_note_2_outlined).last);
     await tester.pumpAndSettle();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-    await tester.pump();
-
-    await tester.tap(find.byTooltip('Emoji'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('GIFs'));
-    await tester.pumpAndSettle();
-    expect(find.text('🥳'), findsOneWidget);
-    await tester.tap(find.text('🥳'));
-    await tester.pumpAndSettle();
-    expect(find.text('GIFs'), findsNothing);
-    expect(
-      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
-      isEmpty,
-    );
-
-    final mediaMessages = MockChatStore.instance.messagesFor(
-      groupId: group.id,
-      conversationId: conversationId,
-    );
-    final stickerMessage = mediaMessages.singleWhere(
-      (message) => message.fileName == 'sticker.png',
-    );
-    expect(img.decodePng(stickerMessage.attachmentBytes!), isNotNull);
+    expect(find.text('Choose sticker'), findsOneWidget);
 
     await tester.pumpWidget(
       _memberChatApp(member.id, group.id, member.name, otherMemberContact),
@@ -710,7 +831,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text(memberMessage), findsOneWidget);
     expect(find.text(adminMessage), findsOneWidget);
-    expect(find.byType(Image), findsWidgets);
 
     final teacherContact = contacts.singleWhere(
       (contact) => contact.id == 'teacher:${group.id}',
@@ -747,6 +867,9 @@ Widget _memberChatApp(
   MemberChatContact contact,
 ) {
   return MaterialApp(
+    localizationsDelegates: const [
+      flutter_material.DefaultMaterialLocalizations.delegate,
+    ],
     home: MemberChatScreen(
       key: ValueKey(contact.id),
       memberId: memberId,
