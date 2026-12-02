@@ -122,6 +122,7 @@ class _HomeShellState extends State<HomeShell> {
       }
     }
   }
+
   String get _vibrationKey => 'member_${widget.member.id}_vibration';
   int _vibrationLevel = 2;
 
@@ -130,7 +131,6 @@ class _HomeShellState extends State<HomeShell> {
     if (_vibrationLevel == 2) Vibration.vibrate(duration: 50, amplitude: 150);
     if (_vibrationLevel == 3) Vibration.vibrate(duration: 100, amplitude: 255);
   }
-  String get _securityKey => 'member_${widget.member.id}_security';
 
   String get _fingerprintKey => 'member_${widget.member.id}_fingerprint';
   Future<void> _loadFingerprintSetting() async {
@@ -554,7 +554,9 @@ class _HomeShellState extends State<HomeShell> {
       tooltip: _tr('Notifications'),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
-      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       onPressed: () => _showNotifications(notices, meetingNotifications),
       icon: Badge(
         isLabelVisible: notificationCount > 0,
@@ -577,7 +579,9 @@ class _HomeShellState extends State<HomeShell> {
           : (_tr('Switch to dark mode')),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
-      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       icon: Icon(
         dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
         size: 18,
@@ -1053,7 +1057,12 @@ class _HomeShellState extends State<HomeShell> {
                     max: 3,
                     divisions: 3,
                     value: _vibrationLevel.toDouble(),
-                    label: ['Off', 'Light', 'Medium', 'Strong'][_vibrationLevel],
+                    label: [
+                      'Off',
+                      'Light',
+                      'Medium',
+                      'Strong',
+                    ][_vibrationLevel],
                     onChanged: (v) async {
                       setLocal(() {});
                       setState(() => _vibrationLevel = v.round());

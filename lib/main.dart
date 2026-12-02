@@ -1,7 +1,12 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'firebase_options.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'services/auth_service.dart' as auth;
 import 'services/member_service.dart';
 
@@ -13,14 +18,15 @@ import 'mock_data.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final email = FirebaseAuth.instance.currentUser?.email;
   Member? member;
   if (email != null) {
     try {
-      if (await auth.AuthService.instance.roleFor(email) == auth.UserRole.member) member = await loadMember(email);
+      if (await auth.AuthService.instance.roleFor(email) ==
+          auth.UserRole.member) {
+        member = await loadMember(email);
+      }
     } catch (_) {}
   }
   runApp(AiroApp(startMember: member));
@@ -37,8 +43,14 @@ class AiroApp extends StatelessWidget {
       listenable: AppSettings.instance,
       builder: (context, _) => MaterialApp(
         title: 'Airo Techhub',
-        builder: (context, child) => Listener(onPointerDown: (_) => AppHaptics.tap(), child: SafeArea(top: false, child: child ?? const SizedBox.shrink())),
+        builder: (context, child) => Listener(
+          onPointerDown: (_) => AppHaptics.tap(),
+          child: SafeArea(top: false, child: child ?? const SizedBox.shrink()),
+        ),
         debugShowCheckedModeBanner: false,
+        localizationsDelegates: const [
+          flutter_material.DefaultMaterialLocalizations.delegate,
+        ],
         themeMode: AppSettings.instance.themeMode,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B9A85)),

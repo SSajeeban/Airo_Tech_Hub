@@ -3,9 +3,17 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  audioplayers_windows
+  emoji_picker_flutter
   file_selector_windows
+  firebase_core
+  cloud_firestore
+  firebase_auth
+  flutter_webrtc
   local_auth_windows
+  record_windows
   url_launcher_windows
+  share_plus
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
