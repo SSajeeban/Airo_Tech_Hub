@@ -10,12 +10,14 @@ class ChatMediaScreen extends StatefulWidget {
   final List<MemberChatMessage> messages;
   final ValueChanged<MemberChatMessage> onPreview;
   final Future<void> Function(MemberChatMessage) onDownload;
+  final String Function(String value)? translate;
 
   const ChatMediaScreen({
     super.key,
     required this.messages,
     required this.onPreview,
     required this.onDownload,
+    this.translate,
   });
 
   @override
@@ -27,7 +29,8 @@ class _ChatMediaScreenState extends State<ChatMediaScreen> {
 
   static const teal = Color(0xFF1B9A85);
 
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
 
   List<MemberChatMessage> get _media => widget.messages
       .where(

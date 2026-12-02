@@ -12,10 +12,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../chat_block_store.dart';
+import '../../../../chat_forward_screen.dart';
 import '../../../../chat_reaction_media.dart';
 import '../../../../member_chat_contact.dart';
+import '../../../../member_chat_screen.dart';
 import '../../../../mock_chat_store.dart';
+import '../../../../translations.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../models/app_models.dart';
 
@@ -174,6 +179,140 @@ class _AdminChatConversationScreenState
       default:
         return english;
     }
+  }
+
+  String _translateMemberChat(String value) => adminUiText(
+    _activeLanguage,
+    english: value,
+    tamil: tamilTexts[value] ?? value,
+    sinhala: sinhalaTexts[value] ?? value,
+  );
+
+  Future<int?> _forwardSelectedMessages(
+    List<MemberChatMessage> messages,
+  ) async {
+    final visibleMessages = _messages
+        .where((message) => !message.isDeleted)
+        .map((message) => message.id)
+        .toSet();
+    final messageIds = messages.map((message) => message.id).toSet();
+    if (messages.isEmpty ||
+        messageIds.length != messages.length ||
+        !visibleMessages.containsAll(messageIds)) {
+      return 0;
+    }
+
+    final targets = <String, AdminChatForwardTarget>{};
+    for (final target in widget.forwardTargets) {
+      final conversationId =
+          target.conversationIdOverride ??
+          _store.conversationKey(
+            memberId: widget.adminId,
+            contactId: target.contact.id,
+          );
+      if (target.groupId == widget.chatGroupId &&
+          conversationId == _conversationId) {
+        continue;
+      }
+      final key = '${target.groupId}:$conversationId';
+      targets.putIfAbsent(key, () => target);
+    }
+    if (targets.isEmpty) {
+      _showMessage(
+        _text(
+          'No other chats are available to forward to',
+          'முன்னனுப்ப வேறு அரட்டைகள் இல்லை',
+          'යොමු කිරීමට වෙනත් කතාබස් නොමැත',
+        ),
+      );
+      return null;
+    }
+
+    final targetContacts = <String, MemberChatContact>{};
+    for (final entry in targets.entries) {
+      targetContacts[entry.key] = MemberChatContact(
+        id: entry.key,
+        name: entry.value.name,
+        type: entry.value.contact.type,
+        photoBase64: entry.value.contact.photoBase64,
+      );
+    }
+    final selectedIds = await Navigator.of(context).push<Set<String>>(
+      MaterialPageRoute<Set<String>>(
+        builder: (_) => ChatForwardScreen(
+          contacts: targetContacts.values.toList(),
+          messageCount: messages.length,
+          translate: _translateMemberChat,
+        ),
+      ),
+    );
+    if (!mounted || selectedIds == null || selectedIds.isEmpty) return null;
+
+    var forwardedCount = 0;
+    for (final selectedId in selectedIds) {
+      final target = targets[selectedId];
+      if (target == null) return 0;
+      if (await ChatBlockStore.isBlocked(
+        memberId: widget.adminId,
+        contactId: target.contact.id,
+      )) {
+        _showMessage(
+          _text(
+            'Cannot forward messages to blocked contacts',
+            'தடுக்கப்பட்ட தொடர்புகளுக்கு செய்திகளை முன்னனுப்ப முடியாது',
+            'අවහිර කළ සම්බන්ධතා වෙත පණිවිඩ යොමු කළ නොහැක',
+          ),
+        );
+        return 0;
+      }
+      if (!mounted) return null;
+
+      final conversationId =
+          target.conversationIdOverride ??
+          _store.conversationKey(
+            memberId: widget.adminId,
+            contactId: target.contact.id,
+          );
+      if (target.groupId == widget.chatGroupId) {
+        forwardedCount += _store.forwardMessages(
+          memberId: widget.adminId,
+          memberName: widget.adminName,
+          groupId: widget.chatGroupId,
+          sourceConversationId: _conversationId,
+          messageIds: messageIds,
+          targetConversationIds: {conversationId},
+        );
+        continue;
+      }
+
+      for (final message in messages) {
+        if (message.type == ChatMessageType.text) {
+          _store.sendText(
+            groupId: target.groupId,
+            senderId: widget.adminId,
+            senderName: widget.adminName,
+            conversationId: conversationId,
+            text: message.content,
+          );
+          forwardedCount++;
+        } else {
+          final bytes = message.attachmentBytes;
+          final fileName = message.fileName;
+          if (bytes == null || bytes.isEmpty || fileName == null) return 0;
+          _store.sendAttachment(
+            groupId: target.groupId,
+            senderId: widget.adminId,
+            senderName: widget.adminName,
+            conversationId: conversationId,
+            fileName: fileName,
+            bytes: bytes,
+            type: message.type,
+          );
+          forwardedCount++;
+        }
+      }
+    }
+    return forwardedCount;
   }
 
   List<MemberChatMessage> get _messages => _store.messagesFor(
@@ -1038,6 +1177,21 @@ class _AdminChatConversationScreenState
 
   @override
   Widget build(BuildContext context) {
+    _activeLanguage = ref.watch(languageProvider);
+    return MemberChatScreen(
+      memberId: widget.adminId,
+      groupId: widget.chatGroupId,
+      memberName: widget.adminName,
+      contact: widget.contact,
+      conversationIdOverride: _conversationId,
+      translate: _translateMemberChat,
+      onOpenContactDetails: () async => _showContactInformation(),
+      onForwardMessages: _forwardSelectedMessages,
+      deliveryStatusProvider: () => _dummyDeliveryStatus,
+    );
+  }
+
+  Widget buildLegacyConversationScreen(BuildContext context) {
     _activeLanguage = ref.watch(languageProvider);
     final colors = Theme.of(context).colorScheme;
     final isGroup = widget.contact.type == ChatContactType.group;

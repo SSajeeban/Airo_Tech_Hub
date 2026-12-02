@@ -56,6 +56,12 @@ class MemberChatScreen extends StatefulWidget {
   final String memberName;
   final MemberChatContact contact;
   final List<MemberChatContact> Function()? forwardContactsProvider;
+  final String? conversationIdOverride;
+  final String Function(String value)? translate;
+  final Future<void> Function()? onOpenContactDetails;
+  final Future<int?> Function(List<MemberChatMessage> messages)?
+  onForwardMessages;
+  final ChatDeliveryStatus Function()? deliveryStatusProvider;
 
   const MemberChatScreen({
     super.key,
@@ -64,6 +70,11 @@ class MemberChatScreen extends StatefulWidget {
     required this.memberName,
     required this.contact,
     this.forwardContactsProvider,
+    this.conversationIdOverride,
+    this.translate,
+    this.onOpenContactDetails,
+    this.onForwardMessages,
+    this.deliveryStatusProvider,
   });
 
   @override
@@ -84,7 +95,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   final _scrollController = ItemScrollController();
   final _store = MockChatStore.instance;
 
-  String _tr(String value) => AppSettings.instance.tr(value);
+  String _tr(String value) =>
+      widget.translate?.call(value) ?? AppSettings.instance.tr(value);
 
   bool _isBlocked = false;
   bool _blockLoading = true;
@@ -103,9 +115,16 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   void initState() {
     super.initState();
 
-    _conversationId = _store.conversationKey(
-      memberId: widget.memberId,
-      contactId: widget.contact.id,
+    _conversationId =
+        widget.conversationIdOverride ??
+        _store.conversationKey(
+          memberId: widget.memberId,
+          contactId: widget.contact.id,
+        );
+    _store.markConversationRead(
+      groupId: widget.groupId,
+      conversationId: _conversationId,
+      readerId: widget.memberId,
     );
     _loadChatTheme();
     _loadBlockedStatus();
@@ -243,6 +262,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       senderName: widget.memberName,
       conversationId: _conversationId,
       text: text,
+      deliveryStatus:
+          widget.deliveryStatusProvider?.call() ?? ChatDeliveryStatus.sent,
       replyToMessageId: _findReplyMessage(_replyToMessageId)?.id,
     );
 
@@ -536,6 +557,12 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   }
 
   Future<void> _openContactDetails() async {
+    final onOpenContactDetails = widget.onOpenContactDetails;
+    if (onOpenContactDetails != null) {
+      await onOpenContactDetails();
+      return;
+    }
+
     final messages = _store.messagesFor(
       groupId: widget.groupId,
       conversationId: _conversationId,
@@ -637,6 +664,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           builder: (_) => ChatThemeScreen(
             currentTheme: _chatTheme,
             currentWallpaper: _chatWallpaper,
+            translate: _tr,
           ),
         ),
       );
@@ -730,6 +758,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           messages: messages,
           onPreview: _previewImage,
           onDownload: _downloadAttachment,
+          translate: _tr,
         ),
       ),
     );
@@ -769,6 +798,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           groupId: widget.groupId,
           conversationId: _conversationId,
           contactName: widget.contact.name,
+          translate: _tr,
         ),
       ),
     );
@@ -1240,6 +1270,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                     ChatProfileAvatar(
                       name: widget.contact.name,
                       photoBase64: widget.contact.photoBase64,
+                      photoUrl: widget.contact.photoUrl,
                       memberId: widget.contact.id.startsWith('student:')
                           ? int.tryParse(widget.contact.id.split(':').last)
                           : null,
@@ -3109,6 +3140,22 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     });
 
     try {
+      final forwardHandler = widget.onForwardMessages;
+      if (forwardHandler != null) {
+        final forwardedCount = await forwardHandler(messages);
+        if (!mounted) return;
+        if (forwardedCount == null) return;
+        if (forwardedCount == 0) {
+          _showComingSoon('Could not forward messages');
+          return;
+        }
+
+        _clearMessageSelection();
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_tr('Messages forwarded'))));
+        return;
+      }
+
       final contacts = await _loadForwardContacts();
 
       if (!mounted) return;
@@ -3127,6 +3174,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           builder: (_) => ChatForwardScreen(
             contacts: contacts,
             messageCount: messageIds.length,
+            translate: _tr,
           ),
         ),
       );

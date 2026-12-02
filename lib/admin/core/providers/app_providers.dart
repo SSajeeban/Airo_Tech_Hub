@@ -270,7 +270,29 @@ final noticesProvider = StateProvider<List<NoticeModel>>((ref) {
   ];
 });
 
-final meetingsProvider = StateProvider<List<MeetingModel>>((ref) => []);
+final meetingsProvider = StateProvider<List<MeetingModel>>((ref) {
+  final now = DateTime.now();
+  return [
+    MeetingModel(
+      id: 'demo-today-meeting',
+      title: 'Demo Maths Class',
+      groupName: 'All Students',
+      scheduledTime: DateTime(now.year, now.month, now.day, 10),
+      durationMinutes: 120,
+      meetingUrl: 'https://meet.jit.si/airo-demo-today-class',
+      isLive: false,
+    ),
+    MeetingModel(
+      id: 'demo-december-12-meeting',
+      title: 'Demo Maths Class',
+      groupName: 'All Students',
+      scheduledTime: DateTime(now.year, 12, 12, 10),
+      durationMinutes: 120,
+      meetingUrl: 'https://meet.jit.si/airo-demo-december-12-class',
+      isLive: false,
+    ),
+  ];
+});
 
 final paymentsProvider = StateProvider<List<PaymentModel>>((ref) {
   return [
