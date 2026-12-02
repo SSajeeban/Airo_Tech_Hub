@@ -58,6 +58,7 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/images/logo_dark.png
+    - assets/images/onboarding.jpg
     - site_api_response.json
 
   fonts:

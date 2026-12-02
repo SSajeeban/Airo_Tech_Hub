@@ -15,6 +15,8 @@ import 'haptics.dart';
 import 'admin/admin_entry.dart' show AdminEntry;
 import 'application_screen.dart';
 import 'mock_data.dart';
+import 'onboarding_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,13 +34,21 @@ Future<void> main() async {
       }
     } catch (_) {}
   }
-  runApp(AiroApp(startMember: member));
+  var showOnboarding = false;
+  if (email == null) {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      showOnboarding = !(prefs.getBool('onboarding_seen') ?? false);
+    } catch (_) {}
+  }
+  runApp(AiroApp(startMember: member, showOnboarding: showOnboarding));
 }
 
 class AiroApp extends StatelessWidget {
-  const AiroApp({super.key, this.startMember});
+  const AiroApp({super.key, this.startMember, this.showOnboarding = false});
 
   final Member? startMember;
+  final bool showOnboarding;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +78,7 @@ class AiroApp extends StatelessWidget {
         ),
         home: startMember != null
             ? ApplicationScreen(member: startMember!)
-            : const AdminEntry(),
+            : showOnboarding ? const OnboardingScreen() : const AdminEntry(),
       ),
     );
   }
