@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:intl/intl.dart';
 
@@ -253,6 +254,14 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
 
           if (code == '$selectedLanguage-lk') break;
         }
+      }
+
+      if (localeId == null && kIsWeb) {
+        localeId = switch (selectedLanguage) {
+          'ta' => 'ta-IN',
+          'si' => 'si-LK',
+          _ => 'en-US',
+        };
       }
 
       if (localeId == null) {
@@ -770,14 +779,6 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Search conversation',
-                    icon: Icon(_searchOpen ? Icons.close : Icons.search),
-                    onPressed: () => setState(() {
-                      _searchOpen = !_searchOpen;
-                      _searchQuery = '';
-                    }),
-                  ),
                   PopupMenuButton<String>(
                     tooltip: 'Attach',
                     enabled:

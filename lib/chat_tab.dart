@@ -218,6 +218,7 @@ class _ChatTabState extends State<ChatTab> {
         (contact) => MemberChatContact(
           id: 'saved:${contact.phone}',
           name: contact.name,
+          photoBase64: contact.photoBase64,
           type: ChatContactType.student,
         ),
       ),
@@ -438,7 +439,7 @@ class _ChatTabState extends State<ChatTab> {
     _aiVisible = false;
     _visibleChats = [];
 
-    return Column(
+    final chatContent = Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -834,7 +835,13 @@ class _ChatTabState extends State<ChatTab> {
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: EdgeInsets.only(
+                      bottom: widget.group == null
+                          ? 12
+                          : widget.onOpenAiTeacher != null
+                          ? 148
+                          : 84,
+                    ),
                     itemCount: chats.length,
                     itemBuilder: (context, index) {
                       final contact = chats[index];
@@ -976,6 +983,13 @@ class _ChatTabState extends State<ChatTab> {
             },
           ),
         ),
+      ],
+    );
+
+    final floatingButtons = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
         if (widget.onOpenAiTeacher != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -1025,6 +1039,23 @@ class _ChatTabState extends State<ChatTab> {
             ),
           ),
         ),
+      ],
+    );
+
+    if (widget.group == null) {
+      return Column(
+        children: [
+          Expanded(child: chatContent),
+          floatingButtons,
+        ],
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        chatContent,
+        Positioned(right: 0, bottom: 0, child: floatingButtons),
       ],
     );
   }
@@ -1127,7 +1158,7 @@ class _ChatTabState extends State<ChatTab> {
     final memberId = widget.memberId;
     final group = widget.group;
     if (memberId == null || group == null) return const SizedBox.shrink();
-    final colors = Theme.of(context).colorScheme;
+
     return FutureBuilder<Map<String, Set<String>>>(
       key: ValueKey('menu_${memberId}_${group.id}_${contact.id}'),
       future: _loadChatFlags(
@@ -1185,26 +1216,13 @@ class _ChatTabState extends State<ChatTab> {
                   child: Text(_tr('Select all')),
                 ),
                 for (final entry in const [
-                  ('pinned', 'Pin chat', 'Unpin chat', Icons.push_pin),
                   (
                     'favorite',
                     'Add to favorites',
                     'Remove from favorites',
                     Icons.star_outline,
                   ),
-                  (
-                    'muted',
-                    'Mute notifications',
-                    'Unmute notifications',
-                    Icons.notifications_off,
-                  ),
                   ('locked', 'Lock chat', 'Unlock chat', Icons.lock_outline),
-                  (
-                    'archived',
-                    'Archive chat',
-                    'Unarchive chat',
-                    Icons.archive_outlined,
-                  ),
                   (
                     'unread',
                     'Mark as unread',
@@ -1236,19 +1254,6 @@ class _ChatTabState extends State<ChatTab> {
                       ],
                     ),
                   ),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_outline, color: colors.error),
-                      const SizedBox(width: 12),
-                      Text(
-                        _tr('Delete chat'),
-                        style: TextStyle(color: colors.error),
-                      ),
-                    ],
-                  ),
-                ),
               ],
             );
           },
@@ -1800,6 +1805,17 @@ class _ChatTabState extends State<ChatTab> {
           ),
         ),
       );
+    }
+
+    if (!mounted ||
+        widget.memberId != memberId ||
+        _groupIdFor(contact) != groupId) {
+      return;
+    }
+
+    if (widget.group != null) {
+      await _loadSavedContacts();
+      await _loadSavedGroups();
     }
 
     if (mounted) {

@@ -1,3 +1,7 @@
+import 'chat_group_store.dart';
+import 'chat_contact_store.dart';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import 'chat_settings_store.dart';
@@ -488,7 +492,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          '${_tr(shouldBlock ? 'Block' : 'Unblock')} ${widget.contact.name}?',
+          '${_tr(shouldBlock ? 'Block' : 'Unblock')} ${_displayContact.name}?',
         ),
         content: Text(
           _tr(
@@ -556,6 +560,65 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     }
   }
 
+  MemberChatContact? _updatedProfile;
+
+  MemberChatContact get _displayContact => _updatedProfile ?? widget.contact;
+
+  Future<void> _refreshContactProfile() async {
+    final contact = widget.contact;
+
+    try {
+      MemberChatContact? updated;
+
+      if (contact.id.startsWith('group:custom:')) {
+        final groups = await ChatGroupStore.load(
+          memberId: widget.memberId,
+          classGroupId: widget.groupId,
+        );
+
+        for (final group in groups) {
+          if (group.id == contact.id) {
+            updated = MemberChatContact(
+              id: contact.id,
+              name: group.name,
+              type: contact.type,
+              photoBase64: group.photoBase64,
+              photoUrl: contact.photoUrl,
+            );
+            break;
+          }
+        }
+      } else if (contact.id.startsWith('saved:')) {
+        final contacts = await ChatContactStore.load(widget.memberId);
+
+        final phone = ChatContactStore.normalizePhone(contact.id.substring(6));
+
+        for (final person in contacts) {
+          if (ChatContactStore.normalizePhone(person.phone) == phone) {
+            updated = MemberChatContact(
+              id: contact.id,
+              name: person.name,
+              type: contact.type,
+              photoBase64: person.photoBase64,
+              photoUrl: contact.photoUrl,
+            );
+            break;
+          }
+        }
+      }
+
+      if (!mounted || widget.contact.id != contact.id) return;
+
+      if (updated != null) {
+        setState(() => _updatedProfile = updated);
+      }
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not refresh profile');
+      }
+    }
+  }
+
   Future<void> _openContactDetails() async {
     final onOpenContactDetails = widget.onOpenContactDetails;
     if (onOpenContactDetails != null) {
@@ -576,7 +639,9 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     final selected = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         builder: (pageContext) => ChatContactDetailsScreen(
-          contact: widget.contact,
+          ownerMemberId: widget.memberId,
+          classGroupId: widget.groupId,
+          contact: _displayContact,
           mediaCount: mediaCount,
           isBlocked: _chatRestricted,
           onAction: (action) {
@@ -585,6 +650,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
         ),
       ),
     );
+
+    if (!mounted) return;
+
+    if (selected == 'profile_removed') {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    await _refreshContactProfile();
 
     if (!mounted || selected == null) return;
 
@@ -595,7 +669,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ChatCallScreen(
-              contactName: widget.contact.name,
+              contactName: _displayContact.name,
               isVideoCall: selected == 'video',
             ),
           ),
@@ -605,6 +679,18 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       case 'search':
       case 'media':
         await _handleChatMenu(selected);
+        break;
+
+      case 'starred':
+        await _openStarredMessages();
+        break;
+
+      case 'export':
+        await _exportChat();
+        break;
+
+      case 'clear':
+        await _clearChat();
         break;
 
       case 'theme':
@@ -797,7 +883,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           memberId: widget.memberId,
           groupId: widget.groupId,
           conversationId: _conversationId,
-          contactName: widget.contact.name,
+          contactName: _displayContact.name,
           translate: _tr,
         ),
       ),
@@ -961,7 +1047,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       }
 
       final result = ChatExportService.createExport(
-        contactName: widget.contact.name,
+        contactName: _displayContact.name,
         messages: currentMessages,
         includeMedia: includeMedia,
       );
@@ -1212,7 +1298,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => ChatCallScreen(
-                                  contactName: widget.contact.name,
+                                  contactName: _displayContact.name,
                                   isVideoCall: true,
                                 ),
                               ),
@@ -1229,7 +1315,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => ChatCallScreen(
-                                  contactName: widget.contact.name,
+                                  contactName: _displayContact.name,
                                   isVideoCall: false,
                                 ),
                               ),
@@ -1265,42 +1351,46 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                     ],
                   ),
                 ],
-                title: Row(
-                  children: [
-                    ChatProfileAvatar(
-                      name: widget.contact.name,
-                      photoBase64: widget.contact.photoBase64,
-                      photoUrl: widget.contact.photoUrl,
-                      memberId: widget.contact.id.startsWith('student:')
-                          ? int.tryParse(widget.contact.id.split(':').last)
-                          : null,
-                      isGroup: widget.contact.type == ChatContactType.group,
-                      radius: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.contact.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            _tr(role),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                title: InkWell(
+                  onTap: _openContactDetails,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Row(
+                    children: [
+                      ChatProfileAvatar(
+                        name: _displayContact.name,
+                        photoBase64: _displayContact.photoBase64,
+                        photoUrl: _displayContact.photoUrl,
+                        memberId: widget.contact.id.startsWith('student:')
+                            ? int.tryParse(widget.contact.id.split(':').last)
+                            : null,
+                        isGroup: widget.contact.type == ChatContactType.group,
+                        radius: 20,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _displayContact.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              _tr(role),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
         body: _buildWallpaperBackground(
@@ -4613,6 +4703,14 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
 
           if (code == '${widget.language}-lk') break;
         }
+      }
+
+      if (localeId == null && kIsWeb) {
+        localeId = switch (widget.language) {
+          'ta' => 'ta-IN',
+          'si' => 'si-LK',
+          _ => 'en-US',
+        };
       }
 
       if (localeId == null) {
