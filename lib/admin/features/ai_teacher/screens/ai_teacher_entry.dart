@@ -5,7 +5,7 @@ import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/theme/app_theme.dart';
-import 'ai_teacher_screen.dart';
+import 'airo_ai_screen.dart';
 
 class AiTeacherEntry extends StatefulWidget {
   final VoidCallback onExit;
@@ -89,13 +89,13 @@ class _AiTeacherWorkspace extends ConsumerWidget {
           title: Text(
             adminUiText(
               language,
-              english: 'AI Teacher',
-              tamil: 'AI ஆசிரியர்',
-              sinhala: 'AI ගුරුවරයා',
+              english: 'Airo AI',
+              tamil: 'Airo AI',
+              sinhala: 'Airo AI',
             ),
           ),
         ),
-        body: const AiTeacherScreen(),
+        body: const AiroAiScreen(),
       ),
     );
   }

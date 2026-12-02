@@ -1,3 +1,5 @@
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+
 import 'chat_settings_store.dart';
 
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
@@ -26,7 +28,13 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show
+        Clipboard,
+        ClipboardData,
+        LogicalKeyboardKey,
+        HardwareKeyboard,
+        KeyDownEvent;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -104,6 +112,60 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     _loadTypingLanguage();
   }
 
+  final stt.SpeechToText _typingSpeech = stt.SpeechToText();
+
+  Future<void> _startVoiceTyping() async {
+    if (_chatRestricted ||
+        _selectionMode ||
+        _voiceRecordingOpen ||
+        _isEditingMessage) {
+      return;
+    }
+
+    final draft = _controller.text.trimRight();
+
+    final language = switch (_typingLanguage) {
+      'Tamil' => 'ta',
+      'Sinhala' => 'si',
+      'Tanglish' => 'ta',
+      _ => 'en',
+    };
+
+    _messageFocus.unfocus();
+
+    setState(() {
+      _emojiPanelOpen = false;
+      _emojiTab = 0;
+      _openEmojiSearch = null;
+    });
+
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          _ChatVoiceTypingDialog(speech: _typingSpeech, language: language),
+    );
+
+    if (!mounted ||
+        result == null ||
+        result.trim().isEmpty ||
+        _chatRestricted ||
+        _selectionMode ||
+        _voiceRecordingOpen ||
+        _isEditingMessage) {
+      return;
+    }
+
+    final text = draft.isEmpty ? result : '$draft $result';
+
+    setState(() {
+      _controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    });
+  }
+
   String _typingLanguage = 'English';
 
   Future<void> _loadTypingLanguage() async {
@@ -153,6 +215,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
 
   @override
   void dispose() {
+    _typingSpeech.cancel();
     _controller.dispose();
     _chatSearchController.dispose();
 
@@ -1396,10 +1459,23 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                 if (!_chatRestricted && !_selectionMode && !_voiceRecordingOpen)
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: _chooseTypingLanguage,
-                      icon: const Icon(Icons.language, size: 18),
-                      label: Text(_typingLanguage),
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          onPressed: _isEditingMessage
+                              ? null
+                              : _startVoiceTyping,
+                          icon: const Icon(Icons.mic_none, size: 18),
+                          label: Text(_tr('Voice typing')),
+                        ),
+                        TextButton.icon(
+                          onPressed: _chooseTypingLanguage,
+                          icon: const Icon(Icons.language, size: 18),
+                          label: Text(_typingLanguage),
+                        ),
+                      ],
                     ),
                   ),
                 if (_chatRestricted)
@@ -1441,65 +1517,94 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                   onPressed: _showEmojiPicker,
                                 ),
                                 Expanded(
-                                  child: TextField(
-                                    controller: _controller,
-                                    focusNode: _messageFocus,
-                                    onTap: () {
-                                      if (_emojiPanelOpen) {
-                                        setState(() {
-                                          _emojiPanelOpen = false;
-                                          _emojiTab = 0;
-                                          _openEmojiSearch = null;
-                                        });
+                                  child: Focus(
+                                    onKeyEvent: (_, event) {
+                                      if (event.logicalKey !=
+                                              LogicalKeyboardKey.enter &&
+                                          event.logicalKey !=
+                                              LogicalKeyboardKey.numpadEnter) {
+                                        return KeyEventResult.ignored;
                                       }
+                                      if (HardwareKeyboard
+                                              .instance
+                                              .isShiftPressed ||
+                                          (_controller
+                                                  .value
+                                                  .composing
+                                                  .isValid &&
+                                              !_controller
+                                                  .value
+                                                  .composing
+                                                  .isCollapsed)) {
+                                        return KeyEventResult.ignored;
+                                      }
+                                      if (event is KeyDownEvent) {
+                                        _sendMessage();
+                                      }
+                                      return KeyEventResult.handled;
                                     },
-                                    minLines: 1,
-                                    maxLines: 5,
-                                    onChanged: (value) {
-                                      final selection = _controller.selection;
-
-                                      if (!_isEditingMessage &&
-                                          selection.isCollapsed &&
-                                          selection.baseOffset ==
-                                              value.length &&
-                                          !_controller
-                                              .value
-                                              .composing
-                                              .isValid &&
-                                          value.endsWith(' ')) {
-                                        final converted =
-                                            ChatTransliterationService.convert(
-                                              value,
-                                              _typingLanguage,
-                                            );
-
-                                        if (converted != value) {
-                                          _controller.value = TextEditingValue(
-                                            text: converted,
-                                            selection: TextSelection.collapsed(
-                                              offset: converted.length,
-                                            ),
-                                          );
+                                    child: TextField(
+                                      controller: _controller,
+                                      focusNode: _messageFocus,
+                                      onTap: () {
+                                        if (_emojiPanelOpen) {
+                                          setState(() {
+                                            _emojiPanelOpen = false;
+                                            _emojiTab = 0;
+                                            _openEmojiSearch = null;
+                                          });
                                         }
-                                      }
-
-                                      setState(() {});
-                                    },
-                                    decoration: InputDecoration(
-                                      hintText: switch (_typingLanguage) {
-                                        'Tamil' => 'செய்தி',
-                                        'Sinhala' => 'පණිවිඩය',
-                                        'Tanglish' => 'Message type pannunga',
-                                        _ => 'Message',
                                       },
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      filled: false,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            vertical: 13,
-                                          ),
+                                      minLines: 1,
+                                      maxLines: 5,
+                                      onChanged: (value) {
+                                        final selection = _controller.selection;
+
+                                        if (!_isEditingMessage &&
+                                            selection.isCollapsed &&
+                                            selection.baseOffset ==
+                                                value.length &&
+                                            !_controller
+                                                .value
+                                                .composing
+                                                .isValid &&
+                                            value.endsWith(' ')) {
+                                          final converted =
+                                              ChatTransliterationService.convert(
+                                                value,
+                                                _typingLanguage,
+                                              );
+
+                                          if (converted != value) {
+                                            _controller
+                                                .value = TextEditingValue(
+                                              text: converted,
+                                              selection:
+                                                  TextSelection.collapsed(
+                                                    offset: converted.length,
+                                                  ),
+                                            );
+                                          }
+                                        }
+
+                                        setState(() {});
+                                      },
+                                      decoration: InputDecoration(
+                                        hintText: switch (_typingLanguage) {
+                                          'Tamil' => 'செய்தி',
+                                          'Sinhala' => 'පණිවිඩය',
+                                          'Tanglish' => 'Message type pannunga',
+                                          _ => 'Message',
+                                        },
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        filled: false,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              vertical: 13,
+                                            ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -4402,6 +4507,175 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ChatVoiceTypingDialog extends StatefulWidget {
+  const _ChatVoiceTypingDialog({required this.speech, required this.language});
+
+  final stt.SpeechToText speech;
+  final String language;
+
+  @override
+  State<_ChatVoiceTypingDialog> createState() => _ChatVoiceTypingDialogState();
+}
+
+class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
+  String _words = '';
+  String? _error;
+  bool _starting = true;
+  bool _listening = false;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _listen();
+    });
+  }
+
+  Future<void> _listen() async {
+    try {
+      final ready = await widget.speech.initialize();
+
+      if (!mounted || _closing) return;
+
+      if (!ready) {
+        setState(() {
+          _error =
+              'Speech recognition unavailable. Check microphone permission.';
+        });
+        return;
+      }
+
+      final locales = await widget.speech.locales();
+
+      if (!mounted || _closing) return;
+
+      String? localeId;
+
+      for (final locale in locales) {
+        final code = locale.localeId.toLowerCase().replaceAll('_', '-');
+
+        if (code == widget.language || code.startsWith('${widget.language}-')) {
+          localeId = locale.localeId;
+
+          if (code == '${widget.language}-lk') break;
+        }
+      }
+
+      if (localeId == null) {
+        setState(() {
+          _error = 'Selected speech language is unavailable.';
+        });
+        return;
+      }
+
+      setState(() => _listening = true);
+
+      await widget.speech.listen(
+        listenOptions: stt.SpeechListenOptions(localeId: localeId),
+        onResult: (result) {
+          if (!mounted || _closing) return;
+
+          setState(() {
+            _words = result.recognizedWords;
+
+            if (result.finalResult) {
+              _listening = false;
+            }
+          });
+        },
+      );
+    } catch (_) {
+      if (mounted && !_closing) {
+        setState(() {
+          _listening = false;
+          _error = 'Could not start voice typing.';
+        });
+      }
+    } finally {
+      if (mounted && !_closing) {
+        setState(() => _starting = false);
+      }
+    }
+  }
+
+  Future<void> _finish(bool accept) async {
+    if (_closing) return;
+
+    setState(() => _closing = true);
+
+    try {
+      if (accept) {
+        await widget.speech.stop();
+      } else {
+        await widget.speech.cancel();
+      }
+    } catch (_) {
+      // Keep the recognized draft if stopping fails.
+    }
+
+    if (mounted) {
+      Navigator.of(context).pop(accept ? _words : null);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.speech.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('Voice typing'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.mic,
+              size: 48,
+              color: _listening ? colors.error : colors.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _error ??
+                  (_starting
+                      ? 'Starting microphone...'
+                      : _listening
+                      ? 'Listening...'
+                      : 'Review your text'),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            if (_words.isNotEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: SingleChildScrollView(child: Text(_words)),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _closing || _starting ? null : () => _finish(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: _closing || _starting || _words.isEmpty
+                ? null
+                : () => _finish(true),
+            child: const Text('Use text'),
+          ),
+        ],
       ),
     );
   }

@@ -1,0 +1,883 @@
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:intl/intl.dart';
+
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+
+import '../../../../chat_camera_screen.dart';
+import '../../../../airo_history.dart';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../core/providers/app_providers.dart';
+import '../../../core/localization/admin_localizations.dart';
+
+class AiroAiScreen extends ConsumerStatefulWidget {
+  const AiroAiScreen({super.key, this.memberId, this.groupId});
+  final int? memberId;
+  final int? groupId;
+  @override
+  ConsumerState<AiroAiScreen> createState() => _AiroAiScreenState();
+}
+
+class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
+  final _input = TextEditingController();
+  final _scroll = ScrollController();
+  final _messages = <AiroMessage>[];
+  final Map<AiroMessage, int> _feedback = {};
+  bool _searchOpen = false;
+  String _searchQuery = '';
+  bool _loading = true;
+  bool _historyFailed = false;
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      if (widget.memberId != null && widget.groupId != null) {
+        final items = await AiroHistory.load(widget.memberId!, widget.groupId!);
+        if (!mounted) return;
+        _messages.addAll(items);
+      }
+    } catch (_) {
+      _historyFailed = true;
+      _error =
+          'Could not load conversation history. Reopen this chat to retry.';
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+        _bottom();
+      }
+    }
+  }
+
+  Future<void> _saveHistory() async {
+    if (widget.memberId != null && widget.groupId != null) {
+      await AiroHistory.save(widget.memberId!, widget.groupId!, _messages);
+    }
+  }
+
+  Future<void> _chooseOption(String value) async {
+    if (value != 'clear') {
+      setState(() => _language = value);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('New conversation'),
+        content: const Text('Clear your current AI conversation?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true || _busy) return;
+
+    final previous = List<AiroMessage>.of(_messages);
+    setState(() {
+      _busy = true;
+      _messages.clear();
+      _error = null;
+    });
+    try {
+      await _saveHistory();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _messages.addAll(previous);
+          _error = 'Could not clear history.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String? _attachmentName;
+  Uint8List? _photoBytes;
+  bool _picking = false;
+  Future<void> _pickAttachment(String kind) async {
+    if (_busy || _picking) return;
+    setState(() => _picking = true);
+    try {
+      String name;
+      Uint8List? bytes;
+      if (kind == 'Camera') {
+        final photo = await Navigator.of(context).push<XFile>(
+          MaterialPageRoute(builder: (_) => const ChatCameraScreen()),
+        );
+        if (photo == null || !mounted) return;
+        if (await photo.length() > 10 * 1024 * 1024) {
+          throw StateError('File too large');
+        }
+        name = photo.name;
+        bytes = await photo.readAsBytes();
+      } else {
+        final file = await FilePicker.pickFile(
+          type: kind == 'Photos' ? FileType.image : FileType.custom,
+          allowedExtensions: kind == 'Document'
+              ? ['pdf', 'doc', 'docx', 'txt', 'ppt', 'pptx', 'xls', 'xlsx']
+              : null,
+        );
+        if (file == null || !mounted) return;
+        name = file.name;
+        final buffer = BytesBuilder();
+        await for (final chunk in file.readAsByteStream()) {
+          if (buffer.length + chunk.length > 10 * 1024 * 1024) {
+            throw StateError('File too large');
+          }
+          buffer.add(chunk);
+        }
+        if (kind == 'Photos') bytes = buffer.takeBytes();
+      }
+      if (mounted) {
+        setState(() {
+          _attachmentName = name;
+          _photoBytes = bytes;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open attachment (maximum 10 MB).'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  bool _busy = false;
+  bool _stopRequested = false;
+
+  void _stopResponse() {
+    if (!_busy || _stopRequested) return;
+    setState(() {
+      _stopRequested = true;
+      _error = 'Response stopped.';
+    });
+  }
+
+  final stt.SpeechToText _speech = stt.SpeechToText();
+
+  bool _listening = false;
+  bool _voiceStarting = false;
+  bool _voiceReady = false;
+  int _voiceSession = 0;
+
+  Future<void> _toggleVoiceInput(String language) async {
+    if (_voiceStarting) return;
+
+    if (_listening) {
+      try {
+        await _speech.stop();
+      } finally {
+        if (mounted) {
+          setState(() => _listening = false);
+        }
+      }
+      return;
+    }
+
+    if (_busy || _loading || _historyFailed || _picking) return;
+
+    final session = ++_voiceSession;
+
+    setState(() {
+      _voiceStarting = true;
+      _error = null;
+    });
+
+    try {
+      if (!_voiceReady) {
+        _voiceReady = await _speech.initialize(
+          onStatus: (status) {
+            if (!mounted) return;
+
+            setState(() {
+              _listening = status == 'listening';
+            });
+          },
+          onError: (error) {
+            if (!mounted) return;
+
+            setState(() {
+              _listening = false;
+              _error = 'Voice input: ${error.errorMsg}';
+            });
+          },
+        );
+      }
+
+      if (!mounted || session != _voiceSession) return;
+
+      if (!_voiceReady) {
+        setState(() {
+          _error =
+              'Speech recognition unavailable. Check microphone permission.';
+        });
+        return;
+      }
+
+      final selectedLanguage = _language ?? normalizeAdminLanguage(language);
+
+      final locales = await _speech.locales();
+
+      if (!mounted || session != _voiceSession) return;
+
+      String? localeId;
+
+      for (final locale in locales) {
+        final code = locale.localeId.toLowerCase().replaceAll('_', '-');
+
+        if (code == selectedLanguage || code.startsWith('$selectedLanguage-')) {
+          localeId = locale.localeId;
+
+          if (code == '$selectedLanguage-lk') break;
+        }
+      }
+
+      if (localeId == null) {
+        setState(() {
+          _error = 'Selected speech language is not supported on this device.';
+        });
+        return;
+      }
+
+      final draft = _input.text.trimRight();
+
+      setState(() => _listening = true);
+
+      await _speech.listen(
+        listenOptions: stt.SpeechListenOptions(localeId: localeId),
+        onResult: (result) {
+          if (!mounted || session != _voiceSession) return;
+
+          final words = result.recognizedWords;
+
+          if (words.isEmpty) return;
+
+          final text = draft.isEmpty ? words : '$draft $words';
+
+          _input.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        },
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _listening = false;
+          _error = 'Could not start voice input.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _voiceStarting = false);
+      }
+    }
+  }
+
+  String? _language;
+  String? _error;
+  @override
+  void dispose() {
+    _voiceSession++;
+    _speech.cancel();
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _bottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  Future<void> _send(String language) async {
+    if (_listening || _voiceStarting) return;
+
+    _voiceSession++;
+
+    final prompt = _input.text.trim();
+    if (_listening ||
+        _voiceStarting ||
+        _busy ||
+        _loading ||
+        _historyFailed ||
+        _picking ||
+        _attachmentName != null ||
+        prompt.isEmpty) {
+      return;
+    }
+    setState(() {
+      _messages.add((user: true, text: prompt, time: DateTime.now()));
+      _input.clear();
+      _busy = true;
+      _stopRequested = false;
+      _error = null;
+    });
+    _bottom();
+    try {
+      await _saveHistory();
+      if (!mounted || _stopRequested) return;
+      final answer = await ref
+          .read(apiClientProvider)
+          .askAiTeacher(
+            prompt: prompt,
+            taskType: 'question',
+            language: _language ?? normalizeAdminLanguage(language),
+          );
+      if (!mounted || _stopRequested) return;
+      setState(
+        () => _messages.add((user: false, text: answer, time: DateTime.now())),
+      );
+      await _saveHistory();
+    } catch (_) {
+      if (mounted && !_stopRequested) {
+        setState(() {
+          _error = 'Could not get a response. Please try again.';
+          if (_input.text.isEmpty) _input.text = prompt;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        _bottom();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final language = ref.watch(languageProvider);
+    final visibleMessages = _messages
+        .where(
+          (message) =>
+              message.text.toLowerCase().contains(_searchQuery.toLowerCase()),
+        )
+        .toList();
+    final colors = Theme.of(context).colorScheme;
+    return PopScope(
+      canPop: !_busy,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Back',
+                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                Container(
+                  width: 34,
+                  height: 34,
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(
+                      colors: [
+                        Color(0xFF29CFFF),
+                        Color(0xFF6558FF),
+                        Color(0xFFDA54ED),
+                        Color(0xFF29CFFF),
+                      ],
+                    ),
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.surface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Airo AI',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                      Text('AI Assistant'),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Search conversation',
+                  icon: Icon(_searchOpen ? Icons.close : Icons.search),
+                  onPressed: () => setState(() {
+                    _searchOpen = !_searchOpen;
+                    _searchQuery = '';
+                  }),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'AI options',
+                  enabled:
+                      !_busy &&
+                      !_loading &&
+                      !_historyFailed &&
+                      !_listening &&
+                      !_voiceStarting,
+                  onSelected: _chooseOption,
+                  itemBuilder: (_) => [
+                    CheckedPopupMenuItem(
+                      value: 'en',
+                      checked:
+                          (_language ?? normalizeAdminLanguage(language)) ==
+                          'en',
+                      child: const Text('English'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: 'ta',
+                      checked:
+                          (_language ?? normalizeAdminLanguage(language)) ==
+                          'ta',
+                      child: const Text('தமிழ்'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: 'si',
+                      checked:
+                          (_language ?? normalizeAdminLanguage(language)) ==
+                          'si',
+                      child: const Text('සිංහල'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'clear',
+                      child: Text('New conversation'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const Divider(height: 1),
+            if (_searchOpen)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextField(
+                  autofocus: true,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  decoration: const InputDecoration(
+                    hintText: 'Search conversation',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _messages.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 80,
+                            height: 80,
+                            padding: const EdgeInsets.all(12),
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: SweepGradient(
+                                colors: [
+                                  Color(0xFF29CFFF),
+                                  Color(0xFF6558FF),
+                                  Color(0xFFDA54ED),
+                                  Color(0xFF29CFFF),
+                                ],
+                              ),
+                            ),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colors.surface,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            'How can I help you?',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.all(16),
+                      itemCount: visibleMessages.length,
+                      itemBuilder: (context, index) {
+                        final message = visibleMessages[index];
+                        final messageDate = message.time.toLocal();
+                        final now = DateTime.now();
+                        final today = DateTime(now.year, now.month, now.day);
+                        final yesterday = DateTime(
+                          now.year,
+                          now.month,
+                          now.day - 1,
+                        );
+                        final day = DateTime(
+                          messageDate.year,
+                          messageDate.month,
+                          messageDate.day,
+                        );
+
+                        final showDate =
+                            index == 0 ||
+                            !DateUtils.isSameDay(
+                              visibleMessages[index - 1].time.toLocal(),
+                              messageDate,
+                            );
+
+                        final formattedDate = DateFormat('dd MMM yyyy')
+                            .format(messageDate);
+
+                        final dateLabel = day == today
+                            ? 'Today - $formattedDate'
+                            : day == yesterday
+                            ? 'Yesterday - $formattedDate'
+                            : formattedDate;
+                        return Align(
+                          alignment: message.user
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 650),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: message.user
+                                  ? colors.primaryContainer
+                                  : colors.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (showDate)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: Text(
+                                      dateLabel,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                SelectableText(message.text),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  widthFactor: 1,
+                                  child: Text(
+                                    DateFormat('h:mm a').format(messageDate),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                if (!message.user)
+                                  Wrap(
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Like',
+                                        icon: Icon(
+                                          _feedback[message] == 1
+                                              ? Icons.thumb_up
+                                              : Icons.thumb_up_outlined,
+                                          size: 18,
+                                        ),
+                                        onPressed: () => setState(() {
+                                          if (_feedback[message] == 1) {
+                                            _feedback.remove(message);
+                                          } else {
+                                            _feedback[message] = 1;
+                                          }
+                                        }),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Dislike',
+                                        icon: Icon(
+                                          _feedback[message] == -1
+                                              ? Icons.thumb_down
+                                              : Icons.thumb_down_outlined,
+                                          size: 18,
+                                        ),
+                                        onPressed: () => setState(() {
+                                          if (_feedback[message] == -1) {
+                                            _feedback.remove(message);
+                                          } else {
+                                            _feedback[message] = -1;
+                                          }
+                                        }),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Regenerate response',
+                                        icon: const Icon(
+                                          Icons.refresh,
+                                          size: 18,
+                                        ),
+                                        onPressed:
+                                            _listening ||
+                                                _voiceStarting ||
+                                                _busy ||
+                                                _loading ||
+                                                _historyFailed ||
+                                                _picking ||
+                                                _attachmentName != null
+                                            ? null
+                                            : () async {
+                                                final position = _messages
+                                                    .indexOf(message);
+                                                for (
+                                                  int i = position - 1;
+                                                  i >= 0;
+                                                  i--
+                                                ) {
+                                                  if (_messages[i].user) {
+                                                    if (_input.text
+                                                        .trim()
+                                                        .isNotEmpty) {
+                                                      ScaffoldMessenger.of(
+                                                        context,
+                                                      ).showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            'Send or clear your current draft first.',
+                                                          ),
+                                                        ),
+                                                      );
+                                                      return;
+                                                    }
+                                                    _input.text =
+                                                        _messages[i].text;
+                                                    await _send(language);
+                                                    return;
+                                                  }
+                                                }
+                                              },
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Copy',
+                                        icon: const Icon(Icons.copy, size: 18),
+                                        onPressed: () => Clipboard.setData(
+                                          ClipboardData(text: message.text),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Share',
+                                        icon: const Icon(Icons.share, size: 18),
+                                        onPressed: () async {
+                                          await SharePlus.instance.share(
+                                            ShareParams(text: message.text),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            if (_busy && !_stopRequested) const LinearProgressIndicator(),
+            if (_busy && !_stopRequested)
+              TextButton.icon(
+                onPressed: _stopResponse,
+                icon: const Icon(Icons.stop),
+                label: const Text('Stop response'),
+              ),
+            if (_listening || _voiceStarting)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.mic, color: colors.error),
+                    const SizedBox(width: 8),
+                    Text(
+                      _voiceStarting
+                          ? 'Starting microphone...'
+                          : 'Listening...',
+                    ),
+                  ],
+                ),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(_error!, style: TextStyle(color: colors.error)),
+              ),
+            if (_attachmentName != null)
+              Column(
+                children: [
+                  if (_photoBytes != null)
+                    Image.memory(
+                      _photoBytes!,
+                      height: 100,
+                      errorBuilder: (_, _, _) =>
+                          const Text('Preview unavailable'),
+                    ),
+                  ListTile(
+                    title: Text(_attachmentName!),
+                    subtitle: const Text(
+                      'Preview only: AI attachment upload is not supported by the current API.',
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() {
+                        _attachmentName = null;
+                        _photoBytes = null;
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Search conversation',
+                    icon: Icon(_searchOpen ? Icons.close : Icons.search),
+                    onPressed: () => setState(() {
+                      _searchOpen = !_searchOpen;
+                      _searchQuery = '';
+                    }),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Attach',
+                    enabled:
+                        !_busy &&
+                        !_loading &&
+                        !_historyFailed &&
+                        !_picking &&
+                        !_listening &&
+                        !_voiceStarting,
+                    icon: const Icon(Icons.add),
+                    onSelected: _pickAttachment,
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'Photos',
+                        child: Text('Photos'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'Document',
+                        child: Text('Document'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'Camera',
+                        child: Text('Camera'),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: Focus(
+                      onKeyEvent: (_, event) {
+                        if (event.logicalKey != LogicalKeyboardKey.enter &&
+                            event.logicalKey !=
+                                LogicalKeyboardKey.numpadEnter) {
+                          return KeyEventResult.ignored;
+                        }
+                        if (HardwareKeyboard.instance.isShiftPressed ||
+                            (_input.value.composing.isValid &&
+                                !_input.value.composing.isCollapsed)) {
+                          return KeyEventResult.ignored;
+                        }
+                        if (event is KeyDownEvent) {
+                          _send(language);
+                        }
+                        return KeyEventResult.handled;
+                      },
+                      child: TextField(
+                        controller: _input,
+                        enabled:
+                            !_loading &&
+                            !_historyFailed &&
+                            !_listening &&
+                            !_voiceStarting,
+                        minLines: 1,
+                        maxLines: 5,
+                        textInputAction: TextInputAction.newline,
+
+                        decoration: InputDecoration(
+                          hintText: 'Ask anything',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: _listening ? 'Stop listening' : 'Voice input',
+                    onPressed:
+                        _busy ||
+                            _loading ||
+                            _historyFailed ||
+                            _picking ||
+                            _voiceStarting
+                        ? null
+                        : () => _toggleVoiceInput(language),
+                    icon: Icon(
+                      _listening ? Icons.mic_off : Icons.mic_none,
+                      color: _listening ? colors.error : colors.primary,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Send',
+                    onPressed:
+                        _listening ||
+                            _voiceStarting ||
+                            _busy ||
+                            _loading ||
+                            _historyFailed ||
+                            _picking ||
+                            _attachmentName != null
+                        ? null
+                        : () => _send(language),
+                    icon: const Icon(Icons.send),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

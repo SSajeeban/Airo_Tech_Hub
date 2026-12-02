@@ -1,3 +1,4 @@
+import 'airo_history.dart';
 import 'app_lock.dart';
 import 'chat_settings_store.dart';
 import 'chat_block_store.dart';
@@ -42,6 +43,64 @@ class ChatTab extends StatefulWidget {
 
 class _ChatTabState extends State<ChatTab> {
   String _tr(String value) => AppSettings.instance.tr(value);
+  final Map<String, MemberChatContact> _selectedChats = {};
+  bool get _selectionMode => _selectedChats.isNotEmpty || _aiSelected;
+  bool _busy = false;
+  List<MemberChatContact> _visibleChats = [];
+  bool _aiVisible = false;
+  void _select(MemberChatContact contact) {
+    if (_busy) return;
+    setState(() {
+      if (_selectedChats.containsKey(contact.id)) {
+        _selectedChats.remove(contact.id);
+      } else {
+        _selectedChats[contact.id] = contact;
+      }
+    });
+  }
+
+  Future<void> _batch(String action) async {
+    if (_busy) return;
+    final contacts = _selectedChats.values.toList();
+    final ai = _aiSelected;
+    final member = widget.memberId;
+    final group = widget.group?.id;
+    setState(() => _busy = true);
+    try {
+      for (final contact in contacts) {
+        if (!mounted ||
+            widget.memberId != member ||
+            widget.group?.id != group) {
+          return;
+        }
+        if (action == 'delete') {
+          await _deleteConversation(contact);
+        } else {
+          await _toggleFlag(contact, action);
+        }
+      }
+      if (ai &&
+          mounted &&
+          widget.memberId == member &&
+          widget.group?.id == group) {
+        if (action == 'delete') {
+          await _deleteAiChat();
+        } else {
+          await _toggleAiFlag(action);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _selectedChats.clear();
+          _aiSelected = false;
+        });
+      }
+    }
+  }
+
+  bool _aiSelected = false;
   String _filter = 'All';
   String _searchQuery = '';
   List<SavedChatContact> _savedContacts = [];
@@ -60,6 +119,8 @@ class _ChatTabState extends State<ChatTab> {
 
     if (oldWidget.memberId != widget.memberId ||
         oldWidget.group?.id != widget.group?.id) {
+      _selectedChats.clear();
+      _aiSelected = false;
       _savedGroups = [];
       _loadSavedGroups();
     }
@@ -174,30 +235,107 @@ class _ChatTabState extends State<ChatTab> {
     const filters = [
       'All',
       'Unread',
+      'Favorites',
       'Teachers',
       'Groups',
       'Channels',
       'Archived',
     ];
     final colors = Theme.of(context).colorScheme;
+    _aiVisible = false;
+    _visibleChats = [];
 
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              _tr('Chat'),
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
+          child: Row(
+            children: [
+              if (_selectionMode)
+                IconButton(
+                  tooltip: _tr('Cancel'),
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _selectedChats.clear();
+                          _aiSelected = false;
+                        }),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+              Expanded(
+                child: Text(
+                  _selectionMode
+                      ? '${_selectedChats.length + (_aiSelected ? 1 : 0)}'
+                      : _tr('Chat'),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              if (_selectionMode) ...[
+                IconButton(
+                  tooltip: _tr('Pin chat'),
+                  onPressed: _busy ? null : () => _batch('pinned'),
+                  icon: const Icon(Icons.push_pin),
+                ),
+                IconButton(
+                  tooltip: _tr('Delete chat'),
+                  onPressed: _busy ? null : () => _batch('delete'),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+                ...[
+                  IconButton(
+                    tooltip: _tr('Mute notifications'),
+                    onPressed: _busy ? null : () => _batch('muted'),
+                    icon: const Icon(Icons.notifications_off),
+                  ),
+                  IconButton(
+                    tooltip: _tr('Archive chat'),
+                    onPressed: _busy ? null : () => _batch('archived'),
+                    icon: const Icon(Icons.archive_outlined),
+                  ),
+                ],
+                if (_busy || _aiSelected || _selectedChats.length != 1)
+                  PopupMenuButton<String>(
+                    enabled: !_busy,
+                    onSelected: (_) => setState(() {
+                      for (final contact in _visibleChats) {
+                        _selectedChats[contact.id] = contact;
+                      }
+                      _aiSelected = _aiVisible;
+                    }),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'all',
+                        child: Text(_tr('Select all')),
+                      ),
+                    ],
+                  ),
+                if (!_aiSelected && _selectedChats.length == 1 && !_busy)
+                  _buildSelectedChatMenu(_selectedChats.values.single),
+              ] else
+                PopupMenuButton<String>(
+                  tooltip: _tr('More options'),
+                  onSelected: (value) => setState(() => _filter = value),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'All', child: Text(_tr('All'))),
+                    PopupMenuItem(value: 'Unread', child: Text(_tr('Unread'))),
+                    PopupMenuItem(
+                      value: 'Archived',
+                      child: Text(_tr('Archived')),
+                    ),
+                  ],
+                ),
+            ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: TextField(
-            onChanged: (value) => setState(() => _searchQuery = value.trim()),
+            onChanged: (value) => setState(() {
+              if (_busy) return;
+              _selectedChats.clear();
+              _aiSelected = false;
+              _searchQuery = value.trim();
+            }),
             decoration: InputDecoration(
               hintText: _tr('Search chats'),
               prefixIcon: const Icon(AppIcons.search),
@@ -229,7 +367,12 @@ class _ChatTabState extends State<ChatTab> {
                         borderRadius: BorderRadius.circular(20),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(20),
-                          onTap: () => setState(() => _filter = f),
+                          onTap: () => setState(() {
+                            if (_busy) return;
+                            _selectedChats.clear();
+                            _aiSelected = false;
+                            _filter = f;
+                          }),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -254,42 +397,100 @@ class _ChatTabState extends State<ChatTab> {
             ),
           ),
         ),
-        if (widget.onOpenAiTeacher != null)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 5,
-            ),
-            leading: Container(
-              width: 50,
-              height: 50,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Color(0xFF1B9A85), Color(0xFF6366F1)],
-                ),
-              ),
-              child: const Icon(
-                Icons.auto_awesome,
-                color: Colors.white,
-                size: 26,
-              ),
-            ),
-            title: Text(
-              'Airo AI Teacher',
-              style: TextStyle(
-                color: colors.onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            subtitle: Text(
-              _tr('Ask AI Teacher'),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-            ),
-            onTap: widget.onOpenAiTeacher,
-          ),
         const SizedBox(height: 12),
+        if (widget.memberId != null &&
+            widget.group != null &&
+            widget.onOpenAiTeacher != null &&
+            (_filter == 'All' || _filter == 'Archived') &&
+            'airo ai'.contains(_searchQuery.toLowerCase()))
+          ListenableBuilder(
+            listenable: AiroHistory.changes,
+            builder: (context, _) => FutureBuilder<List<AiroMessage>>(
+              key: ValueKey('${widget.memberId}_${widget.group!.id}'),
+              future: AiroHistory.load(widget.memberId!, widget.group!.id),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done ||
+                    !snapshot.hasData ||
+                    snapshot.data!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return FutureBuilder<Set<String>>(
+                  future: _loadAiFlags(widget.memberId!, widget.group!.id),
+                  builder: (context, flagSnapshot) {
+                    if (flagSnapshot.connectionState != ConnectionState.done ||
+                        !flagSnapshot.hasData) {
+                      return const SizedBox.shrink();
+                    }
+
+                    final flags = flagSnapshot.data!;
+
+                    if (flags.contains('archived') != (_filter == 'Archived')) {
+                      _aiVisible = false;
+                      return const SizedBox.shrink();
+                    }
+
+                    _aiVisible = true;
+                    final last = snapshot.data!.last;
+                    return ListTile(
+                      leading: Container(
+                        width: 50,
+                        height: 50,
+                        padding: const EdgeInsets.all(9),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: SweepGradient(
+                            colors: [
+                              Color(0xFF29CFFF),
+                              Color(0xFF6558FF),
+                              Color(0xFFDA54ED),
+                              Color(0xFF29CFFF),
+                            ],
+                          ),
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colors.surface,
+                          ),
+                        ),
+                      ),
+                      title: const Text('Airo AI'),
+                      subtitle: Text(
+                        last.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (flags.contains('pinned'))
+                            const Icon(Icons.push_pin, size: 16),
+                          if (flags.contains('muted'))
+                            const Icon(Icons.notifications_off, size: 16),
+                          const SizedBox(width: 4),
+                          Text(DateFormat('h:mm a').format(last.time)),
+                        ],
+                      ),
+                      selected: _aiSelected,
+                      selectedTileColor: teal.withValues(alpha: 0.15),
+                      onLongPress: () => setState(() {
+                        if (!_busy) _aiSelected = !_aiSelected;
+                      }),
+                      onTap: () {
+                        if (_selectionMode) {
+                          setState(() {
+                            if (!_busy) _aiSelected = !_aiSelected;
+                          });
+                        } else {
+                          widget.onOpenAiTeacher?.call();
+                        }
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
         Expanded(
           child: ListenableBuilder(
             listenable: MockChatStore.instance,
@@ -359,7 +560,8 @@ class _ChatTabState extends State<ChatTab> {
                         (c) =>
                             !(has(c, 'deleted') && messagesFor(c).isEmpty) &&
                             (has(c, 'archived') == (_filter == 'Archived')) &&
-                            (_filter != 'Unread' || has(c, 'unread')),
+                            (_filter != 'Unread' || has(c, 'unread')) &&
+                            (_filter != 'Favorites' || has(c, 'favorite')),
                       )
                       .toList();
 
@@ -382,6 +584,7 @@ class _ChatTabState extends State<ChatTab> {
                     return bTime.compareTo(aTime);
                   });
 
+                  _visibleChats = chats;
                   if (chats.isEmpty) {
                     return Center(
                       child: Text(
@@ -398,6 +601,31 @@ class _ChatTabState extends State<ChatTab> {
                       final contact = chats[index];
                       final messages = messagesFor(contact);
                       final last = messages.isEmpty ? null : messages.last;
+
+                      String preview =
+                          last?.content ?? _tr('Start a conversation');
+
+                      if (last != null &&
+                          !last.isDeleted &&
+                          !has(contact, 'locked')) {
+                        final reactions = store.reactionsFor(
+                          memberId: memberId,
+                          groupId: group.id,
+                          conversationId: store.conversationKey(
+                            memberId: memberId,
+                            contactId: contact.id,
+                          ),
+                          messageId: last.id,
+                        );
+
+                        if (reactions.containsKey(memberId)) {
+                          preview =
+                              '${_tr('You reacted')} ${reactions[memberId]} ${_tr('to')} "${last.content}"';
+                        } else if (reactions.isNotEmpty) {
+                          preview =
+                              '${contact.name} ${_tr('reacted')} ${reactions.values.first} ${_tr('to')} "${last.content}"';
+                        }
+                      }
 
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -425,9 +653,7 @@ class _ChatTabState extends State<ChatTab> {
                           ),
                         ),
                         subtitle: Text(
-                          has(contact, 'locked')
-                              ? _tr('Locked chat')
-                              : (last?.content ?? _tr('Start a conversation')),
+                          has(contact, 'locked') ? _tr('Locked chat') : preview,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -438,6 +664,8 @@ class _ChatTabState extends State<ChatTab> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (has(contact, 'favorite'))
+                              const Icon(Icons.star_outline, size: 16),
                             if (has(contact, 'pinned'))
                               const Icon(Icons.push_pin, size: 16),
                             if (has(contact, 'muted'))
@@ -452,123 +680,19 @@ class _ChatTabState extends State<ChatTab> {
                                   color: colors.onSurfaceVariant,
                                 ),
                               ),
-                            FutureBuilder<bool>(
-                              future: ChatBlockStore.isBlocked(
-                                memberId: memberId,
-                                contactId: contact.id,
-                              ),
-                              builder: (context, snapshot) {
-                                final blocked = snapshot.data ?? false;
-
-                                return PopupMenuButton<String>(
-                                  tooltip: _tr('More options'),
-                                  icon: const Icon(Icons.more_vert),
-                                  onSelected: (value) async {
-                                    if (value == 'block') {
-                                      await _toggleContactBlock(contact);
-                                    } else if (value == 'delete') {
-                                      await _deleteConversation(contact);
-                                    } else {
-                                      await _toggleFlag(contact, value);
-                                    }
-                                  },
-                                  itemBuilder: (_) => [
-                                    for (final entry in const [
-                                      (
-                                        'pinned',
-                                        'Pin chat',
-                                        'Unpin chat',
-                                        Icons.push_pin,
-                                      ),
-                                      (
-                                        'muted',
-                                        'Mute notifications',
-                                        'Unmute notifications',
-                                        Icons.notifications_off,
-                                      ),
-                                      (
-                                        'locked',
-                                        'Lock chat',
-                                        'Unlock chat',
-                                        Icons.lock_outline,
-                                      ),
-                                      (
-                                        'archived',
-                                        'Archive chat',
-                                        'Unarchive chat',
-                                        Icons.archive_outlined,
-                                      ),
-                                      (
-                                        'unread',
-                                        'Mark as unread',
-                                        'Mark as read',
-                                        Icons.mail_outline,
-                                      ),
-                                    ])
-                                      PopupMenuItem<String>(
-                                        value: entry.$1,
-                                        child: Row(
-                                          children: [
-                                            Icon(entry.$4),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              _tr(
-                                                has(contact, entry.$1)
-                                                    ? entry.$3
-                                                    : entry.$2,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    if (contact.type != ChatContactType.group)
-                                      PopupMenuItem(
-                                        value: 'block',
-                                        enabled:
-                                            snapshot.connectionState ==
-                                                ConnectionState.done &&
-                                            !snapshot.hasError,
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              blocked
-                                                  ? Icons.lock_open
-                                                  : Icons.block,
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Text(
-                                              _tr(
-                                                blocked ? 'Unblock' : 'Block',
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.delete_outline,
-                                            color: colors.error,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(
-                                            _tr('Delete chat'),
-                                            style: TextStyle(
-                                              color: colors.error,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
                           ],
                         ),
-                        onTap: () => _openConversation(contact),
+                        selected: _selectedChats.containsKey(contact.id),
+                        selectedTileColor: teal.withValues(alpha: 0.15),
+                        onLongPress: () => _select(contact),
+                        onTap: () {
+                          if (_busy) return;
+                          if (_selectionMode) {
+                            _select(contact);
+                          } else {
+                            _openConversation(contact);
+                          }
+                        },
                       );
                     },
                   );
@@ -577,6 +701,41 @@ class _ChatTabState extends State<ChatTab> {
             },
           ),
         ),
+        if (widget.onOpenAiTeacher != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FloatingActionButton(
+                heroTag: 'member_chat_ai',
+                backgroundColor: colors.surfaceContainerHighest,
+                tooltip: 'Airo AI',
+                onPressed: widget.onOpenAiTeacher,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: SweepGradient(
+                      colors: [
+                        Color(0xFF29CFFF),
+                        Color(0xFF6558FF),
+                        Color(0xFFDA54ED),
+                        Color(0xFF29CFFF),
+                      ],
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.surfaceContainerHighest,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
           child: Align(
@@ -587,11 +746,239 @@ class _ChatTabState extends State<ChatTab> {
               foregroundColor: Colors.white,
               tooltip: _tr('New chat'),
               onPressed: _showAddMenu,
-              child: const Icon(Icons.add, size: 28),
+              child: const Icon(Icons.add),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _toggleAiFlag(String flag) async {
+    final member = widget.memberId;
+    final group = widget.group?.id;
+
+    if (member == null || group == null) return;
+
+    try {
+      final current = await ChatSettingsStore.getFlag(
+        memberId: member,
+        groupId: group,
+        contactId: 'airo:ai',
+        setting: flag,
+      );
+
+      if (!mounted || widget.memberId != member || widget.group?.id != group) {
+        return;
+      }
+
+      await ChatSettingsStore.setFlag(
+        memberId: member,
+        groupId: group,
+        contactId: 'airo:ai',
+        setting: flag,
+        value: !current,
+      );
+
+      if (mounted && widget.memberId == member && widget.group?.id == group) {
+        setState(() {});
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update AI chat settings')),
+        );
+      }
+    }
+  }
+
+  Future<Set<String>> _loadAiFlags(int member, int group) async {
+    final flags = <String>{};
+
+    for (final flag in ['pinned', 'muted', 'archived']) {
+      final enabled = await ChatSettingsStore.getFlag(
+        memberId: member,
+        groupId: group,
+        contactId: 'airo:ai',
+        setting: flag,
+      );
+
+      if (enabled) flags.add(flag);
+    }
+
+    return flags;
+  }
+
+  Future<void> _deleteAiChat() async {
+    final member = widget.memberId;
+    final group = widget.group?.id;
+    if (member == null || group == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_tr('Delete chat')),
+        content: const Text('Delete Airo AI conversation history?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_tr('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_tr('Delete')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        widget.memberId != member ||
+        widget.group?.id != group) {
+      return;
+    }
+    try {
+      await AiroHistory.save(member, group, []);
+      if (mounted) setState(() => _aiSelected = false);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not delete AI chat')),
+        );
+      }
+    }
+  }
+
+  Widget _buildSelectedChatMenu(MemberChatContact contact) {
+    final memberId = widget.memberId;
+    final group = widget.group;
+    if (memberId == null || group == null) return const SizedBox.shrink();
+    final colors = Theme.of(context).colorScheme;
+    return FutureBuilder<Map<String, Set<String>>>(
+      key: ValueKey('menu_${memberId}_${group.id}_${contact.id}'),
+      future: _loadChatFlags(
+        memberId: memberId,
+        groupId: group.id,
+        contacts: [contact],
+      ),
+      builder: (context, flagSnapshot) {
+        if (!flagSnapshot.hasData ||
+            flagSnapshot.connectionState != ConnectionState.done ||
+            flagSnapshot.hasError) {
+          return const IconButton(onPressed: null, icon: Icon(Icons.more_vert));
+        }
+        bool has(MemberChatContact c, String flag) =>
+            flagSnapshot.data![c.id]?.contains(flag) ?? false;
+        return FutureBuilder<bool>(
+          future: ChatBlockStore.isBlocked(
+            memberId: memberId,
+            contactId: contact.id,
+          ),
+          builder: (context, snapshot) {
+            final blocked = snapshot.data ?? false;
+
+            return PopupMenuButton<String>(
+              tooltip: _tr('More options'),
+              icon: const Icon(Icons.more_vert),
+              onSelected: (value) async {
+                if (!mounted ||
+                    widget.memberId != memberId ||
+                    widget.group?.id != group.id ||
+                    !_selectedChats.containsKey(contact.id)) {
+                  return;
+                }
+                if (value == 'select_all') {
+                  setState(() {
+                    for (final c in _visibleChats) {
+                      _selectedChats[c.id] = c;
+                    }
+                    _aiSelected = _aiVisible;
+                  });
+                  return;
+                }
+                setState(() => _selectedChats.clear());
+                if (value == 'block') {
+                  await _toggleContactBlock(contact);
+                } else if (value == 'delete') {
+                  await _deleteConversation(contact);
+                } else {
+                  await _toggleFlag(contact, value);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'select_all',
+                  child: Text(_tr('Select all')),
+                ),
+                for (final entry in const [
+                  ('pinned', 'Pin chat', 'Unpin chat', Icons.push_pin),
+                  (
+                    'favorite',
+                    'Add to favorites',
+                    'Remove from favorites',
+                    Icons.star_outline,
+                  ),
+                  (
+                    'muted',
+                    'Mute notifications',
+                    'Unmute notifications',
+                    Icons.notifications_off,
+                  ),
+                  ('locked', 'Lock chat', 'Unlock chat', Icons.lock_outline),
+                  (
+                    'archived',
+                    'Archive chat',
+                    'Unarchive chat',
+                    Icons.archive_outlined,
+                  ),
+                  (
+                    'unread',
+                    'Mark as unread',
+                    'Mark as read',
+                    Icons.mail_outline,
+                  ),
+                ])
+                  PopupMenuItem<String>(
+                    value: entry.$1,
+                    child: Row(
+                      children: [
+                        Icon(entry.$4),
+                        const SizedBox(width: 12),
+                        Text(_tr(has(contact, entry.$1) ? entry.$3 : entry.$2)),
+                      ],
+                    ),
+                  ),
+                if (contact.type != ChatContactType.group)
+                  PopupMenuItem(
+                    value: 'block',
+                    enabled:
+                        snapshot.connectionState == ConnectionState.done &&
+                        !snapshot.hasError,
+                    child: Row(
+                      children: [
+                        Icon(blocked ? Icons.lock_open : Icons.block),
+                        const SizedBox(width: 12),
+                        Text(_tr(blocked ? 'Unblock' : 'Block')),
+                      ],
+                    ),
+                  ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, color: colors.error),
+                      const SizedBox(width: 12),
+                      Text(
+                        _tr('Delete chat'),
+                        style: TextStyle(color: colors.error),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -692,61 +1079,81 @@ class _ChatTabState extends State<ChatTab> {
   }
 
   Future<void> _showAddMenu() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.group_add),
-                title: Text(_tr('New group')),
-                onTap: () => Navigator.pop(sheetContext, 'group'),
+    final memberId = widget.memberId;
+    final group = widget.group;
+    if (memberId == null || group == null) return;
+    final contacts = _allContacts(memberId: memberId, group: group);
+    String query = '';
+    final selected = await Navigator.of(context).push<Object>(
+      MaterialPageRoute<Object>(
+        builder: (routeContext) => StatefulBuilder(
+          builder: (context, update) => Scaffold(
+            appBar: AppBar(title: Text(_tr('Select contact'))),
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: _tr('Search contacts'),
+                        prefixIcon: const Icon(Icons.search),
+                      ),
+                      onChanged: (value) =>
+                          update(() => query = value.trim().toLowerCase()),
+                    ),
+                  ),
+                  for (final entry in const [
+                    ('group', 'New group', Icons.group_add),
+                    ('contact', 'New contact', Icons.person_add),
+                    ('contacts', 'All contacts', Icons.contacts),
+                  ])
+                    ListTile(
+                      leading: CircleAvatar(child: Icon(entry.$3)),
+                      title: Text(_tr(entry.$2)),
+                      onTap: () => Navigator.pop(routeContext, entry.$1),
+                    ),
+                  const Divider(),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        for (final contact in contacts.where(
+                          (c) => c.name.toLowerCase().contains(query),
+                        ))
+                          ListTile(
+                            leading: ChatProfileAvatar(
+                              name: contact.name,
+                              photoBase64: contact.photoBase64,
+                              isGroup: contact.type == ChatContactType.group,
+                              radius: 25,
+                            ),
+                            title: Text(contact.name),
+                            onTap: () => Navigator.pop(routeContext, contact),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              ListTile(
-                leading: const Icon(Icons.person_add),
-                title: Text(_tr('New contact')),
-                onTap: () => Navigator.pop(sheetContext, 'contact'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.contacts),
-                title: Text(_tr('All contacts')),
-                onTap: () => Navigator.pop(sheetContext, 'contacts'),
-              ),
-              const SizedBox(height: 12),
-            ],
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
-
-    if (!mounted || selected == null) return;
-
+    if (!mounted ||
+        widget.memberId != memberId ||
+        widget.group?.id != group.id) {
+      return;
+    }
     if (selected == 'group') {
       await _openNewGroup();
-      return;
-    }
-
-    if (selected == 'contact') {
+    } else if (selected == 'contact') {
       await _openNewContact();
-      return;
-    }
-
-    if (selected == 'contacts') {
+    } else if (selected == 'contacts') {
       await _openAllContacts();
-      return;
+    } else if (selected is MemberChatContact) {
+      await _openConversation(selected);
     }
-
-    if (selected == 'chat') {
-      _showNewChatContacts();
-      return;
-    }
-
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(_tr('Coming soon'))));
   }
 
   Future<void> _toggleContactBlock(MemberChatContact contact) async {
@@ -833,6 +1240,7 @@ class _ChatTabState extends State<ChatTab> {
       for (final flag in [
         'deleted',
         'pinned',
+        'favorite',
         'muted',
         'locked',
         'archived',
@@ -1110,122 +1518,5 @@ class _ChatTabState extends State<ChatTab> {
     if (mounted) {
       setState(() {});
     }
-  }
-
-  void _showNewChatContacts() {
-    final memberId = widget.memberId;
-    final group = widget.group;
-
-    if (memberId == null || group == null) {
-      return;
-    }
-
-    final contacts = _allContacts(memberId: memberId, group: group);
-
-    String query = '';
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, updateSheet) {
-            final filtered = contacts.where((contact) {
-              return contact.name.toLowerCase().contains(query.toLowerCase());
-            }).toList();
-
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: SizedBox(
-                height: MediaQuery.sizeOf(context).height * 0.60,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _tr('New chat'),
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(sheetContext),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TextField(
-                        onChanged: (value) {
-                          updateSheet(() => query = value.trim());
-                        },
-                        decoration: InputDecoration(
-                          hintText: _tr('Search contacts'),
-                          prefixIcon: const Icon(Icons.search),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: filtered.isEmpty
-                          ? Center(child: Text(_tr('No contacts found')))
-                          : ListView.builder(
-                              itemCount: filtered.length,
-                              itemBuilder: (context, index) {
-                                final contact = filtered[index];
-
-                                final role = switch (contact.type) {
-                                  ChatContactType.teacher => 'Teacher',
-                                  ChatContactType.student => 'Student',
-                                  ChatContactType.group => 'Group Chat',
-                                };
-
-                                return ListTile(
-                                  leading: ChatProfileAvatar(
-                                    key: ValueKey(contact.id),
-                                    name: contact.name,
-                                    photoBase64: contact.photoBase64,
-                                    memberId: contact.id.startsWith('student:')
-                                        ? int.tryParse(
-                                            contact.id.split(':').last,
-                                          )
-                                        : null,
-                                    isGroup:
-                                        contact.type == ChatContactType.group,
-                                    radius: 25,
-                                  ),
-                                  title: Text(contact.name),
-                                  subtitle: Text(
-                                    contact.id.startsWith('saved:')
-                                        ? '+${contact.id.split(':').last}'
-                                        : _tr(role),
-                                  ),
-                                  trailing: const Icon(Icons.chevron_right),
-                                  onTap: () {
-                                    Navigator.pop(sheetContext);
-                                    _openConversation(contact);
-                                  },
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
   }
 }
