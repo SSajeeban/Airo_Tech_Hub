@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 enum ChatMessageType { text, voice, image, document }
 
+enum ChatDeliveryStatus { sent, delivered, read }
+
 class MemberChatMessage {
   final String id;
   final int groupId;
@@ -46,6 +48,94 @@ class MockChatStore extends ChangeNotifier {
   final List<MemberChatMessage> _messages = [];
 
   int _nextId = 1;
+
+  final Map<String, ChatDeliveryStatus> _deliveryStatuses = {};
+  final Map<(int, int, String), Set<String>> _readMessages = {};
+
+  ChatDeliveryStatus deliveryStatusFor({required String messageId}) {
+    return _deliveryStatuses[messageId] ?? ChatDeliveryStatus.sent;
+  }
+
+  bool updateDeliveryStatus(String messageId, ChatDeliveryStatus status) {
+    if (!_messages.any((message) => message.id == messageId)) return false;
+    if (_deliveryStatuses[messageId] == status) return true;
+
+    _deliveryStatuses[messageId] = status;
+    notifyListeners();
+    return true;
+  }
+
+  bool isMessageRead({
+    required int groupId,
+    required String conversationId,
+    required int readerId,
+    required String messageId,
+  }) {
+    return _readMessages[(readerId, groupId, conversationId)]?.contains(
+          messageId,
+        ) ??
+        false;
+  }
+
+  void markConversationRead({
+    required int groupId,
+    required String conversationId,
+    required int readerId,
+  }) {
+    final incomingIds = _messages
+        .where(
+          (message) =>
+              message.groupId == groupId &&
+              message.conversationId == conversationId &&
+              message.senderId != readerId,
+        )
+        .map((message) => message.id);
+    final readIds = _readMessages.putIfAbsent((
+      readerId,
+      groupId,
+      conversationId,
+    ), () => <String>{});
+    final previousCount = readIds.length;
+    readIds.addAll(incomingIds);
+
+    if (readIds.length != previousCount) notifyListeners();
+  }
+
+  bool deleteMessage({
+    required int groupId,
+    required String conversationId,
+    required String messageId,
+  }) {
+    final index = _messages.indexWhere(
+      (message) =>
+          message.id == messageId &&
+          message.groupId == groupId &&
+          message.conversationId == conversationId,
+    );
+    if (index < 0) return false;
+
+    _messages.removeAt(index);
+    _deliveryStatuses.remove(messageId);
+    _messageReactions.remove(messageId);
+    _reactionMemberNames.remove(messageId);
+    for (final starredMessages in _starredForMembers.values) {
+      starredMessages.remove(messageId);
+    }
+    for (final deletedMessages in _deletedForMembers.values) {
+      deletedMessages.remove(messageId);
+    }
+    for (final readMessages in _readMessages.values) {
+      readMessages.remove(messageId);
+    }
+
+    final pinKey = (groupId, conversationId);
+    if (_pinnedMessages[pinKey] == messageId) {
+      _pinnedMessages.remove(pinKey);
+    }
+
+    notifyListeners();
+    return true;
+  }
 
   String conversationKey({required int memberId, required String contactId}) {
     if (contactId.startsWith('group:')) {
@@ -567,6 +657,7 @@ class MockChatStore extends ChangeNotifier {
     required Uint8List bytes,
     required ChatMessageType type,
     String? replyToMessageId,
+    ChatDeliveryStatus deliveryStatus = ChatDeliveryStatus.sent,
   }) {
     if (bytes.isEmpty || fileName.trim().isEmpty) return;
 
@@ -592,21 +683,21 @@ class MockChatStore extends ChangeNotifier {
       }
     }
 
-    _messages.add(
-      MemberChatMessage(
-        id: 'message_${_nextId++}',
-        groupId: groupId,
-        senderId: senderId,
-        senderName: senderName,
-        conversationId: conversationId,
-        content: fileName,
-        type: type,
-        replyToMessageId: validReplyId,
-        sentAt: DateTime.now(),
-        attachmentBytes: Uint8List.fromList(bytes),
-        fileName: fileName,
-      ),
+    final message = MemberChatMessage(
+      id: 'message_${_nextId++}',
+      groupId: groupId,
+      senderId: senderId,
+      senderName: senderName,
+      conversationId: conversationId,
+      content: fileName,
+      type: type,
+      replyToMessageId: validReplyId,
+      sentAt: DateTime.now(),
+      attachmentBytes: Uint8List.fromList(bytes),
+      fileName: fileName,
     );
+    _messages.add(message);
+    _deliveryStatuses[message.id] = deliveryStatus;
 
     notifyListeners();
   }
@@ -686,6 +777,7 @@ class MockChatStore extends ChangeNotifier {
     required String conversationId,
     required String text,
     String? replyToMessageId,
+    ChatDeliveryStatus deliveryStatus = ChatDeliveryStatus.sent,
   }) {
     final message = text.trim();
 
@@ -705,19 +797,19 @@ class MockChatStore extends ChangeNotifier {
       }
     }
 
-    _messages.add(
-      MemberChatMessage(
-        id: 'message_${_nextId++}',
-        groupId: groupId,
-        senderId: senderId,
-        senderName: senderName,
-        conversationId: conversationId,
-        content: message,
-        type: ChatMessageType.text,
-        replyToMessageId: validReplyId,
-        sentAt: DateTime.now(),
-      ),
+    final newMessage = MemberChatMessage(
+      id: 'message_${_nextId++}',
+      groupId: groupId,
+      senderId: senderId,
+      senderName: senderName,
+      conversationId: conversationId,
+      content: message,
+      type: ChatMessageType.text,
+      replyToMessageId: validReplyId,
+      sentAt: DateTime.now(),
     );
+    _messages.add(newMessage);
+    _deliveryStatuses[newMessage.id] = deliveryStatus;
 
     notifyListeners();
   }
