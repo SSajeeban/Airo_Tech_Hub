@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart'
+    show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import 'app_settings.dart';
@@ -110,19 +112,21 @@ class _NewChatContactScreenState extends State<NewChatContactScreen> {
                     TextFormField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
                       decoration: InputDecoration(
                         labelText: _tr('Phone number'),
-                        hintText: '+94 7XXXXXXXX',
+                        hintText: '07XXXXXXXX',
                         prefixIcon: const Icon(Icons.phone_outlined),
                         border: const OutlineInputBorder(),
                       ),
                       validator: (value) {
-                        final phone = ChatContactStore.normalizePhone(
-                          value ?? '',
-                        );
+                        final phone = value ?? '';
 
-                        if (phone.length < 7 || phone.length > 15) {
-                          return _tr('Enter valid phone number');
+                        if (!RegExp(r'^[0-9]{10}$').hasMatch(phone)) {
+                          return _tr('Enter a valid 10-digit phone number');
                         }
 
                         return null;

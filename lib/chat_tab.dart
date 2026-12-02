@@ -1,3 +1,9 @@
+import 'chat_group_store.dart';
+import 'new_chat_group_screen.dart';
+import 'chat_group_details_screen.dart';
+
+import 'chat_contacts_screen.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'admin/core/constants/app_icons.dart';
@@ -36,16 +42,24 @@ class _ChatTabState extends State<ChatTab> {
   String _filter = 'All';
   String _searchQuery = '';
   List<SavedChatContact> _savedContacts = [];
+  List<SavedChatGroup> _savedGroups = [];
 
   @override
   void initState() {
     super.initState();
+    _loadSavedGroups();
     _loadSavedContacts();
   }
 
   @override
   void didUpdateWidget(ChatTab oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.memberId != widget.memberId ||
+        oldWidget.group?.id != widget.group?.id) {
+      _savedGroups = [];
+      _loadSavedGroups();
+    }
     if (oldWidget.memberId != widget.memberId) {
       _savedContacts = [];
       _loadSavedContacts();
@@ -71,12 +85,51 @@ class _ChatTabState extends State<ChatTab> {
     }
   }
 
+  Future<void> _loadSavedGroups() async {
+    final memberId = widget.memberId;
+    final classGroupId = widget.group?.id;
+
+    if (memberId == null || classGroupId == null) return;
+
+    try {
+      final groups = await ChatGroupStore.load(
+        memberId: memberId,
+        classGroupId: classGroupId,
+      );
+
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != classGroupId) {
+        return;
+      }
+
+      setState(() => _savedGroups = groups);
+    } catch (_) {
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != classGroupId) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_tr('Could not load groups'))));
+    }
+  }
+
   List<MemberChatContact> _allContacts({
     required int memberId,
     required Group group,
   }) {
     return [
       ...MemberChatContact.forGroup(memberId: memberId, group: group),
+      ..._savedGroups.map(
+        (savedGroup) => MemberChatContact(
+          id: savedGroup.id,
+          name: savedGroup.name,
+          photoBase64: savedGroup.photoBase64,
+          type: ChatContactType.group,
+        ),
+      ),
       ..._savedContacts.map(
         (contact) => MemberChatContact(
           id: 'saved:${contact.phone}',
@@ -265,6 +318,7 @@ class _ChatTabState extends State<ChatTab> {
               List<MemberChatMessage> messagesFor(MemberChatContact contact) {
                 return store.messagesFor(
                   groupId: group.id,
+                  viewerId: memberId,
                   conversationId: store.conversationKey(
                     memberId: memberId,
                     contactId: contact.id,
@@ -312,6 +366,7 @@ class _ChatTabState extends State<ChatTab> {
                     leading: ChatProfileAvatar(
                       key: ValueKey(contact.id),
                       name: contact.name,
+                      photoBase64: contact.photoBase64,
                       memberId: contact.id.startsWith('student:')
                           ? int.tryParse(contact.id.split(':').last)
                           : null,
@@ -371,6 +426,102 @@ class _ChatTabState extends State<ChatTab> {
     );
   }
 
+  Future<void> _openAllContacts() async {
+    final memberId = widget.memberId;
+    if (memberId == null) return;
+
+    final selected = await Navigator.of(context).push<SavedChatContact>(
+      MaterialPageRoute(
+        builder: (_) => Theme(
+          data: Theme.of(context),
+          child: ChatContactsScreen(memberId: memberId),
+        ),
+      ),
+    );
+
+    if (!mounted || widget.memberId != memberId) return;
+
+    await _loadSavedContacts();
+
+    if (!mounted || widget.memberId != memberId) return;
+
+    setState(() {
+      _filter = 'All';
+      _searchQuery = '';
+    });
+
+    if (selected != null) {
+      await _openConversation(
+        MemberChatContact(
+          id: 'saved:${selected.phone}',
+          name: selected.name,
+          type: ChatContactType.student,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openNewGroup() async {
+    final memberId = widget.memberId;
+    final classGroupId = widget.group?.id;
+
+    if (memberId == null || classGroupId == null) return;
+
+    final members = await Navigator.of(context).push<List<SavedChatContact>>(
+      MaterialPageRoute(builder: (_) => NewChatGroupScreen(memberId: memberId)),
+    );
+
+    if (!mounted ||
+        widget.memberId != memberId ||
+        widget.group?.id != classGroupId ||
+        members == null ||
+        members.isEmpty) {
+      return;
+    }
+
+    final created = await Navigator.of(context).push<SavedChatGroup>(
+      MaterialPageRoute(
+        builder: (_) => ChatGroupDetailsScreen(
+          memberId: memberId,
+          classGroupId: classGroupId,
+          members: members,
+        ),
+      ),
+    );
+
+    if (!mounted ||
+        widget.memberId != memberId ||
+        widget.group?.id != classGroupId) {
+      return;
+    }
+
+    await _loadSavedGroups();
+
+    if (!mounted ||
+        widget.memberId != memberId ||
+        widget.group?.id != classGroupId ||
+        created == null) {
+      return;
+    }
+
+    setState(() {
+      _filter = 'Groups';
+    });
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(_tr('Group created successfully'))));
+
+    await _openConversation(
+      MemberChatContact(
+        id: created.id,
+        name: created.name,
+        photoBase64: created.photoBase64,
+        type: ChatContactType.group,
+      ),
+    );
+  }
+
   Future<void> _showAddMenu() async {
     final selected = await showModalBottomSheet<String>(
       context: context,
@@ -382,11 +533,6 @@ class _ChatTabState extends State<ChatTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.person_add_alt_1),
-                title: Text(_tr('Add account')),
-                onTap: () => Navigator.pop(sheetContext, 'account'),
-              ),
-              ListTile(
                 leading: const Icon(Icons.group_add),
                 title: Text(_tr('New group')),
                 onTap: () => Navigator.pop(sheetContext, 'group'),
@@ -397,15 +543,9 @@ class _ChatTabState extends State<ChatTab> {
                 onTap: () => Navigator.pop(sheetContext, 'contact'),
               ),
               ListTile(
-                leading: const Icon(Icons.groups),
-                title: Text(_tr('New community')),
-                onTap: () => Navigator.pop(sheetContext, 'community'),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.chat_outlined),
-                title: Text(_tr('New chat')),
-                onTap: () => Navigator.pop(sheetContext, 'chat'),
+                leading: const Icon(Icons.contacts),
+                title: Text(_tr('All contacts')),
+                onTap: () => Navigator.pop(sheetContext, 'contacts'),
               ),
               const SizedBox(height: 12),
             ],
@@ -416,8 +556,18 @@ class _ChatTabState extends State<ChatTab> {
 
     if (!mounted || selected == null) return;
 
+    if (selected == 'group') {
+      await _openNewGroup();
+      return;
+    }
+
     if (selected == 'contact') {
       await _openNewContact();
+      return;
+    }
+
+    if (selected == 'contacts') {
+      await _openAllContacts();
       return;
     }
 
@@ -447,6 +597,15 @@ class _ChatTabState extends State<ChatTab> {
             groupId: group.id,
             memberName: widget.memberName,
             contact: contact,
+            forwardContactsProvider: () {
+              if (!mounted ||
+                  widget.memberId != memberId ||
+                  widget.group?.id != group.id) {
+                return <MemberChatContact>[];
+              }
+
+              return _allContacts(memberId: memberId, group: group);
+            },
           ),
         ),
       ),
@@ -539,6 +698,7 @@ class _ChatTabState extends State<ChatTab> {
                                   leading: ChatProfileAvatar(
                                     key: ValueKey(contact.id),
                                     name: contact.name,
+                                    photoBase64: contact.photoBase64,
                                     memberId: contact.id.startsWith('student:')
                                         ? int.tryParse(
                                             contact.id.split(':').last,
@@ -551,7 +711,7 @@ class _ChatTabState extends State<ChatTab> {
                                   title: Text(contact.name),
                                   subtitle: Text(
                                     contact.id.startsWith('saved:')
-                                        ? '+'
+                                        ? '+${contact.id.split(':').last}'
                                         : _tr(role),
                                   ),
                                   trailing: const Icon(Icons.chevron_right),

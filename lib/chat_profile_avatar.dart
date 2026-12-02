@@ -8,6 +8,7 @@ class ChatProfileAvatar extends StatefulWidget {
   final int? memberId;
   final bool isGroup;
   final double radius;
+  final String? photoBase64;
 
   const ChatProfileAvatar({
     super.key,
@@ -15,6 +16,7 @@ class ChatProfileAvatar extends StatefulWidget {
     this.memberId,
     this.isGroup = false,
     this.radius = 25,
+    this.photoBase64,
   });
 
   @override
@@ -34,12 +36,24 @@ class _ChatProfileAvatarState extends State<ChatProfileAvatar> {
   void didUpdateWidget(ChatProfileAvatar oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.memberId != widget.memberId) {
+    if (oldWidget.memberId != widget.memberId ||
+        oldWidget.isGroup != widget.isGroup ||
+        oldWidget.photoBase64 != widget.photoBase64) {
       _photo = _loadPhoto();
     }
   }
 
   Future<MemoryImage?> _loadPhoto() async {
+    final groupPhoto = widget.photoBase64;
+
+    if (groupPhoto != null && groupPhoto.isNotEmpty) {
+      try {
+        return MemoryImage(base64Decode(groupPhoto));
+      } catch (_) {
+        return null;
+      }
+    }
+
     final id = widget.memberId;
 
     if (id == null || widget.isGroup) return null;

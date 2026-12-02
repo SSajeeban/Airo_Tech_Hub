@@ -36,7 +36,6 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   final _themeButtonKey = GlobalKey();
-  final _compactThemeKey = GlobalKey();
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
 
@@ -158,10 +157,12 @@ class _MainShellState extends ConsumerState<MainShell> {
             onPressed: () => Scaffold.of(context).openDrawer(),
           ),
         ),
-        titleSpacing: screenWidth < 380 ? 4 : 16,
+        centerTitle: false,
+        leadingWidth: screenWidth < 600 ? 40 : 56,
+        titleSpacing: screenWidth < 600 ? 0 : 16,
         title: Container(
           height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
           decoration: BoxDecoration(
             color: isDark ? Colors.transparent : Colors.white,
           ),
@@ -206,9 +207,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
             onPressed: () => context.push('/app/notices'),
           ),
-          if (screenWidth < 380)
-            _buildCompactSettingsMenu(currentLang, isDark)
-          else ...[
+          ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Center(
@@ -250,7 +249,10 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
           ],
           Padding(
-            padding: const EdgeInsets.only(left: 8, right: 12),
+            padding: EdgeInsets.only(
+              left: 4,
+              right: screenWidth < 600 ? 6 : 12,
+            ),
             child: InkWell(
               borderRadius: BorderRadius.circular(24),
               onTap: () => context.go('/app/profile'),
@@ -772,65 +774,6 @@ class _MainShellState extends ConsumerState<MainShell> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCompactSettingsMenu(String language, bool isDark) {
-    return PopupMenuButton<String>(
-      key: const ValueKey('admin-compact-settings'),
-      icon: Icon(Icons.adaptive.more, key: _compactThemeKey),
-      tooltip: _adminText(language, 'Settings', 'அமைப்புகள்', 'සැකසීම්'),
-      onSelected: (value) {
-        if (value == 'theme') {
-          themeWipe(context, from: _compactThemeKey, () => ref.read(themeModeProvider.notifier).toggleTheme());
-        } else {
-          ref.read(languageProvider.notifier).setLanguage(value);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 'theme',
-          child: Row(
-            children: [
-              Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                isDark
-                    ? _adminText(
-                        language,
-                        'Light theme',
-                        'ஒளி பயன்முறை',
-                        'ආලෝක මාදිලිය',
-                      )
-                    : _adminText(
-                        language,
-                        'Dark theme',
-                        'இருள் பயன்முறை',
-                        'අඳුරු මාදිලිය',
-                      ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        for (final (code, label) in [
-          ('en', 'English'),
-          ('ta', 'தமிழ்'),
-          ('si', 'සිංහල'),
-        ])
-          PopupMenuItem(
-            value: code,
-            child: Row(
-              children: [
-                Expanded(child: Text(label)),
-                if (language == code)
-                  const Icon(Icons.check, size: 18),
-              ],
-            ),
-          ),
-      ],
     );
   }
 
