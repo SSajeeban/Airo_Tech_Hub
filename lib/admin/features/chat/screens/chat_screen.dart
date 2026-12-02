@@ -1,10 +1,15 @@
+import '../../../../chat_bell.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../models/app_models.dart';
+import '../../../models/app_models.dart';import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../../../../services/chat_service.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -16,38 +21,12 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _messageController = TextEditingController();
   final _searchController = TextEditingController();
-  final List<ChatMessage> _messages = [
-    ChatMessage(
-      id: 'msg_1',
-      senderName: 'Academic Coordinator',
-      text: 'Good morning everyone! Please make sure to download the Calculus assignment from the Library tab before today\'s 5:30 PM session.',
-      timestamp: DateTime.now().subtract(const Duration(hours: 3)),
-      isMe: false,
-    ),
-    ChatMessage(
-      id: 'msg_2',
-      senderName: 'Kavindu Perera',
-      text: 'Thank you Sir! Is the formula cheat sheet included in the same folder?',
-      timestamp: DateTime.now().subtract(const Duration(hours: 2, minutes: 40)),
-      isMe: false,
-    ),
-    ChatMessage(
-      id: 'msg_3',
-      senderName: 'You',
-      text: 'Yes Kavindu, both the assignment set and the formula sheet are uploaded in the Combined Mathematics folder.',
-      timestamp: DateTime.now().subtract(const Duration(hours: 2, minutes: 15)),
-      isMe: true,
-    ),
-    ChatMessage(
-      id: 'msg_4',
-      senderName: 'Senthil Kumar',
-      text: 'Will there be a live recording uploaded after the session?',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 45)),
-      isMe: false,
-    ),
-  ];
+  List<ChatPerson> _students = [];
+  bool _studentsLoading = true;
+  ChatPerson? _openStudent;
+  List<ChatMessage> _messages = [];
+  StreamSubscription<List<FbChatMessage>>? _chatSub;
 
-  static const _channelName = 'Advanced Mathematics Cohort 2026';
   int _selectedTab = 2;
   bool _isChannelOpen = false;
   late String _chatStatus;
@@ -56,31 +35,99 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     _chatStatus = ref.read(storageServiceProvider).getChatStatus();
+    ChatHub.instance.addListener(_onHub);
+    _loadStudents();
   }
 
   @override
   void dispose() {
     _messageController.dispose();
     _searchController.dispose();
+    _chatSub?.cancel();
+    ChatHub.instance.removeListener(_onHub);
+    ChatHub.instance.close();
     super.dispose();
   }
 
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
+    final student = _openStudent;
+    if (student == null) return;
 
-    setState(() {
-      _messages.add(
-        ChatMessage(
-          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-          senderName: 'You',
-          text: text,
-          timestamp: DateTime.now(),
-          isMe: true,
-        ),
-      );
-      _messageController.clear();
+    _messageController.clear();
+    final myName =
+        FirebaseAuth.instance.currentUser?.email?.split('@').first ?? 'Teacher';
+    sendChatText(
+      otherEmail: student.email,
+      senderName: myName,
+      text: text,
+    ).catchError((Object e) {
+      debugPrint('Admin chat send: $e');
     });
+  }
+
+  Future<void> _loadStudents() async {
+    try {
+      final list = await loadMyStudents();
+      if (!mounted) return;
+      setState(() {
+        _students = list;
+        _studentsLoading = false;
+      });
+      _openPending();
+    } catch (e) {
+      debugPrint('Admin chat students: $e');
+      if (mounted) setState(() => _studentsLoading = false);
+    }
+  }
+
+  void _onHub() {
+    if (!mounted) return;
+    setState(() {});
+    _openPending();
+  }
+
+  void _openPending() {
+    final wanted = ChatHub.instance.pending;
+    if (wanted == null) return;
+    for (final s in _students) {
+      if (s.email.toLowerCase() != wanted) continue;
+      ChatHub.instance.pending = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openChat(s);
+      });
+      return;
+    }
+  }
+
+  void _openChat(ChatPerson student) {
+    ChatHub.instance.open(student.email);
+    _chatSub?.cancel();
+    setState(() {
+      _openStudent = student;
+      _isChannelOpen = true;
+      _messages = [];
+    });
+    final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+    _chatSub = watchChat(student.email).listen(
+      (docs) {
+        if (!mounted) return;
+        setState(() {
+          _messages = [
+            for (final d in docs)
+              ChatMessage(
+                id: d.id,
+                senderName: d.senderEmail == me ? 'You' : d.senderName,
+                text: d.text,
+                timestamp: d.sentAt,
+                isMe: d.senderEmail == me,
+              ),
+          ];
+        });
+      },
+      onError: (Object e) => debugPrint('Admin chat: $e'),
+    );
   }
 
   @override
@@ -335,56 +382,78 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Widget _buildMobileList(BuildContext context, bool isTamil, bool isSinhala) {
-    if (_selectedTab == 1) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-        children: [_buildChannelTile(context, isTamil, isSinhala)],
-      );
-    }
-
-    return _buildInboxEmpty(context, isTamil, isSinhala);
+    return _buildStudentList(
+      context,
+      isTamil,
+      isSinhala,
+      const EdgeInsets.fromLTRB(12, 4, 12, 12),
+    );
   }
 
   Widget _buildWideList(BuildContext context, bool isTamil, bool isSinhala) {
-    if (_selectedTab == 1) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-        children: [_buildChannelTile(context, isTamil, isSinhala)],
-      );
-    }
-
-    return _buildInboxEmpty(context, isTamil, isSinhala);
+    return _buildStudentList(
+      context,
+      isTamil,
+      isSinhala,
+      const EdgeInsets.fromLTRB(8, 4, 8, 12),
+    );
   }
 
-  Widget _buildChannelTile(BuildContext context, bool isTamil, bool isSinhala) {
+  Widget _buildStudentList(
+    BuildContext context,
+    bool isTamil,
+    bool isSinhala,
+    EdgeInsets padding,
+  ) {
+    if (_studentsLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_students.isEmpty) {
+      return _buildInboxEmpty(context, isTamil, isSinhala);
+    }
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ListTile(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      selected: _isChannelOpen,
-      selectedTileColor: isDark
-          ? AppColors.accent.withValues(alpha: 0.18)
-          : AppColors.accentLight,
-      leading: CircleAvatar(
-        backgroundColor: AppColors.accentLight,
-        child: const Icon(Icons.tag, color: AppColors.accent, size: 20),
-      ),
-      title: Text(
-        _channelName,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(
-        isTamil
-            ? '42 பேர் செயலில்'
-            : isSinhala
-            ? '42ක් සක්‍රියයි'
-            : '42 active',
-        style: const TextStyle(fontSize: 12),
-      ),
-      trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-      onTap: () => setState(() => _isChannelOpen = true),
+    return ListView(
+      padding: padding,
+      children: [
+        for (final s in ChatHub.instance.sorted(_students))
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            selected: _openStudent?.email == s.email,
+            selectedTileColor: isDark
+                ? AppColors.accent.withValues(alpha: 0.18)
+                : AppColors.accentLight,
+            leading: CircleAvatar(
+              backgroundColor: AppColors.accentLight,
+              child: Text(
+                s.name.isEmpty ? '?' : s.name[0].toUpperCase(),
+                style: const TextStyle(
+                  color: AppColors.accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            title: Text(
+              s.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              s.email,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12),
+            ),
+            trailing: ChatTrailing(
+              email: s.email,
+              time: ChatHub.instance.lastAt(s.email),
+            ),
+            onTap: () => _openChat(s),
+          ),
+      ],
     );
   }
 
@@ -813,34 +882,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ? 'කතාබස් වෙත ආපසු'
                       : 'Back to chats',
                   icon: const Icon(AppIcons.back),
-                  onPressed: () => setState(() => _isChannelOpen = false),
+                  onPressed: () {
+                    ChatHub.instance.close();
+                    setState(() => _isChannelOpen = false);
+                  },
                 ),
-              const Icon(Icons.tag, color: AppColors.accent, size: 20),
+              const Icon(
+                Icons.person_outline,
+                color: AppColors.accent,
+                size: 20,
+              ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  _channelName,
+                  _openStudent?.name ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.success.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  isTamil
-                      ? '42 செயலில்'
-                      : isSinhala
-                      ? '42ක් සක්‍රියයි'
-                      : '42 active',
                   style: const TextStyle(
-                    color: AppColors.success,
-                    fontSize: 11,
                     fontWeight: FontWeight.w700,
+                    fontSize: 14,
                   ),
                 ),
               ),

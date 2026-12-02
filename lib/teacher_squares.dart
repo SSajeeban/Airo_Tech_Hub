@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'admin/admin_entry.dart' show AdminEntry;
 import 'app_settings.dart';
 import 'meetings_tab.dart';
+import 'teacher_meetings.dart';
 import 'mock_data.dart';
 import 'services/accepted_service.dart';
 import 'teachers_screen.dart';
@@ -274,11 +275,14 @@ class TeacherSpaceScreen extends StatelessWidget {
           children: [
             empty(_t('No files yet.', 'இன்னும் கோப்புகள் இல்லை.', 'තවම ගොනු නැත.')),
             empty(_t('No documents yet.', 'இன்னும் ஆவணங்கள் இல்லை.', 'තවම ලේඛන නැත.')),
-            MeetingsTab(
-              memberName: member.name,
-              groupId: group.id,
-              isTamil: AppSettings.instance.isTamil,
-            ),
+            if (group.teacherEmail.isNotEmpty)
+              TeacherMeetings(teacherEmail: group.teacherEmail)
+            else
+              MeetingsTab(
+                memberName: member.name,
+                groupId: group.id,
+                isTamil: AppSettings.instance.isTamil,
+              ),
           ],
         ),
       ),

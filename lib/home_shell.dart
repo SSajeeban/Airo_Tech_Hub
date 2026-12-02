@@ -1,3 +1,4 @@
+import 'chat_bell.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -30,6 +31,7 @@ import 'app_settings.dart';
 import 'theme_wipe.dart';
 import 'teacher_squares.dart';
 import 'attendance_screen.dart';
+import 'member_meetings_list.dart';
 
 class HomeShell extends StatefulWidget {
   final Member member;
@@ -384,7 +386,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        floatingActionButton: _index == 0 ? _buildAiTeacherButton(teal) : null,
+        floatingActionButton: null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
@@ -553,24 +555,45 @@ class _HomeShellState extends State<HomeShell> {
     final meetingNotifications = MockMeetingStore.instance
         .notificationsForMemberGroup(widget.group.id);
     final notificationCount = notices.length + meetingNotifications.length;
-    return IconButton(
+    return ChatUnreadBuilder(
+      teacher: false,
+      builder: (context, unread, markRead) => IconButton(
       tooltip: _tr('Notifications'),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
       style: IconButton.styleFrom(
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      onPressed: () => _showNotifications(notices, meetingNotifications),
-      icon: Badge(
-        isLabelVisible: notificationCount > 0,
-        label: Text('$notificationCount'),
+      onPressed: () async {
+        if (unread.isEmpty) {
+          _showNotifications(notices, meetingNotifications);
+          return;
+        }
+        final picked = await showUnreadChats(
+          context,
+          unread,
+          _tr('Notifications'),
+          _tr('Close'),
+          otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+        );
+        if (!mounted || picked == null) return;
+        if (picked == '*') {
+          _showNotifications(notices, meetingNotifications);
+          return;
+        }
+        setState(() => _index = 1);
+        ChatHub.instance.requestOpen(picked);
+      },
+            icon: Badge(
+        isLabelVisible: notificationCount + unread.length > 0,
+        label: Text('${notificationCount + unread.length}'),
         child: Icon(
           Icons.notifications_none_outlined,
           size: 18,
           color: iconColor,
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildThemeButton({Color? foreground}) {
@@ -897,18 +920,6 @@ class _HomeShellState extends State<HomeShell> {
     phone: _memberPhone,
     groupId: widget.member.groupId,
   );
-
-  Widget _buildAiTeacherButton(Color teal) {
-    return FloatingActionButton(
-      heroTag: 'member-ai-teacher',
-      tooltip: _tr('AI Teacher'),
-      backgroundColor: teal,
-      foregroundColor: Colors.white,
-      shape: const CircleBorder(),
-      onPressed: _openAiTeacher,
-      child: const Icon(Icons.auto_awesome),
-    );
-  }
 
   Future<void> _openAiTeacher() async {
     try {
@@ -1540,6 +1551,8 @@ class _HomeTab extends StatelessWidget {
           color: Colors.transparent,
           child: TimetableBoard(group: group, member: member, isDark: isDark),
         ),
+        const SizedBox(height: 20),
+        const MemberMeetingsList(),
         const SizedBox(height: 20),
         TeacherSquares(member: member),
       ],

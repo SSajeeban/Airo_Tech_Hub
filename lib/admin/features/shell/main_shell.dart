@@ -1,3 +1,4 @@
+import '../../../chat_bell.dart';
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -194,7 +195,9 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
             const SizedBox(width: 8),
           ],
-          IconButton(
+          ChatUnreadBuilder(
+            teacher: true,
+            builder: (context, unread, markRead) => IconButton(
             tooltip: _adminText(
               currentLang,
               'Notifications',
@@ -202,11 +205,33 @@ class _MainShellState extends ConsumerState<MainShell> {
               'දැනුම්දීම්',
             ),
             icon: Badge.count(
-              count: notices.length,
+              count: notices.length + unread.length,
+              isLabelVisible: notices.length + unread.length > 0,
               child: const Icon(AppIcons.notification),
             ),
-            onPressed: () => context.push('/app/notices'),
-          ),
+            onPressed: () async {
+              if (unread.isEmpty) {
+                context.push('/app/notices');
+                return;
+              }
+              final picked = await showUnreadChats(
+                context,
+                unread,
+                _adminText(currentLang, 'Notifications', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
+                _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
+                otherLabel: notices.isEmpty
+                    ? null
+                    : _adminText(currentLang, 'Notices', 'அறிவிப்புகள்', 'දැන්වීම්'),
+              );
+              if (!context.mounted || picked == null) return;
+              if (picked == '*') {
+                context.push('/app/notices');
+                return;
+              }
+              ChatHub.instance.requestOpen(picked);
+              context.go('/app/chat');
+            },
+          )),
           ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
