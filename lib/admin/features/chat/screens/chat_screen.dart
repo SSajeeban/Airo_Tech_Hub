@@ -1,3 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import '../../../../chat_bell.dart';
+import '../../../../services/chat_service.dart';
+import '../../../../services/member_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,12 +66,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final List<String> _localChannels = [];
   final List<_LocalChatContact> _localContacts = [];
   final _chatStore = MockChatStore.instance;
+  List<ChatPerson> _students = [];
 
   @override
   void initState() {
     super.initState();
     _chatStatus = ref.read(storageServiceProvider).getChatStatus();
     _chatStore.addListener(_onChatStoreChanged);
+    ChatHub.instance.addListener(_onChatStoreChanged);
+    _loadStudents();
   }
 
   void _onChatStoreChanged() {
@@ -77,6 +84,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _chatStore.removeListener(_onChatStoreChanged);
+    ChatHub.instance.removeListener(_onChatStoreChanged);
     _messageController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -98,6 +106,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
       _messageController.clear();
     });
+  }
+
+  Future<void> _loadStudents() async {
+    try {
+      final list = await loadMyStudents();
+      if (!mounted) return;
+      for (final s in list) {
+        _chatStore.startFirebaseSync(teacherEmail: s.email, groupId: 0);
+      }
+      setState(() => _students = list);
+    } catch (e) {
+      debugPrint('Admin chat students: $e');
+    }
   }
 
   List<GroupModel> get _groups => [...ref.read(groupsProvider)];
@@ -148,6 +169,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   List<MemberChatContact> _adminContacts() {
     final contacts = <MemberChatContact>[];
+    for (final s in _students) {
+      contacts.add(
+        MemberChatContact(
+          id: 'fbteacher:${s.email.toLowerCase()}',
+          name: s.name,
+          type: ChatContactType.student,
+        ),
+      );
+    }
     for (final member in _members) {
       contacts.add(
         MemberChatContact(
@@ -205,6 +235,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   int? _adminGroupId(MemberChatContact contact) {
+    if (contact.id.startsWith('fbteacher:')) return 0;
     final group = _groupForContact(contact);
     if (group != null) return _chatGroupId(group);
     if (contact.id.startsWith('student:')) {
@@ -215,6 +246,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   String? _adminConversationId(MemberChatContact contact) {
+    if (contact.id.startsWith('fbteacher:')) {
+      return 'fb:${contact.id.substring(10)}';
+    }
     final groupId = _adminGroupId(contact);
     if (groupId == null) return null;
     if (contact.id.startsWith('group:')) return 'group:$groupId';
@@ -325,6 +359,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _openAdminContact(MemberChatContact contact) async {
+    if (contact.id.startsWith('fbteacher:')) {
+      final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+      if (me == null) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => AdminChatConversationScreen(
+            adminId: memberIdFor(me),
+            chatGroupId: 0,
+            adminName: me.split('@').first,
+            contact: contact,
+            conversationIdOverride: 'fb:${contact.id.substring(10)}',
+          ),
+        ),
+      );
+      return;
+    }
     if (contact.id.startsWith('group:')) {
       final group = _groupForContact(contact);
       if (group != null) _openGroupConversation(group);

@@ -11,6 +11,7 @@ import '../../../core/providers/app_providers.dart';
 import '../../../models/app_models.dart';
 import '../../../models/user_session.dart';
 import '../../../../mock_meeting_store.dart';
+import '../../../../services/meeting_service.dart';
 
 class MeetingsScreen extends ConsumerStatefulWidget {
   const MeetingsScreen({super.key});
@@ -176,6 +177,7 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
       isLive: _isInstantMeeting,
     );
     ref.read(meetingsProvider.notifier).update((state) => [meeting, ...state]);
+    _shareMeeting(meeting);
     MockMeetingStore.instance.publishMeeting(
       meeting,
       recipientGroupIds: MockMeetingStore.memberGroupIdsForAdminGroup(
@@ -217,6 +219,23 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
         ),
       ),
     );
+  }
+
+  // Sends the meeting to this teacher's accepted students.
+  Future<void> _shareMeeting(MeetingModel meeting) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = _text(
+      'Meeting was not sent to students.',
+      'கூட்டம் மாணவர்களுக்கு அனுப்பப்படவில்லை.',
+      'රැස්වීම සිසුන්ට යැවුණේ නැත.',
+    );
+    try {
+      await saveMeeting(meeting);
+    } catch (e) {
+      debugPrint('Save meeting: $e');
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+    }
   }
 
   @override

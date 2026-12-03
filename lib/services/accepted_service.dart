@@ -15,6 +15,7 @@ Future<List<Group>> loadAcceptedTeachers() async {
           name: r.data()["subject"] as String? ?? "",
           teacher: r.data()["teacherName"] as String? ?? "",
           code: "",
+          teacherEmail: r.data()["teacherEmail"] as String,
         ),
   ];
 }

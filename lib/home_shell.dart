@@ -1,3 +1,4 @@
+import 'chat_bell.dart';
 import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
 
 import 'dart:async';
@@ -26,7 +27,10 @@ import 'library_tab.dart';
 import 'mock_meeting_store.dart';
 import 'timetable_board.dart';
 import 'app_settings.dart';
+import 'theme_wipe.dart';
+import 'teacher_squares.dart';
 import 'attendance_screen.dart';
+import 'member_meetings_list.dart';
 
 class HomeShell extends StatefulWidget {
   final Member member;
@@ -39,6 +43,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final _themeButtonKey = GlobalKey();
   String _tr(String value) => AppSettings.instance.tr(value);
   int _index = 0;
   String get _language => AppSettings.instance.language;
@@ -296,7 +301,7 @@ class _HomeShellState extends State<HomeShell> {
         type: _lockType,
         store: _lockStore,
         onUnlocked: () => setState(() => _locked = false),
-        onExit: () => Navigator.of(context).pop(),
+        onExit: () => memberSignOut(context),
         onFingerprint: _fingerprintEnabled ? _unlockWithFingerprint : null,
       );
     }
@@ -367,7 +372,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        floatingActionButton: _index == 0 ? _buildAiTeacherButton(teal) : null,
+        floatingActionButton: null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
@@ -536,30 +541,52 @@ class _HomeShellState extends State<HomeShell> {
     final meetingNotifications = MockMeetingStore.instance
         .notificationsForMemberGroup(widget.group.id);
     final notificationCount = notices.length + meetingNotifications.length;
-    return IconButton(
+    return ChatUnreadBuilder(
+      teacher: false,
+      builder: (context, unread, markRead) => IconButton(
       tooltip: _tr('Notifications'),
       constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
       padding: const EdgeInsets.all(4),
       style: IconButton.styleFrom(
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      onPressed: () => _showNotifications(notices, meetingNotifications),
-      icon: Badge(
-        isLabelVisible: notificationCount > 0,
-        label: Text('$notificationCount'),
+      onPressed: () async {
+        if (unread.isEmpty) {
+          _showNotifications(notices, meetingNotifications);
+          return;
+        }
+        final picked = await showUnreadChats(
+          context,
+          unread,
+          _tr('Notifications'),
+          _tr('Close'),
+          otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+        );
+        if (!mounted || picked == null) return;
+        if (picked == '*') {
+          _showNotifications(notices, meetingNotifications);
+          return;
+        }
+        setState(() => _index = 1);
+        ChatHub.instance.requestOpen(picked);
+      },
+            icon: Badge(
+        isLabelVisible: notificationCount + unread.length > 0,
+        label: Text('${notificationCount + unread.length}'),
         child: Icon(
           Icons.notifications_none_outlined,
           size: 18,
           color: iconColor,
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildThemeButton({Color? foreground}) {
     final dark = _isDarkMode;
     final iconColor = foreground ?? (dark ? Colors.white : Colors.black87);
     return IconButton(
+      key: _themeButtonKey,
       tooltip: dark
           ? (_tr('Switch to light mode'))
           : (_tr('Switch to dark mode')),
@@ -574,7 +601,7 @@ class _HomeShellState extends State<HomeShell> {
         color: iconColor,
       ),
       onPressed: () {
-        setState(() => AppSettings.instance.toggleTheme());
+        themeWipe(context, from: _themeButtonKey, () => setState(() => AppSettings.instance.toggleTheme()));
       },
     );
   }
@@ -762,7 +789,7 @@ class _HomeShellState extends State<HomeShell> {
         if (action == 'profile') {
           await _showProfileDetails();
         } else if (action == 'exit') {
-          Navigator.of(context).pop();
+          await memberSignOut(context);
         }
       },
       itemBuilder: (menuContext) => [
@@ -845,7 +872,7 @@ class _HomeShellState extends State<HomeShell> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _tr('Switch profile / Exit'),
+                  signOutLabel(),
                   style: const TextStyle(fontSize: 13, color: Colors.redAccent),
                 ),
               ),
@@ -879,18 +906,6 @@ class _HomeShellState extends State<HomeShell> {
     phone: _memberPhone,
     groupId: widget.member.groupId,
   );
-
-  Widget _buildAiTeacherButton(Color teal) {
-    return FloatingActionButton(
-      heroTag: 'member-ai-teacher',
-      tooltip: _tr('AI Teacher'),
-      backgroundColor: teal,
-      foregroundColor: Colors.white,
-      shape: const CircleBorder(),
-      onPressed: _openAiTeacher,
-      child: const Icon(Icons.auto_awesome),
-    );
-  }
 
   Future<void> _openAiTeacher() async {
     try {
@@ -1503,104 +1518,10 @@ class _HomeTab extends StatelessWidget {
           child: TimetableBoard(group: group, member: member, isDark: isDark),
         ),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${member.name} · Pro',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ).copyWith(color: colors.onSurface),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${_tr('Your groups')}: ${group.name}',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              _UsageRow(label: _tr('Groups'), used: 1, total: 20),
-              _UsageRow(label: _tr('Members'), used: 22, total: 25),
-              _UsageRow(
-                label: _tr('Storage'),
-                used: 0,
-                total: 2,
-                text: '0 B / 2.0 GB',
-              ),
-              _UsageRow(label: _tr('Meetings this month'), used: 0, total: 10),
-            ],
-          ),
-        ),
+        const MemberMeetingsList(),
+        const SizedBox(height: 20),
+        TeacherSquares(member: member),
       ],
-    );
-  }
-}
-
-class _UsageRow extends StatelessWidget {
-  final String label;
-  final int used;
-  final int total;
-  final String? text;
-
-  const _UsageRow({
-    required this.label,
-    required this.used,
-    required this.total,
-    this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const teal = Color(0xFF1B9A85);
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                text ?? '$used / $total',
-                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : used / total,
-            color: teal,
-            backgroundColor: colors.surfaceContainerHighest,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ],
-      ),
     );
   }
 }
