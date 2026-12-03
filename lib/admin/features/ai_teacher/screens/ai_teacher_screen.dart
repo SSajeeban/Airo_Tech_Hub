@@ -1,6 +1,8 @@
+import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
@@ -100,7 +102,8 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
                 uiLanguage,
                 english: 'Could not get a response from AI Teacher: $error',
                 tamil: 'AI ஆசிரியரிடமிருந்து பதிலைப் பெற முடியவில்லை: $error',
-                sinhala: 'AI ගුරුවරයාගෙන් ප්‍රතිචාරයක් ලබාගත නොහැකි විය: $error',
+                sinhala:
+                    'AI ගුරුවරයාගෙන් ප්‍රතිචාරයක් ලබාගත නොහැකි විය: $error',
               ),
             ),
           ),
@@ -271,9 +274,33 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        _modeButton('question', adminUiText(language, english: 'Ask', tamil: 'கேள்', sinhala: 'අසන්න')),
-        _modeButton('exam', adminUiText(language, english: 'Exam paper', tamil: 'தேர்வுத் தாள்', sinhala: 'විභාග ප්‍රශ්න පත්‍රය')),
-        _modeButton('notes', adminUiText(language, english: 'Notes', tamil: 'குறிப்புகள்', sinhala: 'සටහන්')),
+        _modeButton(
+          'question',
+          adminUiText(
+            language,
+            english: 'Ask',
+            tamil: 'கேள்',
+            sinhala: 'අසන්න',
+          ),
+        ),
+        _modeButton(
+          'exam',
+          adminUiText(
+            language,
+            english: 'Exam paper',
+            tamil: 'தேர்வுத் தாள்',
+            sinhala: 'විභාග ප්‍රශ්න පත්‍රය',
+          ),
+        ),
+        _modeButton(
+          'notes',
+          adminUiText(
+            language,
+            english: 'Notes',
+            tamil: 'குறிப்புகள்',
+            sinhala: 'සටහන්',
+          ),
+        ),
       ],
     );
   }
@@ -289,16 +316,45 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
       runSpacing: 4,
       children: [
         Text(
-          adminUiText(language, english: 'Response language:', tamil: 'பதில் மொழி:', sinhala: 'ප්‍රතිචාර භාෂාව:'),
+          adminUiText(
+            language,
+            english: 'Response language:',
+            tamil: 'பதில் மொழி:',
+            sinhala: 'ප්‍රතිචාර භාෂාව:',
+          ),
           style: TextStyle(
             color: colors.onSurface,
             fontWeight: FontWeight.w500,
           ),
         ),
         for (final option in [
-          ('en', adminUiText(language, english: 'English', tamil: 'ஆங்கிலம்', sinhala: 'ඉංග්‍රීසි')),
-          ('ta', adminUiText(language, english: 'Tamil', tamil: 'தமிழ்', sinhala: 'දෙමළ')),
-          ('si', adminUiText(language, english: 'Sinhala', tamil: 'சிங்களம்', sinhala: 'සිංහල')),
+          (
+            'en',
+            adminUiText(
+              language,
+              english: 'English',
+              tamil: 'ஆங்கிலம்',
+              sinhala: 'ඉංග්‍රීසි',
+            ),
+          ),
+          (
+            'ta',
+            adminUiText(
+              language,
+              english: 'Tamil',
+              tamil: 'தமிழ்',
+              sinhala: 'දෙමළ',
+            ),
+          ),
+          (
+            'si',
+            adminUiText(
+              language,
+              english: 'Sinhala',
+              tamil: 'சிங்களம்',
+              sinhala: 'සිංහල',
+            ),
+          ),
         ])
           ChoiceChip(
             label: Text(option.$2),
@@ -360,11 +416,21 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final subjectField = _labeledField(
-              adminUiText(language, english: 'Subject', tamil: 'பாடம்', sinhala: 'විෂය'),
+              adminUiText(
+                language,
+                english: 'Subject',
+                tamil: 'பாடம்',
+                sinhala: 'විෂය',
+              ),
               _subjectController,
             );
             final gradeField = _labeledField(
-              adminUiText(language, english: 'Grade', tamil: 'வகுப்பு', sinhala: 'ශ්‍රේණිය'),
+              adminUiText(
+                language,
+                english: 'Grade',
+                tamil: 'வகுப்பு',
+                sinhala: 'ශ්‍රේණිය',
+              ),
               _gradeController,
             );
             if (constraints.maxWidth < 620) {
@@ -387,11 +453,24 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
           },
         ),
         const SizedBox(height: 12),
-        _labeledField(adminUiText(language, english: 'Topic', tamil: 'தலைப்பு', sinhala: 'මාතෘකාව'), _topicController),
+        _labeledField(
+          adminUiText(
+            language,
+            english: 'Topic',
+            tamil: 'தலைப்பு',
+            sinhala: 'මාතෘකාව',
+          ),
+          _topicController,
+        ),
         if (_taskType == 'exam') ...[
           const SizedBox(height: 12),
           _labeledField(
-            adminUiText(language, english: 'Questions', tamil: 'கேள்விகள்', sinhala: 'ප්‍රශ්න'),
+            adminUiText(
+              language,
+              english: 'Questions',
+              tamil: 'கேள்விகள்',
+              sinhala: 'ප්‍රශ්න',
+            ),
             _questionCountController,
             keyboardType: TextInputType.number,
           ),
@@ -405,15 +484,22 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _labeledField(
-          adminUiText(language, english: 'Your question', tamil: 'உங்கள் கேள்வி', sinhala: 'ඔබගේ ප්‍රශ්නය'),
+          adminUiText(
+            language,
+            english: 'Your question',
+            tamil: 'உங்கள் கேள்வி',
+            sinhala: 'ඔබගේ ප්‍රශ්නය',
+          ),
           _questionController,
           maxLines: 5,
           minLines: 3,
           hint: adminUiText(
             language,
-            english: 'Ask about a lesson, a concept, or how to explain a topic.',
+            english:
+                'Ask about a lesson, a concept, or how to explain a topic.',
             tamil: 'உங்கள் பாடம் அல்லது கேள்வியை எழுதுங்கள்',
-            sinhala: 'පාඩමක්, සංකල්පයක් හෝ මාතෘකාවක් පැහැදිලි කරන ආකාරය ගැන අසන්න.',
+            sinhala:
+                'පාඩමක්, සංකල්පයක් හෝ මාතෘකාවක් පැහැදිලි කරන ආකාරය ගැන අසන්න.',
           ),
         ),
       ],
@@ -455,9 +541,8 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
 
   Widget _fieldLabel(String text) => Text(
     text,
-    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
+    style: Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
   );
 
   String _submitLabel(String language) {
@@ -469,7 +554,8 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
       };
     }
     return switch (_taskType) {
-      'exam' => language == 'si' ? 'විභාග ප්‍රශ්න පත්‍රය සාදන්න' : 'Create exam paper',
+      'exam' =>
+        language == 'si' ? 'විභාග ප්‍රශ්න පත්‍රය සාදන්න' : 'Create exam paper',
       'notes' => language == 'si' ? 'සටහන් සාදන්න' : 'Create notes',
       _ => language == 'si' ? 'AI ගුරුවරයාගෙන් අසන්න' : 'Ask AI Teacher',
     };
@@ -488,24 +574,67 @@ class _AiTeacherScreenState extends ConsumerState<AiTeacherScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    adminUiText(language, english: 'AI Teacher response', tamil: 'AI ஆசிரியரின் பதில்', sinhala: 'AI ගුරුවරයාගේ ප්‍රතිචාරය'),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    adminUiText(
+                      language,
+                      english: 'AI Teacher response',
+                      tamil: 'AI ஆசிரியரின் பதில்',
+                      sinhala: 'AI ගුරුවරයාගේ ප්‍රතිචාරය',
                     ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
                 IconButton(
-                  tooltip: adminUiText(language, english: 'Copy response', tamil: 'நகலெடு', sinhala: 'ප්‍රතිචාරය පිටපත් කරන්න'),
+                  tooltip: adminUiText(
+                    language,
+                    english: 'Copy response',
+                    tamil: 'நகலெடு',
+                    sinhala: 'ප්‍රතිචාරය පිටපත් කරන්න',
+                  ),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: result));
                     _showMessage(
-                      adminUiText(language, english: 'Response copied.', tamil: 'பதில் நகலெடுக்கப்பட்டது.', sinhala: 'ප්‍රතිචාරය පිටපත් කරන ලදී.'),
+                      adminUiText(
+                        language,
+                        english: 'Response copied.',
+                        tamil: 'பதில் நகலெடுக்கப்பட்டது.',
+                        sinhala: 'ප්‍රතිචාරය පිටපත් කරන ලදී.',
+                      ),
                     );
                   },
                   icon: const Icon(Icons.copy_outlined),
                 ),
                 IconButton(
-                  tooltip: adminUiText(language, english: 'Save to Library', tamil: 'நூலகத்தில் சேமி', sinhala: 'පුස්තකාලයට සුරකින්න'),
+                  tooltip: adminUiText(
+                    language,
+                    english: 'Share response',
+                    tamil: 'பதிலைப் பகிர்',
+                    sinhala: 'ප්‍රතිචාරය බෙදාගන්න',
+                  ),
+                  icon: const Icon(Icons.share_outlined),
+                  onPressed: () async {
+                    try {
+                      await SharePlus.instance.share(ShareParams(text: result));
+                    } catch (_) {
+                      if (!mounted) return;
+                      _showMessage(
+                        adminUiText(
+                          language,
+                          english: 'Could not share response.',
+                          tamil: 'பதிலைப் பகிர முடியவில்லை.',
+                          sinhala: 'ප්‍රතිචාරය බෙදාගත නොහැක.',
+                        ),
+                      );
+                    }
+                  },
+                ),
+                IconButton(
+                  tooltip: adminUiText(
+                    language,
+                    english: 'Save to Library',
+                    tamil: 'நூலகத்தில் சேமி',
+                    sinhala: 'පුස්තකාලයට සුරකින්න',
+                  ),
                   onPressed: () => _saveToLibrary(language),
                   icon: const Icon(
                     Icons.bookmark_add_outlined,
