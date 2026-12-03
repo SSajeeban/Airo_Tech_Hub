@@ -15,6 +15,7 @@ import '../../../models/app_models.dart';
 import '../../../../member_chat_contact.dart';
 import '../../../../mock_chat_store.dart';
 import 'admin_chat_conversation_screen.dart';
+import 'meta_ai_chat_screen.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key});
@@ -431,107 +432,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _showNewChatActions() async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.contacts_outlined),
-            title: const Text('All Contacts'),
-            onTap: () => Navigator.pop(sheetContext, 'contacts'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.group_add_outlined),
-            title: const Text('New group'),
-            onTap: () => Navigator.pop(sheetContext, 'group'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.campaign_outlined),
-            title: const Text('New channel'),
-            onTap: () => Navigator.pop(sheetContext, 'channel'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.person_add_alt_outlined),
-            title: const Text('New contact'),
-            onTap: () => Navigator.pop(sheetContext, 'contact'),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-
-    switch (action) {
-      case 'contacts':
-        await _showAdminContacts();
-        break;
-      case 'group':
-        await _createGroup();
-        break;
-      case 'channel':
-        await _createChannel();
-        break;
-      case 'contact':
-        await _createContact();
-        break;
-    }
-  }
-
-  Future<void> _showAdminContacts() async {
-    final contacts = _adminContacts();
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * 0.7,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _translateAdminChat('All contacts'),
-                  style: Theme.of(sheetContext).textTheme.titleLarge,
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: contacts.length,
-                itemBuilder: (context, index) {
-                  final contact = contacts[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: AppColors.accentLight,
-                      child: contact.type == ChatContactType.group
-                          ? const Icon(
-                              Icons.groups_outlined,
-                              color: AppColors.accent,
-                            )
-                          : Text(
-                              contact.name.isEmpty
-                                  ? '?'
-                                  : contact.name.characters.first.toUpperCase(),
-                            ),
-                    ),
-                    title: Text(contact.name),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _openAdminContact(contact);
-                    },
-                  );
-                },
-              ),
-            ),
-          ],
+    final selection = await Navigator.of(context).push<Object>(
+      MaterialPageRoute<Object>(
+        builder: (_) => _AdminNewChatScreen(
+          contacts: _adminContacts(),
+          translate: _translateAdminChat,
         ),
       ),
     );
+    if (!mounted || selection == null) return;
+    if (selection is MemberChatContact) {
+      await _openAdminContact(selection);
+    } else if (selection == _AdminNewChatAction.group) {
+      await _createGroup();
+    } else if (selection == _AdminNewChatAction.channel) {
+      await _createChannel();
+    } else if (selection == _AdminNewChatAction.contact) {
+      await _createContact();
+    }
   }
 
   Future<void> _createGroup() async {
@@ -619,85 +537,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _createContact() async {
-    final nameController = TextEditingController();
-    final phoneController = TextEditingController();
-    var countryCode = '+94';
-    String? phoneError;
-
-    final contact = await showDialog<_LocalChatContact>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('New contact'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              Row(
-                children: [
-                  TextButton(
-                    key: const ValueKey('admin-new-contact-country-code'),
-                    onPressed: () async {
-                      final selected = await _chooseCountry(dialogContext);
-                      if (selected == null) return;
-                      setDialogState(() => countryCode = selected);
-                    },
-                    child: Text(countryCode),
-                  ),
-                  Expanded(
-                    child: TextFormField(
-                      controller: phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: 'Phone number',
-                        errorText: phoneError,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                final digits = phoneController.text.replaceAll(
-                  RegExp(r'\D'),
-                  '',
-                );
-                if (name.isEmpty) return;
-                if (digits.length != 10) {
-                  setDialogState(() => phoneError = 'Enter exactly 10 digits');
-                  return;
-                }
-                final localNumber = digits.startsWith('0')
-                    ? digits.substring(1)
-                    : digits;
-                Navigator.pop(
-                  dialogContext,
-                  _LocalChatContact(
-                    id: 'contact_${DateTime.now().microsecondsSinceEpoch}',
-                    name: name,
-                    phone: '${countryCode.replaceAll('+', '')}$localNumber',
-                  ),
-                );
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+    final contact = await Navigator.of(context).push<_LocalChatContact>(
+      MaterialPageRoute<_LocalChatContact>(
+        builder: (_) => _AdminNewContactScreen(chooseCountry: _chooseCountry),
       ),
     );
-    _disposeAfterDialog(nameController);
-    _disposeAfterDialog(phoneController);
     if (!mounted || contact == null) return;
     setState(() => _localContacts.add(contact));
   }
@@ -767,6 +611,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       groupIdProvider: _adminGroupId,
       conversationIdProvider: _adminConversationId,
       onOpenConversation: _openAdminContact,
+      onOpenMetaAiChat: () => Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(builder: (_) => const MetaAiChatScreen()),
+      ),
       onNewChatMenu: _showNewChatActions,
       translate: _translateAdminChat,
       filterKeyPrefix: 'admin-chat-filter',
@@ -1854,6 +1701,273 @@ class _LocalChatContact {
   final String id;
   final String name;
   final String phone;
+}
+
+enum _AdminNewChatAction { group, channel, contact }
+
+class _AdminNewChatScreen extends StatefulWidget {
+  const _AdminNewChatScreen({required this.contacts, required this.translate});
+
+  final List<MemberChatContact> contacts;
+  final String Function(String) translate;
+
+  @override
+  State<_AdminNewChatScreen> createState() => _AdminNewChatScreenState();
+}
+
+class _AdminNewChatScreenState extends State<_AdminNewChatScreen> {
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final contacts = widget.contacts
+        .where((contact) => contact.name.toLowerCase().contains(query))
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.translate('New chat'))),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: TextField(
+              key: const ValueKey('admin-new-chat-search'),
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: widget.translate('Search name or number'),
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 16),
+              children: [
+                _buildAction(
+                  context,
+                  icon: Icons.group_add_outlined,
+                  label: widget.translate('New group'),
+                  action: _AdminNewChatAction.group,
+                ),
+                _buildAction(
+                  context,
+                  icon: Icons.campaign_outlined,
+                  label: widget.translate('New channel'),
+                  action: _AdminNewChatAction.channel,
+                ),
+                _buildAction(
+                  context,
+                  icon: Icons.person_add_alt_outlined,
+                  label: widget.translate('New contact'),
+                  action: _AdminNewChatAction.contact,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: Text(
+                    widget.translate('All Contacts'),
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppColors.accent,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (contacts.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      widget.translate('No contacts found'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: AppColors.mutedLight),
+                    ),
+                  )
+                else
+                  for (final contact in contacts)
+                    _buildContact(context, contact),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAction(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required _AdminNewChatAction action,
+  }) {
+    return ListTile(
+      minVerticalPadding: 8,
+      leading: CircleAvatar(
+        backgroundColor: AppColors.accent,
+        foregroundColor: Colors.white,
+        child: Icon(icon),
+      ),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      onTap: () => Navigator.pop(context, action),
+    );
+  }
+
+  Widget _buildContact(BuildContext context, MemberChatContact contact) {
+    final isGroup = contact.type == ChatContactType.group;
+    final isChannel = contact.id.startsWith('channel:');
+    final subtitle = isChannel
+        ? widget.translate('Channel')
+        : isGroup
+        ? widget.translate('Group')
+        : widget.translate('Student');
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundColor: AppColors.accentLight,
+        foregroundColor: AppColors.accent,
+        child: isGroup
+            ? Icon(isChannel ? Icons.campaign_outlined : Icons.groups_outlined)
+            : Text(
+                contact.name.isEmpty
+                    ? '?'
+                    : contact.name.characters.first.toUpperCase(),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+      ),
+      title: Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      onTap: () => Navigator.pop(context, contact),
+    );
+  }
+}
+
+class _AdminNewContactScreen extends StatefulWidget {
+  const _AdminNewContactScreen({required this.chooseCountry});
+
+  final Future<String?> Function(BuildContext) chooseCountry;
+
+  @override
+  State<_AdminNewContactScreen> createState() => _AdminNewContactScreenState();
+}
+
+class _AdminNewContactScreenState extends State<_AdminNewContactScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  String _countryCode = '+94';
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!_formKey.currentState!.validate()) return;
+
+    final digits = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    final localNumber = digits.startsWith('0') ? digits.substring(1) : digits;
+    Navigator.pop(
+      context,
+      _LocalChatContact(
+        id: 'contact_${DateTime.now().microsecondsSinceEpoch}',
+        name: _nameController.text.trim(),
+        phone: '${_countryCode.replaceAll('+', '')}$localNumber',
+      ),
+    );
+  }
+
+  Future<void> _selectCountry() async {
+    final selected = await widget.chooseCountry(context);
+    if (selected == null || !mounted) return;
+    setState(() => _countryCode = selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('New contact'),
+        actions: [
+          TextButton(onPressed: _save, child: const Text('Save')),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          children: [
+            Center(
+              child: CircleAvatar(
+                radius: 38,
+                backgroundColor: AppColors.accentLight,
+                foregroundColor: AppColors.accent,
+                child: const Icon(Icons.add_a_photo_outlined, size: 28),
+              ),
+            ),
+            const SizedBox(height: 28),
+            TextFormField(
+              controller: _nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? 'Enter a name' : null,
+            ),
+            const SizedBox(height: 20),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 8),
+                  child: TextButton(
+                    key: const ValueKey('admin-new-contact-country-code'),
+                    onPressed: _selectCountry,
+                    child: Text(_countryCode),
+                  ),
+                ),
+                Expanded(
+                  child: TextFormField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone number',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                    ),
+                    validator: (value) {
+                      final digits = (value ?? '').replaceAll(
+                        RegExp(r'\D'),
+                        '',
+                      );
+                      return digits.length == 10
+                          ? null
+                          : 'Enter exactly 10 digits';
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _StatusMenuRow extends StatelessWidget {
