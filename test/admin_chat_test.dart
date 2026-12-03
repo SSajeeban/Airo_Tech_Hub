@@ -267,11 +267,27 @@ void main() {
     expect(find.byTooltip('New chat'), findsOneWidget);
     await tester.tap(find.byTooltip('New chat'));
     await tester.pumpAndSettle();
+    expect(find.text('New chat'), findsOneWidget);
+    expect(find.byKey(const ValueKey('admin-new-chat-search')), findsOneWidget);
     expect(find.text('All Contacts'), findsOneWidget);
     expect(find.text('New group'), findsOneWidget);
     expect(find.text('New channel'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('admin-new-chat-search')),
+      'Kavindu',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Kavindu Perera'), findsOneWidget);
+    expect(find.text('Tharushi Silva'), findsNothing);
+    await tester.enterText(
+      find.byKey(const ValueKey('admin-new-chat-search')),
+      '',
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('New contact'));
     await tester.pumpAndSettle();
+    expect(find.text('New contact'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
     await tester.enterText(find.byType(TextFormField).at(0), 'Test Contact');
     await tester.tap(
       find.byKey(const ValueKey('admin-new-contact-country-code')),
@@ -411,6 +427,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Cancel selection'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Meta AI shortcut opens a chat-style assistant', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = StorageService(await SharedPreferences.getInstance());
+
+    await tester.pumpWidget(_chatApp(storage));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Meta AI'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Meta AI'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Meta AI'), findsOneWidget);
+    expect(
+      find.text('Hi! I’m Meta AI. How can I help you today?'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Send'), findsOneWidget);
+    expect(find.text('AI Teacher'), findsNothing);
   });
 
   testWidgets('Admin chat inbox fits phone, tablet, and landscape sizes', (

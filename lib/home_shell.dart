@@ -1,5 +1,4 @@
 import 'chat_bell.dart';
-import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -8,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:vibration/vibration.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -15,10 +15,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'app_lock.dart';
+import 'haptics.dart';
 
 import 'admin/core/constants/app_icons.dart';
 import 'admin/core/providers/app_providers.dart';
 import 'admin/core/services/storage_service.dart';
+import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
+import 'admin/features/ai_teacher/screens/ai_teacher_screen.dart';
+import 'admin/features/chat/screens/meta_ai_chat_screen.dart';
 import 'chat_tab.dart';
 import 'meetings_tab.dart';
 import 'notices_tab.dart';
@@ -68,6 +72,8 @@ class _HomeShellState extends State<HomeShell> {
   final Map<String, String> _extra = {};
   Timer? _timer;
   final LocalAuthentication _auth = LocalAuthentication();
+  String get _vibrationKey => 'member_${widget.member.id}_vibration';
+  int _vibrationLevel = 2;
   bool _fingerprintEnabled = false;
   bool _securityEnabled = false;
   bool _locked = false;
@@ -132,11 +138,14 @@ class _HomeShellState extends State<HomeShell> {
     try {
       final preferences = await SharedPreferences.getInstance();
       final enabled = preferences.getBool(_fingerprintKey) ?? false;
+      final vibration = preferences.getInt('${_vibrationKey}_level') ?? 2;
       if (!mounted) return;
       final type = await _lockStore.loadType();
       if (!mounted) return;
       setState(() {
         _fingerprintEnabled = enabled;
+        _vibrationLevel = vibration;
+        AppHaptics.level = vibration;
         _lockType = type;
         _securityEnabled = type != LockType.none;
       });
@@ -154,10 +163,17 @@ class _HomeShellState extends State<HomeShell> {
         localizedReason: reason,
         biometricOnly: biometricOnly,
       );
+      AppHaptics.tap();
       return ok;
     } catch (_) {
       return false;
     }
+  }
+
+  void _haptic() {
+    if (_vibrationLevel == 1) Vibration.vibrate(duration: 20, amplitude: 60);
+    if (_vibrationLevel == 2) Vibration.vibrate(duration: 50, amplitude: 150);
+    if (_vibrationLevel == 3) Vibration.vibrate(duration: 100, amplitude: 255);
   }
 
   Future<bool> _toggleFingerprint(bool value) async {
@@ -318,6 +334,7 @@ class _HomeShellState extends State<HomeShell> {
         memberId: widget.member.id,
         group: widget.group,
         onOpenAiTeacher: _openAiTeacher,
+        onOpenMetaAiChat: _openMetaAiChat,
       ),
       NoticesTab(
         notices: MockDb.notices
@@ -372,7 +389,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        floatingActionButton: null,
+        floatingActionButton: _index == 0 ? _buildAiTeacherButton(teal) : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
@@ -544,42 +561,43 @@ class _HomeShellState extends State<HomeShell> {
     return ChatUnreadBuilder(
       teacher: false,
       builder: (context, unread, markRead) => IconButton(
-      tooltip: _tr('Notifications'),
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
-      padding: const EdgeInsets.all(4),
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: () async {
-        if (unread.isEmpty) {
-          _showNotifications(notices, meetingNotifications);
-          return;
-        }
-        final picked = await showUnreadChats(
-          context,
-          unread,
-          _tr('Notifications'),
-          _tr('Close'),
-          otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
-        );
-        if (!mounted || picked == null) return;
-        if (picked == '*') {
-          _showNotifications(notices, meetingNotifications);
-          return;
-        }
-        setState(() => _index = 1);
-        ChatHub.instance.requestOpen(picked);
-      },
-            icon: Badge(
-        isLabelVisible: notificationCount + unread.length > 0,
-        label: Text('${notificationCount + unread.length}'),
-        child: Icon(
-          Icons.notifications_none_outlined,
-          size: 18,
-          color: iconColor,
+        tooltip: _tr('Notifications'),
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+        padding: const EdgeInsets.all(4),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: () async {
+          if (unread.isEmpty) {
+            _showNotifications(notices, meetingNotifications);
+            return;
+          }
+          final picked = await showUnreadChats(
+            context,
+            unread,
+            _tr('Notifications'),
+            _tr('Close'),
+            otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+          );
+          if (!mounted || picked == null) return;
+          if (picked == '*') {
+            _showNotifications(notices, meetingNotifications);
+            return;
+          }
+          setState(() => _index = 1);
+          ChatHub.instance.requestOpen(picked);
+        },
+        icon: Badge(
+          isLabelVisible: notificationCount + unread.length > 0,
+          label: Text('${notificationCount + unread.length}'),
+          child: Icon(
+            Icons.notifications_none_outlined,
+            size: 18,
+            color: iconColor,
+          ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildThemeButton({Color? foreground}) {
@@ -601,7 +619,11 @@ class _HomeShellState extends State<HomeShell> {
         color: iconColor,
       ),
       onPressed: () {
-        themeWipe(context, from: _themeButtonKey, () => setState(() => AppSettings.instance.toggleTheme()));
+        themeWipe(
+          context,
+          from: _themeButtonKey,
+          () => setState(() => AppSettings.instance.toggleTheme()),
+        );
       },
     );
   }
@@ -907,6 +929,50 @@ class _HomeShellState extends State<HomeShell> {
     groupId: widget.member.groupId,
   );
 
+  Widget _buildAiTeacherButton(Color teal) {
+    return FloatingActionButton(
+      heroTag: 'member-ai-teacher',
+      tooltip: _tr('AI Teacher'),
+      backgroundColor: teal,
+      foregroundColor: Colors.white,
+      shape: const CircleBorder(),
+      onPressed: _openModernAiTeacher,
+      child: const Icon(Icons.auto_awesome),
+    );
+  }
+
+  Future<void> _openModernAiTeacher() async {
+    try {
+      final storage = await StorageService.init();
+      await storage.setLanguage(
+        _language == 'Tamil'
+            ? 'ta'
+            : _language == 'Sinhala'
+            ? 'si'
+            : 'en',
+      );
+      if (!mounted) return;
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => Theme(
+            data: _buildMemberTheme(),
+            child: ProviderScope(
+              overrides: [storageServiceProvider.overrideWithValue(storage)],
+              child: const Scaffold(body: AiTeacherScreen()),
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open AI Teacher: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _openAiTeacher() async {
     try {
       final storage = await StorageService.init();
@@ -939,6 +1005,38 @@ class _HomeShellState extends State<HomeShell> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not open Airo AI: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openMetaAiChat() async {
+    try {
+      final storage = await StorageService.init();
+      await storage.setLanguage(
+        _language == 'Tamil'
+            ? 'ta'
+            : _language == 'Sinhala'
+            ? 'si'
+            : 'en',
+      );
+      if (!mounted) return;
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => Theme(
+            data: _buildMemberTheme(),
+            child: ProviderScope(
+              overrides: [storageServiceProvider.overrideWithValue(storage)],
+              child: const MetaAiChatScreen(),
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open Meta AI: $error')),
         );
       }
     }
@@ -1053,6 +1151,34 @@ class _HomeShellState extends State<HomeShell> {
                             },
                     ),
                   ],
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.vibration),
+                  title: Text(_tr('Vibration')),
+                  subtitle: Slider(
+                    min: 0,
+                    max: 3,
+                    divisions: 3,
+                    value: _vibrationLevel.toDouble(),
+                    label: [
+                      'Off',
+                      'Light',
+                      'Medium',
+                      'Strong',
+                    ][_vibrationLevel],
+                    onChanged: (v) async {
+                      setLocal(() {});
+                      setState(() => _vibrationLevel = v.round());
+                      AppHaptics.level = v.round();
+                      final preferences = await SharedPreferences.getInstance();
+                      await preferences.setInt(
+                        '${_vibrationKey}_level',
+                        v.round(),
+                      );
+                      _haptic();
+                    },
+                  ),
                 ),
               ],
             ),
@@ -1521,7 +1647,105 @@ class _HomeTab extends StatelessWidget {
         const MemberMeetingsList(),
         const SizedBox(height: 20),
         TeacherSquares(member: member),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: colors.outlineVariant),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${member.name} · Pro',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ).copyWith(color: colors.onSurface),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_tr('Your groups')}: ${group.name}',
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              _UsageRow(label: _tr('Groups'), used: 1, total: 20),
+              _UsageRow(label: _tr('Members'), used: 22, total: 25),
+              _UsageRow(
+                label: _tr('Storage'),
+                used: 0,
+                total: 2,
+                text: '0 B / 2.0 GB',
+              ),
+              _UsageRow(label: _tr('Meetings this month'), used: 0, total: 10),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _UsageRow extends StatelessWidget {
+  final String label;
+  final int used;
+  final int total;
+  final String? text;
+
+  const _UsageRow({
+    required this.label,
+    required this.used,
+    required this.total,
+    this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const teal = Color(0xFF1B9A85);
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                text ?? '$used / $total',
+                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+            value: total == 0 ? 0 : used / total,
+            color: teal,
+            backgroundColor: colors.surfaceContainerHighest,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ],
+      ),
     );
   }
 }
