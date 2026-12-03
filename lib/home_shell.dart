@@ -544,42 +544,43 @@ class _HomeShellState extends State<HomeShell> {
     return ChatUnreadBuilder(
       teacher: false,
       builder: (context, unread, markRead) => IconButton(
-      tooltip: _tr('Notifications'),
-      constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
-      padding: const EdgeInsets.all(4),
-      style: IconButton.styleFrom(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      onPressed: () async {
-        if (unread.isEmpty) {
-          _showNotifications(notices, meetingNotifications);
-          return;
-        }
-        final picked = await showUnreadChats(
-          context,
-          unread,
-          _tr('Notifications'),
-          _tr('Close'),
-          otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
-        );
-        if (!mounted || picked == null) return;
-        if (picked == '*') {
-          _showNotifications(notices, meetingNotifications);
-          return;
-        }
-        setState(() => _index = 1);
-        ChatHub.instance.requestOpen(picked);
-      },
-            icon: Badge(
-        isLabelVisible: notificationCount + unread.length > 0,
-        label: Text('${notificationCount + unread.length}'),
-        child: Icon(
-          Icons.notifications_none_outlined,
-          size: 18,
-          color: iconColor,
+        tooltip: _tr('Notifications'),
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+        padding: const EdgeInsets.all(4),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: () async {
+          if (unread.isEmpty) {
+            _showNotifications(notices, meetingNotifications);
+            return;
+          }
+          final picked = await showUnreadChats(
+            context,
+            unread,
+            _tr('Notifications'),
+            _tr('Close'),
+            otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+          );
+          if (!mounted || picked == null) return;
+          if (picked == '*') {
+            _showNotifications(notices, meetingNotifications);
+            return;
+          }
+          setState(() => _index = 1);
+          ChatHub.instance.requestOpen(picked);
+        },
+        icon: Badge(
+          isLabelVisible: notificationCount + unread.length > 0,
+          label: Text('${notificationCount + unread.length}'),
+          child: Icon(
+            Icons.notifications_none_outlined,
+            size: 18,
+            color: iconColor,
+          ),
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildThemeButton({Color? foreground}) {
@@ -601,7 +602,11 @@ class _HomeShellState extends State<HomeShell> {
         color: iconColor,
       ),
       onPressed: () {
-        themeWipe(context, from: _themeButtonKey, () => setState(() => AppSettings.instance.toggleTheme()));
+        themeWipe(
+          context,
+          from: _themeButtonKey,
+          () => setState(() => AppSettings.instance.toggleTheme()),
+        );
       },
     );
   }

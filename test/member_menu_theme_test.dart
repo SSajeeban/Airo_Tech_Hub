@@ -182,7 +182,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('AI Teacher button opens the AI Teacher screen', (tester) async {
+  testWidgets('member home does not show the AI Teacher shortcut', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(440, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -196,31 +198,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byTooltip('Switch to dark mode'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('AI Teacher'));
-    await tester.pumpAndSettle();
-
-    final titleFinder = find.text('AI Teacher');
-    expect(
-      find.text(
-        'Ask a question, or create an exam paper or notes. Generated text can be saved to your Library.',
-      ),
-      findsOneWidget,
-    );
-    expect(Theme.of(tester.element(titleFinder)).brightness, Brightness.dark);
-
-    await tester.tap(find.text('Ask AI Teacher'));
-    await tester.pumpAndSettle();
-    final snackBarContext = tester.element(find.byType(SnackBar));
-    expect(
-      Theme.of(snackBarContext).snackBarTheme.backgroundColor,
-      const Color(0xFF1F2937),
-    );
-    expect(
-      Theme.of(snackBarContext).snackBarTheme.contentTextStyle?.color,
-      Theme.of(snackBarContext).colorScheme.onSurface,
-    );
+    expect(find.byTooltip('AI Teacher'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

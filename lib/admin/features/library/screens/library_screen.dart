@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
 import '../../../core/localization/admin_localizations.dart';
@@ -41,6 +42,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   String _permission = 'View only';
   bool _isGridView = false;
   final Set<String> _allocatedItems = {};
+  final _descriptionController = TextEditingController();
+  final _uploadNameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _descriptionController.dispose();
+    _uploadNameController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,10 +77,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildToolbar(context, isTamil),
+          if (MediaQuery.sizeOf(context).width < 600)
+            _buildMobileUploadPanel(context, isTamil)
+          else
+            _buildToolbar(context, isTamil),
           const SizedBox(height: 16),
           if (_isGridView)
             _buildGrid(filteredItems, isTamil, colors)
+          else if (MediaQuery.sizeOf(context).width < 600)
+            _buildMobileFileList(filteredItems, colors)
           else
             _buildList(filteredItems, isTamil, colors),
           if (allocatingItem != null) ...[
@@ -103,6 +118,216 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMobileUploadPanel(BuildContext context, bool isTamil) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: const Color(0xFFE7E7E7),
+          borderRadius: BorderRadius.circular(24),
+          elevation: 2,
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                const SizedBox(width: 10),
+                const CircleAvatar(
+                  radius: 12,
+                  backgroundColor: Color(0xFFD8EAF1),
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    size: 20,
+                    color: Color(0xFF148F77),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _text(
+                      'Upload file',
+                      'கோப்பைப் பதிவேற்று',
+                      'ගොනුව උඩුගත කරන්න',
+                    ),
+                    style: const TextStyle(
+                      color: Color(0xFF1E293B),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: _text('New folder', 'புதிய கோப்புறை', 'නව ෆෝල්ඩරය'),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _showNewFolderDialog(isTamil),
+                  icon: const Icon(AppIcons.folderAdd, size: 18),
+                ),
+                ToggleButtons(
+                  isSelected: [_isGridView, !_isGridView],
+                  onPressed: (index) =>
+                      setState(() => _isGridView = index == 0),
+                  borderRadius: BorderRadius.circular(16),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  selectedColor: AppColors.accent,
+                  children: const [
+                    Icon(AppIcons.grid, size: 16),
+                    Icon(AppIcons.list, size: 16),
+                  ],
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('library-description'),
+          controller: _descriptionController,
+          minLines: 1,
+          maxLines: 2,
+          decoration: InputDecoration(
+            hintText: _text('Description', 'விளக்கம்', 'විස්තරය'),
+            filled: true,
+            fillColor: const Color(0xFFD9D9D9),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(4),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(4),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _dateButton(
+                context,
+                label: _text('From', 'இருந்து', 'සිට'),
+                date: _fromDate,
+                onSelected: (date) => setState(() => _fromDate = date),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _dateButton(
+                context,
+                label: _text('To', 'வரை', 'දක්වා'),
+                date: _toDate,
+                onSelected: (date) => setState(() => _toDate = date),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const ValueKey('library-upload-file'),
+          onPressed: () => _showUploadDialog(isTamil),
+          icon: const Icon(AppIcons.upload),
+          label: Text(
+            _text('Upload file', 'கோப்பைப் பதிவேற்று', 'ගොනුව උඩුගත කරන්න'),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF1E293B),
+            minimumSize: const Size.fromHeight(42),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileFileList(List<LibraryItem> items, ColorScheme colors) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      children: [
+        for (final item in items)
+          Card(
+            key: ValueKey('library-item-${item.id}'),
+            margin: const EdgeInsets.only(bottom: 10),
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: _selectedItemId == item.id
+                    ? AppColors.accent
+                    : colors.outlineVariant,
+              ),
+            ),
+            child: InkWell(
+              onTap: () => _setSelectedLibraryItem(item, true),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _fileIcon(item.fileType),
+                      color: AppColors.accent,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${item.folder} · ${item.size}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.onSurfaceVariant,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: _text('Allocate', 'ஒதுக்கு', 'පවරන්න'),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() {
+                        _selectedItemId = item.id;
+                        _allocatingItemId = item.id;
+                        _selectedGroup = null;
+                        _selectedMember = null;
+                      }),
+                      icon: const Icon(
+                        Icons.person_add_alt_1_outlined,
+                        size: 19,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -152,11 +377,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             OutlinedButton.icon(
               onPressed: () => _showUploadDialog(isTamil),
               icon: const Icon(AppIcons.upload),
-              label: Text(_text('Upload file', 'கோப்பைப் பதிவேற்று', 'ගොනුව උඩුගත කරන්න')),
+              label: Text(
+                _text('Upload file', 'கோப்பைப் பதிவேற்று', 'ගොනුව උඩුගත කරන්න'),
+              ),
             ),
             ToggleButtons(
-              isSelected: [!_isGridView, _isGridView],
-              onPressed: (index) => setState(() => _isGridView = index == 1),
+              isSelected: [_isGridView, !_isGridView],
+              onPressed: (index) => setState(() => _isGridView = index == 0),
               borderRadius: BorderRadius.circular(8),
               selectedColor: AppColors.accent,
               children: const [
@@ -221,6 +448,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Widget _buildList(List<LibraryItem> items, bool isTamil, ColorScheme colors) {
+    if (MediaQuery.sizeOf(context).width < 600) {
+      return _buildCompactList(items, colors);
+    }
+
     return Card(
       elevation: 0,
       clipBehavior: Clip.antiAlias,
@@ -239,9 +470,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             columns: [
               DataColumn(label: Text(_text('Name', 'பெயர்', 'නම'))),
               DataColumn(label: Text(_text('Owner', 'உரிமையாளர்', 'හිමිකරු'))),
-              DataColumn(label: Text(_text('Modified', 'மாற்றப்பட்டது', 'වෙනස් කළ දිනය'))),
+              DataColumn(
+                label: Text(
+                  _text('Modified', 'மாற்றப்பட்டது', 'වෙනස් කළ දිනය'),
+                ),
+              ),
               DataColumn(label: Text(_text('Size', 'அளவு', 'ප්‍රමාණය'))),
-              DataColumn(label: Text(_text('Allocated', 'ஒதுக்கப்பட்டது', 'පවරා ඇත'))),
+              DataColumn(
+                label: Text(_text('Allocated', 'ஒதுக்கப்பட்டது', 'පවරා ඇත')),
+              ),
               const DataColumn(label: SizedBox.shrink()),
             ],
             rows: items.map((item) {
@@ -280,7 +517,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     Text(
                       _allocatedItems.contains(item.id)
                           ? _text('Allocated', 'ஒதுக்கப்பட்டது', 'පවරා ඇත')
-                          : _text('Not allocated', 'ஒதுக்கப்படவில்லை', 'පවරා නැත'),
+                          : _text(
+                              'Not allocated',
+                              'ஒதுக்கப்படவில்லை',
+                              'පවරා නැත',
+                            ),
                     ),
                   ),
                   DataCell(
@@ -301,6 +542,84 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildCompactList(List<LibraryItem> items, ColorScheme colors) {
+    final selectedColor = colors.surfaceContainerHighest;
+    return Card(
+      elevation: 0,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            color: selectedColor,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _text('Name', 'பெயர்', 'නම'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          for (final item in items)
+            Container(
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: _selectedItemId == item.id
+                    ? selectedColor
+                    : Colors.transparent,
+                border: Border(top: BorderSide(color: colors.outlineVariant)),
+              ),
+              child: Row(
+                children: [
+                  Checkbox(
+                    value: _selectedItemId == item.id,
+                    onChanged: (selected) =>
+                        _setSelectedLibraryItem(item, selected == true),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _setSelectedLibraryItem(item, true),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _fileIcon(item.fileType),
+                            color: AppColors.accent,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: colors.onSurface),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _setSelectedLibraryItem(LibraryItem item, bool selected) {
+    setState(() {
+      _selectedItemId = selected ? item.id : null;
+      _allocatingItemId = null;
+    });
   }
 
   Widget _buildGrid(List<LibraryItem> items, bool isTamil, ColorScheme colors) {
@@ -416,9 +735,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 Expanded(
                   child: Text(
                     _text('Allocate file', 'கோப்பை ஒதுக்கு', 'ගොනුව පවරන්න'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
                 TextButton(
@@ -482,8 +800,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ),
                   hint: Text(
                     _allocationType == 'Group'
-                        ? _text('Select group', 'குழுவைத் தேர்ந்தெடுக்கவும்', 'කණ්ඩායම තෝරන්න')
-                        : _text('Select individual', 'உறுப்பினரைத் தேர்ந்தெடுக்கவும்', 'තනි පුද්ගලයෙකු තෝරන්න'),
+                        ? _text(
+                            'Select group',
+                            'குழுவைத் தேர்ந்தெடுக்கவும்',
+                            'කණ්ඩායම තෝරන්න',
+                          )
+                        : _text(
+                            'Select individual',
+                            'உறுப்பினரைத் தேர்ந்தெடுக்கவும்',
+                            'තනි පුද්ගලයෙකු තෝරන්න',
+                          ),
                   ),
                   items: targetOptions
                       .map(
@@ -511,11 +837,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   items: [
                     DropdownMenuItem(
                       value: 'View only',
-                      child: Text(_text('View only', 'பார்க்க மட்டும்', 'බැලීම පමණි')),
+                      child: Text(
+                        _text('View only', 'பார்க்க மட்டும்', 'බැලීම පමණි'),
+                      ),
                     ),
                     DropdownMenuItem(
                       value: 'Can download',
-                      child: Text(_text('Can download', 'பதிவிறக்கலாம்', 'බාගත කළ හැක')),
+                      child: Text(
+                        _text('Can download', 'பதிவிறக்கலாம்', 'බාගත කළ හැක'),
+                      ),
                     ),
                   ],
                   onChanged: (value) {
@@ -592,9 +922,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 Expanded(
                   child: Text(
                     item.title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
                 _roundAction(
@@ -610,7 +939,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
                 _roundAction(
                   icon: AppIcons.copy,
-                  tooltip: _text('Copy link', 'இணைப்பை நகலெடு', 'සබැඳිය පිටපත් කරන්න'),
+                  tooltip: _text(
+                    'Copy link',
+                    'இணைப்பை நகலெடு',
+                    'සබැඳිය පිටපත් කරන්න',
+                  ),
                   onPressed: () => _showMessage(
                     _text(
                       'File link copied.',
@@ -643,6 +976,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               '${item.fileType} · ${item.size} · ${_dateFormat.format(item.uploadedAt)}',
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
+            if (item.description.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(item.description),
+            ],
           ],
         ),
       ),
@@ -722,52 +1059,64 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       return;
     }
     setState(() => _folders.add(folderName));
-    _showMessage(_text('Folder created.', 'கோப்புறை உருவாக்கப்பட்டது.', 'ෆෝල්ඩරය සාදන ලදී.'));
+    _showMessage(
+      _text(
+        'Folder created.',
+        'கோப்புறை உருவாக்கப்பட்டது.',
+        'ෆෝල්ඩරය සාදන ලදී.',
+      ),
+    );
   }
 
   Future<void> _showUploadDialog(bool isTamil) async {
-    final controller = TextEditingController();
+    _uploadNameController.clear();
     final filename = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_text('Upload file', 'கோப்பைப் பதிவேற்று', 'ගොනුව උඩුගත කරන්න')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: _text('File name', 'கோப்பு பெயர்', 'ගොනුවේ නම'),
-                hintText: 'Study notes.pdf',
+        title: Text(
+          _text('Upload file', 'கோப்பைப் பதிவேற்று', 'ගොනුව උඩුගත කරන්න'),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('library-upload-filename'),
+                controller: _uploadNameController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: _text('File name', 'கோப்பு பெயர்', 'ගොනුවේ නම'),
+                  hintText: 'Study notes.pdf',
+                ),
+                onSubmitted: (value) =>
+                    Navigator.pop(dialogContext, value.trim()),
               ),
-              onSubmitted: (value) =>
-                  Navigator.pop(dialogContext, value.trim()),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: _folders.contains(_uploadFolder)
-                  ? _uploadFolder
-                  : _folders.first,
-              decoration: InputDecoration(
-                labelText: _text('Folder', 'கோப்புறை', 'ෆෝල්ඩරය'),
-                border: const OutlineInputBorder(),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _folders.contains(_uploadFolder)
+                    ? _uploadFolder
+                    : _folders.first,
+                decoration: InputDecoration(
+                  labelText: _text('Folder', 'கோப்புறை', 'ෆෝල්ඩරය'),
+                  border: const OutlineInputBorder(),
+                ),
+                items: _folders
+                    .map(
+                      (folder) => DropdownMenuItem(
+                        value: folder,
+                        child: Text(folder, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (folder) {
+                  if (folder != null) {
+                    setState(() => _uploadFolder = folder);
+                  }
+                },
               ),
-              items: _folders
-                  .map(
-                    (folder) => DropdownMenuItem(
-                      value: folder,
-                      child: Text(folder, overflow: TextOverflow.ellipsis),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (folder) {
-                if (folder != null) {
-                  setState(() => _uploadFolder = folder);
-                }
-              },
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -776,13 +1125,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           ),
           FilledButton(
             onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
+                Navigator.pop(dialogContext, _uploadNameController.text.trim()),
             child: Text(_text('Add', 'சேர்', 'එක් කරන්න')),
           ),
         ],
       ),
     );
-    controller.dispose();
     if (filename == null || filename.isEmpty || !mounted) return;
 
     final extension = filename.contains('.')
@@ -795,6 +1143,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       fileType: extension,
       size: '—',
       uploadedAt: DateTime.now(),
+      description: _descriptionController.text.trim(),
     );
     ref
         .read(libraryItemsProvider.notifier)
@@ -818,7 +1167,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_text('Delete file?', 'கோப்பை நீக்கவா?', 'ගොනුව මකා දමන්නද?')),
+        title: Text(
+          _text('Delete file?', 'கோப்பை நீக்கவா?', 'ගොනුව මකා දමන්නද?'),
+        ),
         content: Text(item.title),
         actions: [
           TextButton(
