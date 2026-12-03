@@ -1,6 +1,9 @@
+<<<<<<< Updated upstream
 import 'chat_bell.dart';
 import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
 
+=======
+>>>>>>> Stashed changes
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,7 +12,6 @@ import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
@@ -17,8 +19,6 @@ import 'package:local_auth/local_auth.dart';
 import 'app_lock.dart';
 
 import 'admin/core/constants/app_icons.dart';
-import 'admin/core/providers/app_providers.dart';
-import 'admin/core/services/storage_service.dart';
 import 'chat_tab.dart';
 import 'meetings_tab.dart';
 import 'notices_tab.dart';
@@ -317,7 +317,6 @@ class _HomeShellState extends State<HomeShell> {
         memberName: _memberName,
         memberId: widget.member.id,
         group: widget.group,
-        onOpenAiTeacher: _openAiTeacher,
       ),
       NoticesTab(
         notices: MockDb.notices
@@ -372,7 +371,10 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
+<<<<<<< Updated upstream
         floatingActionButton: null,
+=======
+>>>>>>> Stashed changes
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
@@ -907,6 +909,7 @@ class _HomeShellState extends State<HomeShell> {
     groupId: widget.member.groupId,
   );
 
+<<<<<<< Updated upstream
   Future<void> _openAiTeacher() async {
     try {
       final storage = await StorageService.init();
@@ -944,6 +947,8 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+=======
+>>>>>>> Stashed changes
   Future<void> _showProfileDetails() async {
     final initial = _memberName.isNotEmpty ? _memberName[0].toUpperCase() : 'A';
     await showDialog<void>(
