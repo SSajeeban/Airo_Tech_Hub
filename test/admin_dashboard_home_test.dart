@@ -8,7 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:invetory_system/admin/core/constants/app_colors.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
 import 'package:invetory_system/admin/core/services/storage_service.dart';
+import 'package:invetory_system/admin/core/constants/app_icons.dart';
 import 'package:invetory_system/admin/features/dashboard/screens/dashboard_screen.dart';
+import 'package:invetory_system/admin/features/groups/screens/group_actions_screen.dart';
+import 'package:invetory_system/admin/features/library/screens/library_screen.dart';
 import 'package:invetory_system/admin/models/app_models.dart';
 
 void main() {
@@ -301,19 +304,25 @@ void main() {
               ),
             ),
             GoRoute(
-              path: '/app/groups/new',
-              builder: (context, state) =>
-                  const Scaffold(body: Center(child: Text('New group form'))),
-            ),
-            GoRoute(
               path: '/app/groups/:groupId',
-              builder: (context, state) => Scaffold(
-                body: Center(
-                  child: Text(
-                    'Group details ${state.pathParameters['groupId']}',
+              builder: (context, state) =>
+                  GroupActionsScreen(groupId: state.pathParameters['groupId']!),
+              routes: [
+                GoRoute(
+                  path: 'manage',
+                  builder: (context, state) => Scaffold(
+                    body: Center(
+                      child: Text(
+                        'Group management ${state.pathParameters['groupId']}',
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
+            ),
+            GoRoute(
+              path: '/app/library',
+              builder: (context, state) => const LibraryScreen(),
             ),
           ],
         ),
@@ -333,7 +342,56 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dashboard-add-group-card')));
     await tester.pumpAndSettle();
-    expect(find.text('New group form'), findsOneWidget);
+    expect(find.text('Create group'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-close')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-name')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-grade')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-description')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('dashboard-create-group-name')),
+      'Robotics Lab',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('dashboard-create-group-grade')),
+      'Grade 8',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('dashboard-create-group-description')),
+      'Weekly robotics practice',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('dashboard-create-group-submit')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Robotics Lab'), findsOneWidget);
+    expect(find.text('Grade 8'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-add-group-card')),
+      findsOneWidget,
+    );
+    final groups = ProviderScope.containerOf(
+      tester.element(find.text('Robotics Lab')),
+      listen: false,
+    ).read(groupsProvider);
+    final createdGroup = groups.singleWhere(
+      (group) => group.name == 'Robotics Lab',
+    );
+    expect(createdGroup.description, 'Weekly robotics practice');
+    expect(createdGroup.customFields['Grade'], 'Grade 8');
 
     router.go('/app');
     await tester.pumpAndSettle();
@@ -341,12 +399,55 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('dashboard-group-card-grp_01')));
     await tester.pumpAndSettle();
-    expect(find.text('Group details grp_01'), findsNothing);
-    await tester.tap(
-      find.byKey(const ValueKey('dashboard-group-subject-grp_01')),
-    );
+    expect(find.text('Upload file'), findsOneWidget);
+    expect(find.text('Add members'), findsOneWidget);
+    expect(find.text('Join link'), findsNothing);
+
+    await tester.tap(find.text('Add members'));
     await tester.pumpAndSettle();
-    expect(find.text('Group details grp_01'), findsOneWidget);
+    expect(find.text('Group management grp_01'), findsOneWidget);
+
+    router.go('/app');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('dashboard-group-card-grp_01')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload file'));
+    await tester.pumpAndSettle();
+    expect(find.text('From'), findsOneWidget);
+    expect(find.text('To'), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-description')), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-upload-file')), findsOneWidget);
+    expect(find.byTooltip('New folder'), findsOneWidget);
+    expect(find.text('Upload file'), findsNWidgets(2));
+    expect(find.text('AI Prompt Engineering Cheat Sheet.pdf'), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-item-lib_01')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('library-description')),
+      'Revision notes',
+    );
+    await tester.tap(find.byKey(const ValueKey('library-upload-file')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('library-upload-filename')),
+      'Revision.pdf',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    final uploadedItem = ProviderScope.containerOf(
+      tester.element(find.byType(LibraryScreen)),
+      listen: false,
+    ).read(libraryItemsProvider).first;
+    expect(uploadedItem.description, 'Revision notes');
+
+    var viewMode = tester.widget<ToggleButtons>(find.byType(ToggleButtons));
+    expect(viewMode.isSelected, [false, true]);
+    await tester.tap(find.byIcon(AppIcons.grid));
+    await tester.pumpAndSettle();
+    viewMode = tester.widget<ToggleButtons>(find.byType(ToggleButtons));
+    expect(viewMode.isSelected, [true, false]);
     expect(tester.takeException(), isNull);
   });
 }

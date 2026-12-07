@@ -1,8 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
+
 import '../providers/app_providers.dart';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/register_screen.dart';
 import '../../features/auth/screens/group_join_screen.dart';
@@ -10,6 +12,7 @@ import '../../features/shell/main_shell.dart';
 import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/groups/screens/groups_screen.dart';
 import '../../features/groups/screens/group_form_screen.dart';
+import '../../features/groups/screens/group_actions_screen.dart';
 import '../../features/groups/screens/group_detail_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/meetings/screens/meetings_screen.dart';
@@ -21,7 +24,6 @@ import '../../features/members/screens/member_detail_screen.dart';
 import '../../features/notices/screens/notices_screen.dart';
 import '../../features/requests/screens/requests_screen.dart';
 import '../../features/payments/screens/payments_screen.dart';
-import '../../features/ai_teacher/screens/ai_teacher_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/legal/screens/legal_screens.dart';
 import '../../models/app_models.dart';
@@ -46,15 +48,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/group-join',
         builder: (context, state) => const GroupJoinScreen(),
-      ),
-
-      // AI Teacher Quick Demo from Landing
-      GoRoute(
-        path: '/ai-teacher-demo',
-        builder: (context, state) => Scaffold(
-          appBar: AppBar(title: const Text('AI Teacher')),
-          body: const AiTeacherScreen(),
-        ),
       ),
 
       // Legal Routes
@@ -106,7 +99,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/app/groups/:groupId',
             builder: (context, state) =>
-                GroupDetailScreen(groupId: state.pathParameters['groupId']!),
+                GroupActionsScreen(groupId: state.pathParameters['groupId']!),
+            routes: [
+              GoRoute(
+                path: 'manage',
+                builder: (context, state) => GroupDetailScreen(
+                  groupId: state.pathParameters['groupId']!,
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/app/chat',
@@ -123,10 +124,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/app/recording',
             builder: (context, state) => const RecordingScreen(),
-          ),
-          GoRoute(
-            path: '/app/ai-teacher',
-            builder: (context, state) => const AiTeacherScreen(),
           ),
         ],
       ),

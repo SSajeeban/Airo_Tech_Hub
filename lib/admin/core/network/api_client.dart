@@ -209,7 +209,7 @@ class ApiClient {
   Future<String> askAiTeacher({
     required String prompt,
     required String taskType, // 'question', 'exam', 'notes'
-    required String language, // 'en', 'ta'
+    required String language, // 'en', 'ta', 'si'
   }) async {
     try {
       final response = await _dio.post(
@@ -221,7 +221,14 @@ class ApiClient {
           'Response generated successfully.';
     } catch (_) {
       // Clean fallback response simulating the AI Teacher response
-      if (language == 'ta') {
+      if (language == 'si') {
+        if (taskType == 'exam') {
+          return 'AI සේවාව දැනට ලබාගත නොහැක.\n\nමාතෘකාව: $prompt\n\nඋදාහරණ ප්‍රශ්න පත්‍රය:\n1. මාතෘකාවේ මූලික සංකල්ප පැහැදිලි කරන්න.\n2. ප්‍රධාන ලක්ෂණ විස්තර කරන්න.\n3. ප්‍රායෝගික උදාහරණ ලබා දෙන්න.';
+        } else if (taskType == 'notes') {
+          return 'AI සේවාව දැනට ලබාගත නොහැක.\n\nමාතෘකාව: $prompt\n\nඋදාහරණ අධ්‍යයන සටහන්:\n• හැඳින්වීම\n• මූලික සංකල්ප\n• ප්‍රධාන ලක්ෂණ\n• ප්‍රායෝගික භාවිතය\n• සාරාංශය';
+        }
+        return 'AI සේවාව දැනට ලබාගත නොහැක. කරුණාකර පසුව නැවත උත්සාහ කරන්න.\n\nඔබගේ ප්‍රශ්නය: $prompt';
+      } else if (language == 'ta') {
         if (taskType == 'exam') {
           return 'AI ஆசிரியர் தேர்வு வினாத்தாள்:\n1. கணினி என்றால் என்ன? அதன் முக்கிய பாகங்களை விளக்குக.\n2. மென்பொருள் மற்றும் வன்பொருள் இடையே உள்ள வேறுபாடுகள் யாவை?\n3. இணையத்தின் பயன்களைப் பட்டியலிடுக.';
         } else if (taskType == 'notes') {

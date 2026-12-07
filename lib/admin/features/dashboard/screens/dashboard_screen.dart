@@ -157,6 +157,38 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     });
   }
 
+  Future<void> _showCreateGroupSheet() async {
+    final details = await showModalBottomSheet<_NewGroupDetails>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const _CreateGroupSheet(),
+    );
+    if (details == null || !mounted) return;
+
+    final now = DateTime.now();
+    final normalizedCode = details.name
+        .replaceAll(RegExp(r'[^A-Za-z0-9]'), '')
+        .toUpperCase();
+    final group = GroupModel(
+      id: 'grp_${now.microsecondsSinceEpoch}',
+      name: details.name,
+      code: normalizedCode.isEmpty
+          ? 'AIR01'
+          : normalizedCode.substring(0, normalizedCode.length.clamp(0, 6)),
+      description: details.description,
+      memberCount: 0,
+      schedule: 'Flexible',
+      createdAt: now,
+      customFields: details.grade.isEmpty ? {} : {'Grade': details.grade},
+    );
+    ref.read(groupsProvider.notifier).update((groups) => [...groups, group]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final groups = ref.watch(groupsProvider);
@@ -239,7 +271,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               isSinhala: isSinhala,
               onGroupSelected: (group) =>
                   context.push('/app/groups/${group.id}'),
-              onAddGroup: () => context.push('/app/groups/new'),
+              onAddGroup: _showCreateGroupSheet,
             ),
           ],
         );
@@ -1359,6 +1391,180 @@ class _GroupCards extends StatelessWidget {
   }
 }
 
+class _NewGroupDetails {
+  const _NewGroupDetails({
+    required this.name,
+    required this.grade,
+    required this.description,
+  });
+
+  final String name;
+  final String grade;
+  final String description;
+}
+
+class _CreateGroupSheet extends StatefulWidget {
+  const _CreateGroupSheet();
+
+  @override
+  State<_CreateGroupSheet> createState() => _CreateGroupSheetState();
+}
+
+class _CreateGroupSheetState extends State<_CreateGroupSheet> {
+  static const _teal = Color(0xFF148F77);
+  static const _navy = Color(0xFF1E293B);
+  static const _border = Color(0xFFE2E8F0);
+
+  final _nameController = TextEditingController();
+  final _gradeController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  String? _nameError;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _gradeController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  void _createGroup() {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _nameError = 'Enter a group name.');
+      return;
+    }
+
+    Navigator.of(context).pop(
+      _NewGroupDetails(
+        name: name,
+        grade: _gradeController.text.trim(),
+        description: _descriptionController.text.trim(),
+      ),
+    );
+  }
+
+  InputDecoration _decoration(String label, {String? hint, String? error}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      errorText: error,
+      labelStyle: const TextStyle(color: _navy),
+      hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: _border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: _teal, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottomInset),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Create group',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('dashboard-create-group-close'),
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: _navy),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('dashboard-create-group-name'),
+              controller: _nameController,
+              onChanged: (_) {
+                if (_nameError != null) setState(() => _nameError = null);
+              },
+              style: const TextStyle(color: _navy),
+              textCapitalization: TextCapitalization.words,
+              decoration: _decoration(
+                'Name',
+                hint: 'Group name',
+                error: _nameError,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const ValueKey('dashboard-create-group-grade'),
+              controller: _gradeController,
+              style: const TextStyle(color: _navy),
+              textCapitalization: TextCapitalization.words,
+              decoration: _decoration('Grade', hint: 'e.g. Grade 10'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const ValueKey('dashboard-create-group-description'),
+              controller: _descriptionController,
+              style: const TextStyle(color: _navy),
+              minLines: 3,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: _decoration(
+                'Description',
+                hint: 'Add a short description',
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 50,
+              child: FilledButton(
+                key: const ValueKey('dashboard-create-group-submit'),
+                onPressed: _createGroup,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _teal,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Create',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AddGroupCard extends StatelessWidget {
   const _AddGroupCard({
     required this.isTamil,
@@ -1487,115 +1693,117 @@ class _GroupCardState extends State<_GroupCard> {
       key: ValueKey('dashboard-group-card-${group.id}'),
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Container(
-              key: ValueKey('dashboard-group-card-header-${group.id}'),
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF8DA5AC), Color(0xFFB7C7CA)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (imageBytes != null)
-                    Positioned.fill(
-                      child: Image.memory(imageBytes, fit: BoxFit.cover),
-                    )
-                  else ...[
-                    Positioned(
-                      left: -18,
-                      top: -34,
-                      child: CircleAvatar(
-                        radius: 54,
-                        backgroundColor: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ),
-                    Positioned(
-                      right: -14,
-                      bottom: -40,
-                      child: CircleAvatar(
-                        radius: 60,
-                        backgroundColor: Colors.white.withValues(alpha: 0.12),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.auto_stories_outlined,
-                      color: Colors.white,
-                      size: 25,
-                    ),
-                  ],
-                  Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: IconButton(
-                      key: ValueKey('dashboard-group-image-button-${group.id}'),
-                      tooltip: widget.isTamil
-                          ? 'படம் சேர்க்கவும்'
-                          : widget.isSinhala
-                          ? 'රූපයක් එක් කරන්න'
-                          : 'Add group image',
-                      onPressed: _pickGroupImage,
-                      icon: Icon(
-                        Icons.add_circle_outline_rounded,
-                        key: ValueKey(
-                          'dashboard-group-action-icon-${group.id}',
-                        ),
-                        color: AppColors.accent,
-                        size: 24,
-                      ),
-                    ),
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Container(
+                key: ValueKey('dashboard-group-card-header-${group.id}'),
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF8DA5AC), Color(0xFFB7C7CA)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        widget.isTamil
-                            ? 'தரம்'
-                            : widget.isSinhala
-                            ? 'ශ්‍රේණිය'
-                            : 'Grade',
-                        style: TextStyle(
-                          color: colors.onSurfaceVariant,
-                          fontSize: 12,
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (imageBytes != null)
+                      Positioned.fill(
+                        child: Image.memory(imageBytes, fit: BoxFit.cover),
+                      )
+                    else ...[
+                      Positioned(
+                        left: -18,
+                        top: -34,
+                        child: CircleAvatar(
+                          radius: 54,
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          grade.isEmpty ? '—' : grade,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            color: colors.onSurface,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      Positioned(
+                        right: -14,
+                        bottom: -40,
+                        child: CircleAvatar(
+                          radius: 60,
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
                         ),
+                      ),
+                      const Icon(
+                        Icons.auto_stories_outlined,
+                        color: Colors.white,
+                        size: 25,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 2),
-                  InkWell(
-                    key: ValueKey('dashboard-group-subject-${group.id}'),
-                    onTap: widget.onTap,
-                    child: Text(
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: IconButton(
+                        key: ValueKey(
+                          'dashboard-group-image-button-${group.id}',
+                        ),
+                        tooltip: widget.isTamil
+                            ? 'படம் சேர்க்கவும்'
+                            : widget.isSinhala
+                            ? 'රූපයක් එක් කරන්න'
+                            : 'Add group image',
+                        onPressed: _pickGroupImage,
+                        icon: Icon(
+                          Icons.add_circle_outline_rounded,
+                          key: ValueKey(
+                            'dashboard-group-action-icon-${group.id}',
+                          ),
+                          color: AppColors.accent,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          widget.isTamil
+                              ? 'தரம்'
+                              : widget.isSinhala
+                              ? 'ශ්‍රේණිය'
+                              : 'Grade',
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            grade.isEmpty ? '—' : grade,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              color: colors.onSurface,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      key: ValueKey('dashboard-group-subject-${group.id}'),
                       subject.isEmpty ? group.name : subject,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1607,34 +1815,34 @@ class _GroupCardState extends State<_GroupCard> {
                         fontSize: 12,
                       ),
                     ),
-                  ),
-                  const Spacer(),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.groups_outlined,
-                        size: 16,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        widget.isTamil
-                            ? '${group.memberCount} உறுப்பினர்கள்'
-                            : widget.isSinhala
-                            ? 'සාමාජිකයින් ${group.memberCount}'
-                            : '${group.memberCount} members',
-                        style: TextStyle(
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.groups_outlined,
+                          size: 16,
                           color: colors.onSurfaceVariant,
-                          fontSize: 10,
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 5),
+                        Text(
+                          widget.isTamil
+                              ? '${group.memberCount} உறுப்பினர்கள்'
+                              : widget.isSinhala
+                              ? 'සාමාජිකයින් ${group.memberCount}'
+                              : '${group.memberCount} members',
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

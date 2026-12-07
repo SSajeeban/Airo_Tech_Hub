@@ -31,9 +31,8 @@ class _PortalScreenState extends State<PortalScreen> {
   }
 
   void _message(String english) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(tr(english))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(tr(english))));
   }
 
   Future<void> _submit() async {
@@ -63,9 +62,13 @@ class _PortalScreenState extends State<PortalScreen> {
       final role = await AuthService.instance.signIn(email, password);
       if (!mounted) return;
       if (role == UserRole.member) {
-        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => widget.memberPage));
+        Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => widget.memberPage));
       } else {
-        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AdminEntry()));
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const AdminEntry()),
+        );
       }
     } on AuthFailure catch (e) {
       if (mounted) _message(e.message);
@@ -84,7 +87,9 @@ class _PortalScreenState extends State<PortalScreen> {
     setState(() => _busy = true);
     try {
       await AuthService.instance.resetPassword(email);
-      if (mounted) _message('If this email has an account, a reset link was sent.');
+      if (mounted) {
+        _message('If this email has an account, a reset link was sent.');
+      }
     } on AuthFailure catch (e) {
       if (mounted) _message(e.message);
     } finally {
@@ -110,7 +115,9 @@ class _PortalScreenState extends State<PortalScreen> {
         const teal = Color(0xFF1B9A85);
 
         return Scaffold(
-          backgroundColor: scheme.surface,
+          backgroundColor: scheme.brightness == Brightness.dark
+              ? scheme.surface
+              : Colors.white,
           bottomNavigationBar: SafeArea(
             top: false,
             child: SizedBox(
@@ -288,8 +295,9 @@ class _PortalScreenState extends State<PortalScreen> {
                           ),
                         ),
                         const SizedBox(height: 14),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               tr(
@@ -297,9 +305,7 @@ class _PortalScreenState extends State<PortalScreen> {
                                     ? 'Already have an account?'
                                     : 'New here?',
                               ),
-                              style: TextStyle(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                              style: TextStyle(color: scheme.onSurfaceVariant),
                             ),
                             TextButton(
                               onPressed: () => _setMode(!_createMode),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 Future<void> themeWipe(
@@ -8,8 +9,8 @@ Future<void> themeWipe(
   VoidCallback change, {
   GlobalKey? from,
 }) async {
-  final boundary =
-      context.findAncestorRenderObjectOfType<RenderRepaintBoundary>();
+  final boundary = context
+      .findAncestorRenderObjectOfType<RenderRepaintBoundary>();
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (boundary == null || overlay == null) {
     change();
@@ -70,14 +71,17 @@ class _Wipe extends StatefulWidget {
 }
 
 class _WipeState extends State<_Wipe> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..addStatusListener((s) {
-      if (s == AnimationStatus.completed) widget.onDone();
-    });
-  late final Animation<double> _t =
-      CurvedAnimation(parent: _c, curve: Curves.easeInOutCubic);
+  late final AnimationController _c =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 900),
+      )..addStatusListener((s) {
+        if (s == AnimationStatus.completed) widget.onDone();
+      });
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _c,
+    curve: Curves.easeInOutCubic,
+  );
 
   @override
   void initState() {

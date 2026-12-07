@@ -124,16 +124,6 @@ class _MainShellState extends ConsumerState<MainShell> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(AppIcons.library),
-              title: Text(
-                _adminText(language, 'Library', 'நூலகம்', 'පුස්තකාලය'),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/library');
-              },
-            ),
-            ListTile(
               leading: const Icon(Icons.people_outline),
               title: Text(
                 _adminText(
@@ -467,23 +457,6 @@ class _MainShellState extends ConsumerState<MainShell> {
               ],
             )
           : widget.child,
-      floatingActionButton: selectedIndex == 0
-          ? FloatingActionButton(
-              heroTag: 'ai-teacher-fab',
-              tooltip: _adminText(
-                currentLang,
-                'AI Teacher',
-                'AI ஆசிரியர்',
-                'AI ගුරුවරයා',
-              ),
-              backgroundColor: AppColors.accent,
-              foregroundColor: Colors.white,
-              elevation: 6,
-              shape: const CircleBorder(),
-              onPressed: () => context.push('/app/ai-teacher'),
-              child: const Icon(Icons.auto_awesome_outlined, size: 24),
-            )
-          : null,
       bottomNavigationBar: screenWidth < 1000
           ? BottomNavigationBar(
               currentIndex: selectedIndex,
@@ -628,20 +601,6 @@ class _MainShellState extends ConsumerState<MainShell> {
               _adminText(language, 'Recording', 'பதிவுகள்', 'පටිගත කිරීම්'),
               location.startsWith('/app/recording'),
               () => context.go('/app/recording'),
-            ),
-            _desktopNavItem(
-              context,
-              AppIcons.library,
-              _adminText(language, 'Library', 'நூலகம்', 'පුස්තකාලය'),
-              location.startsWith('/app/library'),
-              () => context.go('/app/library'),
-            ),
-            _desktopNavItem(
-              context,
-              Icons.auto_awesome_outlined,
-              _adminText(language, 'AI Teacher', 'AI ஆசிரியர்', 'AI ගුරුවරයා'),
-              false,
-              () => context.go('/app/ai-teacher'),
             ),
             const SizedBox(height: 12),
             Divider(height: 1, color: dividerColor),
