@@ -130,6 +130,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/app/recording',
             builder: (context, state) => const RecordingScreen(),
           ),
+          GoRoute(
+            path: '/app/payments',
+            builder: (context, state) => const PaymentsScreen(),
+          ),
         ],
       ),
 
@@ -142,10 +146,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/app/notices',
         builder: (context, state) => const NoticesScreen(),
       ),
-      GoRoute(
-        path: '/app/payments',
-        builder: (context, state) => const PaymentsScreen(),
-      ),
+
       GoRoute(
         path: '/app/profile',
         builder: (context, state) => const ProfileScreen(),
