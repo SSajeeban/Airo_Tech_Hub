@@ -1145,65 +1145,398 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  LinearGradient _memberProfileGradient(bool isDark) {
+    return LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: isDark
+          ? const [Color(0xFF123B54), Color(0xFF12574F), Color(0xFF206444)]
+          : const [Color(0xFF116B9E), Color(0xFF1A9688), Color(0xFF36AC6C)],
+    );
+  }
+
   Future<void> _showProfileDetails() async {
-    final initial = _memberName.isNotEmpty ? _memberName[0].toUpperCase() : 'A';
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(_tr('Profile')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 36,
-                backgroundColor: const Color(0xFF1B9A85),
-                backgroundImage: _memberImage != null
-                    ? MemoryImage(base64Decode(_memberImage!))
-                    : null,
-                child: _memberImage == null
-                    ? Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 28,
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => StatefulBuilder(
+          builder: (context, refreshProfile) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+
+            final panelColor = isDark ? const Color(0xFF1B2730) : Colors.white;
+
+            final textColor = isDark
+                ? const Color(0xFFEDF4F7)
+                : const Color(0xFF212C58);
+
+            final mutedColor = isDark
+                ? const Color(0xFFA6B7C3)
+                : const Color(0xFF64748B);
+
+            final accent = isDark
+                ? const Color(0xFF65DCC4)
+                : const Color(0xFF1A9688);
+
+            final initial = _memberName.isNotEmpty
+                ? _memberName[0].toUpperCase()
+                : 'A';
+
+            Future<void> openEditor() async {
+              await _editProfile();
+              if (context.mounted) {
+                refreshProfile(() {});
+              }
+            }
+
+            Widget menuItem({
+              required IconData icon,
+              required Color iconColor,
+              required String title,
+              required String subtitle,
+            }) {
+              return ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 6,
+                ),
+                leading: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    icon,
+                    color: isDark
+                        ? Color.lerp(iconColor, Colors.white, 0.35)
+                        : iconColor,
+                    size: 21,
+                  ),
+                ),
+                title: Text(
+                  title,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  subtitle,
+                  style: TextStyle(color: mutedColor, fontSize: 12),
+                ),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  color: textColor,
+                  size: 22,
+                ),
+                onTap: openEditor,
+              );
+            }
+
+            String localized(String english, String tamil, String sinhala) {
+              if (AppSettings.instance.isTamil) return tamil;
+              if (AppSettings.instance.isSinhala) return sinhala;
+              return english;
+            }
+
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: _memberProfileGradient(isDark),
+                ),
+                child: SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
+                          ),
+                          child: IntrinsicHeight(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      IconButton(
+                                        onPressed: () =>
+                                            Navigator.pop(pageContext),
+                                        icon: const Icon(
+                                          Icons.arrow_back_rounded,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          _tr('Profile'),
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 48),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
+                                Center(
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      InkWell(
+                                        onTap: openEditor,
+                                        customBorder: const CircleBorder(),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: CircleAvatar(
+                                            radius: 52,
+                                            backgroundColor: const Color(
+                                              0xFFE0F2F1,
+                                            ),
+                                            backgroundImage:
+                                                _memberImage != null
+                                                ? MemoryImage(
+                                                    base64Decode(_memberImage!),
+                                                  )
+                                                : null,
+                                            child: _memberImage == null
+                                                ? Text(
+                                                    initial,
+                                                    style: const TextStyle(
+                                                      color: Color(0xFF1A9688),
+                                                      fontSize: 44,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  )
+                                                : null,
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: -2,
+                                        right: -4,
+                                        child: Material(
+                                          color: Colors.white,
+                                          shape: const CircleBorder(),
+                                          child: IconButton(
+                                            onPressed: openEditor,
+                                            icon: const Icon(
+                                              Icons.edit_rounded,
+                                              color: Color(0xFF1A9688),
+                                              size: 18,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        _memberName,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 25,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        _memberPhone,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Color(0xFFE0F2F1),
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 30),
+                                Expanded(
+                                  child: Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 680,
+                                      ),
+                                      child: Container(
+                                        width: double.infinity,
+                                        margin: const EdgeInsets.fromLTRB(
+                                          6,
+                                          0,
+                                          6,
+                                          12,
+                                        ),
+                                        padding: const EdgeInsets.fromLTRB(
+                                          14,
+                                          10,
+                                          14,
+                                          18,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: panelColor,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: accent,
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Material(
+                                          color: Colors.transparent,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              menuItem(
+                                                icon: Icons
+                                                    .person_outline_rounded,
+                                                iconColor: const Color(
+                                                  0xFF1A9688,
+                                                ),
+                                                title: localized(
+                                                  'Personal Details',
+                                                  'தனிப்பட்ட விவரங்கள்',
+                                                  'පෞද්ගලික විස්තර',
+                                                ),
+                                                subtitle: localized(
+                                                  'View and edit your information',
+                                                  'உங்கள் தகவல்களைத் திருத்துக',
+                                                  'ඔබගේ තොරතුරු සංස්කරණය කරන්න',
+                                                ),
+                                              ),
+                                              Divider(
+                                                height: 1,
+                                                color: mutedColor.withValues(
+                                                  alpha: 0.25,
+                                                ),
+                                              ),
+                                              menuItem(
+                                                icon: Icons
+                                                    .contact_phone_outlined,
+                                                iconColor: const Color(
+                                                  0xFF116B9E,
+                                                ),
+                                                title: localized(
+                                                  'Contact Information',
+                                                  'தொடர்பு விவரங்கள்',
+                                                  'සම්බන්ධතා තොරතුරු',
+                                                ),
+                                                subtitle: localized(
+                                                  'Phone, email and address',
+                                                  'தொலைபேசி, மின்னஞ்சல், முகவரி',
+                                                  'දුරකථන, ඊමේල් සහ ලිපිනය',
+                                                ),
+                                              ),
+                                              Divider(
+                                                height: 1,
+                                                color: mutedColor.withValues(
+                                                  alpha: 0.25,
+                                                ),
+                                              ),
+                                              menuItem(
+                                                icon: Icons.info_outline,
+                                                iconColor: const Color(
+                                                  0xFF36AC6C,
+                                                ),
+                                                title: localized(
+                                                  'About Me',
+                                                  'என்னைப் பற்றி',
+                                                  'මා ගැන',
+                                                ),
+                                                subtitle: localized(
+                                                  'Your personal introduction',
+                                                  'உங்கள் சுய அறிமுகம்',
+                                                  'ඔබගේ හැඳින්වීම',
+                                                ),
+                                              ),
+                                              Divider(
+                                                height: 1,
+                                                color: mutedColor.withValues(
+                                                  alpha: 0.25,
+                                                ),
+                                              ),
+                                              ListTile(
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 6,
+                                                    ),
+                                                leading: CircleAvatar(
+                                                  backgroundColor: accent
+                                                      .withValues(alpha: 0.12),
+                                                  child: Icon(
+                                                    Icons.groups_outlined,
+                                                    color: accent,
+                                                  ),
+                                                ),
+                                                title: Text(
+                                                  _tr('Group'),
+                                                  style: TextStyle(
+                                                    color: textColor,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                subtitle: Text(
+                                                  widget.group.name,
+                                                  style: TextStyle(
+                                                    color: mutedColor,
+                                                  ),
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              const SizedBox(height: 30),
+                                              Text(
+                                                'AIRO TECH HUB',
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  color: accent,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  letterSpacing: 0.6,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _profileDetail(_tr('Name'), _memberName),
-                    const SizedBox(height: 12),
-                    _profileDetail(_tr('Phone'), _memberPhone),
-                    const SizedBox(height: 12),
-                    _profileDetail(_tr('Group'), widget.group.name),
-                  ],
+                      );
+                    },
+                  ),
                 ),
               ),
-            ],
-          ),
+            );
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(_tr('Close')),
-          ),
-          FilledButton.icon(
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              await _editProfile();
-            },
-            icon: const Icon(Icons.edit_outlined),
-            label: Text(_tr('Edit profile')),
-          ),
-        ],
       ),
     );
   }
@@ -1297,171 +1630,336 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Widget _profileDetail(String label, String value) {
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: TextStyle(color: colors.onSurfaceVariant)),
-        const SizedBox(height: 2),
-        Text(value, style: TextStyle(color: colors.onSurface)),
-      ],
-    );
-  }
-
   Future<void> _editProfile() async {
     _nameController.text = _memberName;
     _phoneController.text = _memberPhone;
+
     final extraCtrls = <String, TextEditingController>{
       for (final k in _extraFields)
         k: TextEditingController(text: _extra[k] ?? ''),
     };
+
     final formKey = GlobalKey<FormState>();
     String? tempImage = _memberImage;
 
-    final updated = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final initial = _nameController.text.isNotEmpty
-              ? _nameController.text[0].toUpperCase()
-              : 'A';
-          return AlertDialog(
-            title: Text(_isTamil ? 'சுயவிவரத்தைத் திருத்து' : 'Edit profile'),
-            content: Form(
-              key: formKey,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 44,
-                            backgroundColor: const Color(0xFF1B9A85),
-                            backgroundImage: tempImage != null
-                                ? MemoryImage(base64Decode(tempImage!))
-                                : null,
-                            child: tempImage == null
-                                ? Text(
-                                    initial,
-                                    style: const TextStyle(
-                                      fontSize: 34,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: InkWell(
-                              onTap: () async {
-                                await _showImagePickerSheet(
-                                  dialogContext,
-                                  hasImage: tempImage != null,
-                                  onImageSelected: (newImage) {
-                                    setDialogState(() {
-                                      tempImage = newImage;
-                                    });
-                                  },
-                                  onImageRemoved: () {
-                                    setDialogState(() {
-                                      tempImage = null;
-                                    });
-                                  },
-                                );
-                              },
-                              customBorder: const CircleBorder(),
-                              child: CircleAvatar(
-                                radius: 15,
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .primary,
-                                child: const Icon(
-                                  Icons.camera_alt,
-                                  size: 16,
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+
+            final panelColor = isDark ? const Color(0xFF1B2730) : Colors.white;
+
+            final outlineColor = isDark
+                ? const Color(0xFF368E80)
+                : const Color(0xFF1A9688);
+
+            final fieldColor = isDark
+                ? const Color(0xFF23343E)
+                : const Color(0xFFF7FAFA);
+
+            final initial = _nameController.text.isNotEmpty
+                ? _nameController.text[0].toUpperCase()
+                : 'A';
+
+            final inputBorder = OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: outlineColor.withValues(alpha: 0.35),
+              ),
+            );
+
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: _memberProfileGradient(isDark),
+                ),
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, false),
+                              icon: const Icon(
+                                Icons.arrow_back_rounded,
+                                color: Colors.white,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                _tr('Edit profile'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
                                   color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 48),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(6, 16, 6, 12),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 680),
+                              child: Column(
+                                children: [
+                                  Center(
+                                    child: Stack(
+                                      children: [
+                                        CircleAvatar(
+                                          radius: 44,
+                                          backgroundColor: const Color(
+                                            0xFFE0F2F1,
+                                          ),
+                                          backgroundImage: tempImage != null
+                                              ? MemoryImage(
+                                                  base64Decode(tempImage!),
+                                                )
+                                              : null,
+                                          child: tempImage == null
+                                              ? Text(
+                                                  initial,
+                                                  style: const TextStyle(
+                                                    fontSize: 34,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Color(0xFF1A9688),
+                                                  ),
+                                                )
+                                              : null,
+                                        ),
+                                        Positioned(
+                                          bottom: 0,
+                                          right: 0,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              await _showImagePickerSheet(
+                                                dialogContext,
+                                                hasImage: tempImage != null,
+                                                onImageSelected: (newImage) {
+                                                  setDialogState(() {
+                                                    tempImage = newImage;
+                                                  });
+                                                },
+                                                onImageRemoved: () {
+                                                  setDialogState(() {
+                                                    tempImage = null;
+                                                  });
+                                                },
+                                              );
+                                            },
+                                            customBorder: const CircleBorder(),
+                                            child: CircleAvatar(
+                                              radius: 15,
+                                              backgroundColor: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              child: const Icon(
+                                                Icons.camera_alt,
+                                                size: 16,
+                                                color: Color(0xFF1A9688),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () async {
+                                      await _showImagePickerSheet(
+                                        dialogContext,
+                                        hasImage: tempImage != null,
+                                        onImageSelected: (newImage) {
+                                          setDialogState(() {
+                                            tempImage = newImage;
+                                          });
+                                        },
+                                        onImageRemoved: () {
+                                          setDialogState(() {
+                                            tempImage = null;
+                                          });
+                                        },
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      Icons.photo_camera_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      AppSettings.instance.isSinhala
+                                          ? 'ඡායාරූපය වෙනස් කරන්න'
+                                          : (_isTamil
+                                                ? 'படத்தை மாற்றுக'
+                                                : 'Change photo'),
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(18),
+                                    decoration: BoxDecoration(
+                                      color: panelColor,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(color: outlineColor),
+                                    ),
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: Theme(
+                                        data: Theme.of(context).copyWith(
+                                          inputDecorationTheme:
+                                              InputDecorationTheme(
+                                                filled: true,
+                                                fillColor: fieldColor,
+                                                border: inputBorder,
+                                                enabledBorder: inputBorder,
+                                                focusedBorder:
+                                                    OutlineInputBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            12,
+                                                          ),
+                                                      borderSide: BorderSide(
+                                                        color: outlineColor,
+                                                        width: 1.5,
+                                                      ),
+                                                    ),
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 14,
+                                                      vertical: 16,
+                                                    ),
+                                              ),
+                                        ),
+                                        child: Form(
+                                          key: formKey,
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              TextFormField(
+                                                controller: _nameController,
+                                                onChanged: (_) =>
+                                                    setDialogState(() {}),
+                                                decoration: InputDecoration(
+                                                  labelText: _isTamil
+                                                      ? 'பெயர்'
+                                                      : 'Name',
+                                                ),
+                                                validator: (value) =>
+                                                    value == null ||
+                                                        value.trim().isEmpty
+                                                    ? (_isTamil
+                                                          ? 'பெயரை உள்ளிடவும்'
+                                                          : 'Enter a name')
+                                                    : null,
+                                              ),
+                                              const SizedBox(height: 8),
+                                              TextFormField(
+                                                controller: _phoneController,
+                                                keyboardType:
+                                                    TextInputType.phone,
+                                                decoration: InputDecoration(
+                                                  labelText: _isTamil
+                                                      ? 'தொலைபேசி'
+                                                      : 'Phone',
+                                                ),
+                                                validator: (value) =>
+                                                    value == null ||
+                                                        value.trim().isEmpty
+                                                    ? (_isTamil
+                                                          ? 'தொலைபேசி எண்ணை உள்ளிடவும்'
+                                                          : 'Enter a phone number')
+                                                    : null,
+                                              ),
+                                              ..._buildExtraFields(
+                                                extraCtrls,
+                                                setDialogState,
+                                              ),
+                                              const SizedBox(height: 24),
+                                              FilledButton(
+                                                style: FilledButton.styleFrom(
+                                                  backgroundColor: const Color(
+                                                    0xFF117D72,
+                                                  ),
+                                                  foregroundColor: Colors.white,
+                                                  minimumSize:
+                                                      const Size.fromHeight(50),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
+                                                  ),
+                                                ),
+                                                onPressed: () {
+                                                  if (formKey.currentState!
+                                                      .validate()) {
+                                                    Navigator.pop(
+                                                      dialogContext,
+                                                      true,
+                                                    );
+                                                  }
+                                                },
+                                                child: Text(_tr('Save')),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(
+                                                  dialogContext,
+                                                  false,
+                                                ),
+                                                child: Text(_tr('Cancel')),
+                                              ),
+                                              const SizedBox(height: 18),
+                                              Text(
+                                                'AIRO TECH HUB',
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  color: isDark
+                                                      ? const Color(0xFF65DCC4)
+                                                      : const Color(0xFF1A9688),
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  letterSpacing: 0.6,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextButton.icon(
-                      onPressed: () async {
-                        await _showImagePickerSheet(
-                          dialogContext,
-                          hasImage: tempImage != null,
-                          onImageSelected: (newImage) {
-                            setDialogState(() {
-                              tempImage = newImage;
-                            });
-                          },
-                          onImageRemoved: () {
-                            setDialogState(() {
-                              tempImage = null;
-                            });
-                          },
-                        );
-                      },
-                      icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                      label: Text(
-                        _isTamil ? 'படத்தை மாற்றுக' : 'Change photo',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _nameController,
-                      onChanged: (_) => setDialogState(() {}),
-                      decoration: InputDecoration(
-                        labelText: _isTamil ? 'பெயர்' : 'Name',
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? (_isTamil ? 'பெயரை உள்ளிடவும்' : 'Enter a name')
-                          : null,
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: _isTamil ? 'தொலைபேசி' : 'Phone',
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? (_isTamil
-                                ? 'தொலைபேசி எண்ணை உள்ளிடவும்'
-                                : 'Enter a phone number')
-                          : null,
-                    ),
-                    ..._buildExtraFields(extraCtrls, setDialogState),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(_isTamil ? 'ரத்து' : 'Cancel'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    Navigator.pop(dialogContext, true);
-                  }
-                },
-                child: Text(_isTamil ? 'சேமி' : 'Save'),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
 
