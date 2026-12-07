@@ -127,4 +127,137 @@ class ChatGroupStore {
 
     return group;
   }
+
+  static Future<void> updatePhoto({
+    required int memberId,
+    required int classGroupId,
+    required String groupId,
+    required String? photoBase64,
+  }) async {
+    if (photoBase64 != null && photoBase64.length > 1400000) {
+      throw ArgumentError('Group photo is too large');
+    }
+
+    final groups = await load(memberId: memberId, classGroupId: classGroupId);
+
+    final index = groups.indexWhere((group) => group.id == groupId);
+
+    if (index == -1) {
+      throw StateError('Group not found');
+    }
+
+    final group = groups[index];
+
+    groups[index] = SavedChatGroup(
+      id: group.id,
+      name: group.name,
+      members: group.members,
+      createdAt: group.createdAt,
+      photoBase64: photoBase64,
+    );
+
+    final prefs = await SharedPreferences.getInstance();
+
+    final saved = await prefs.setString(
+      _key(memberId, classGroupId),
+      jsonEncode(groups.map((item) => item.toJson()).toList()),
+    );
+
+    if (!saved) {
+      throw StateError('Could not update group photo');
+    }
+  }
+
+  static Future<SavedChatGroup> updateGroup({
+    required int memberId,
+    required int classGroupId,
+    required String groupId,
+    String? name,
+    List<SavedChatContact>? members,
+  }) async {
+    final groups = await load(memberId: memberId, classGroupId: classGroupId);
+
+    final index = groups.indexWhere((group) => group.id == groupId);
+
+    if (index == -1) {
+      throw StateError('Group not found');
+    }
+
+    final current = groups[index];
+    final cleanName = (name ?? current.name).trim();
+
+    if (cleanName.isEmpty || cleanName.length > 100) {
+      throw ArgumentError('Invalid group name');
+    }
+
+    final uniqueMembers = <String, SavedChatContact>{};
+
+    for (final member in members ?? current.members) {
+      final phone = ChatContactStore.normalizePhone(member.phone);
+
+      if (phone.length < 7 || phone.length > 15) {
+        throw ArgumentError('Invalid member phone number');
+      }
+
+      uniqueMembers[phone] = member;
+    }
+
+    if (uniqueMembers.isEmpty) {
+      throw ArgumentError('Keep at least one group member');
+    }
+
+    final updated = SavedChatGroup(
+      id: current.id,
+      name: cleanName,
+      members: List.unmodifiable(uniqueMembers.values),
+      photoBase64: current.photoBase64,
+      createdAt: current.createdAt,
+    );
+
+    groups[index] = updated;
+
+    final prefs = await SharedPreferences.getInstance();
+
+    final saved = await prefs.setString(
+      _key(memberId, classGroupId),
+      jsonEncode(groups.map((item) => item.toJson()).toList()),
+    );
+
+    if (!saved) {
+      throw StateError('Could not update group');
+    }
+
+    return updated;
+  }
+
+  static Future<void> leaveGroup({
+    required int memberId,
+    required int classGroupId,
+    required String groupId,
+  }) async {
+    if (!groupId.startsWith('group:custom:$memberId:')) {
+      throw ArgumentError('Only custom groups can be removed');
+    }
+
+    final groups = await load(memberId: memberId, classGroupId: classGroupId);
+
+    final index = groups.indexWhere((group) => group.id == groupId);
+
+    if (index == -1) {
+      throw StateError('Group not found');
+    }
+
+    groups.removeAt(index);
+
+    final prefs = await SharedPreferences.getInstance();
+
+    final saved = await prefs.setString(
+      _key(memberId, classGroupId),
+      jsonEncode(groups.map((group) => group.toJson()).toList()),
+    );
+
+    if (!saved) {
+      throw StateError('Could not leave group');
+    }
+  }
 }

@@ -264,6 +264,7 @@ class LibraryItem {
   final String size;
   final DateTime uploadedAt;
   final String? url;
+  final String description;
 
   const LibraryItem({
     required this.id,
@@ -273,6 +274,7 @@ class LibraryItem {
     required this.size,
     required this.uploadedAt,
     this.url,
+    this.description = '',
   });
 
   factory LibraryItem.fromJson(Map<String, dynamic> json) {
@@ -286,6 +288,7 @@ class LibraryItem {
           ? DateTime.tryParse(json['uploadedAt'] as String) ?? DateTime.now()
           : DateTime.now(),
       url: json['url'] as String?,
+      description: json['description'] as String? ?? '',
     );
   }
 }

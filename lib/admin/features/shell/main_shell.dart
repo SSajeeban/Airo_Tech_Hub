@@ -1,4 +1,5 @@
 import '../../../chat_bell.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -88,7 +89,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (location.startsWith('/app/chat')) return 1;
     if (location.startsWith('/app/groups')) return 2;
     if (location.startsWith('/app/meetings')) return 3;
-    if (location.startsWith('/app/library') ||
+    if (location.startsWith('/app/quiz') ||
+        location.startsWith('/app/library') ||
         location.startsWith('/app/members') ||
         location.startsWith('/app/notices') ||
         location.startsWith('/app/payments') ||
@@ -123,16 +125,6 @@ class _MainShellState extends ConsumerState<MainShell> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(AppIcons.library),
-              title: Text(
-                _adminText(language, 'Library', 'நூலகம்', 'පුස්තකාලය'),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/library');
-              },
-            ),
             ListTile(
               leading: const Icon(Icons.people_outline),
               title: Text(
@@ -176,6 +168,16 @@ class _MainShellState extends ConsumerState<MainShell> {
               onTap: () {
                 Navigator.pop(sheetContext);
                 context.push('/app/payments');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.quiz_outlined),
+              title: Text(
+                _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                context.push('/app/quiz');
               },
             ),
             ListTile(
@@ -269,40 +271,51 @@ class _MainShellState extends ConsumerState<MainShell> {
           ChatUnreadBuilder(
             teacher: true,
             builder: (context, unread, markRead) => IconButton(
-            tooltip: _adminText(
-              currentLang,
-              'Notifications',
-              'அறிவிப்புகள்',
-              'දැනුම්දීම්',
+              tooltip: _adminText(
+                currentLang,
+                'Notifications',
+                'அறிவிப்புகள்',
+                'දැනුම්දීම්',
+              ),
+              icon: Badge.count(
+                count: notices.length + unread.length,
+                isLabelVisible: notices.length + unread.length > 0,
+                child: const Icon(AppIcons.notification),
+              ),
+              onPressed: () async {
+                if (unread.isEmpty) {
+                  context.push('/app/notices');
+                  return;
+                }
+                final picked = await showUnreadChats(
+                  context,
+                  unread,
+                  _adminText(
+                    currentLang,
+                    'Notifications',
+                    'அறிவிப்புகள்',
+                    'දැනුම්දීම්',
+                  ),
+                  _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
+                  otherLabel: notices.isEmpty
+                      ? null
+                      : _adminText(
+                          currentLang,
+                          'Notices',
+                          'அறிவிப்புகள்',
+                          'දැන්වීම්',
+                        ),
+                );
+                if (!context.mounted || picked == null) return;
+                if (picked == '*') {
+                  context.push('/app/notices');
+                  return;
+                }
+                ChatHub.instance.requestOpen(picked);
+                context.go('/app/chat');
+              },
             ),
-            icon: Badge.count(
-              count: notices.length + unread.length,
-              isLabelVisible: notices.length + unread.length > 0,
-              child: const Icon(AppIcons.notification),
-            ),
-            onPressed: () async {
-              if (unread.isEmpty) {
-                context.push('/app/notices');
-                return;
-              }
-              final picked = await showUnreadChats(
-                context,
-                unread,
-                _adminText(currentLang, 'Notifications', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
-                _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
-                otherLabel: notices.isEmpty
-                    ? null
-                    : _adminText(currentLang, 'Notices', 'அறிவிப்புகள்', 'දැන්වීම්'),
-              );
-              if (!context.mounted || picked == null) return;
-              if (picked == '*') {
-                context.push('/app/notices');
-                return;
-              }
-              ChatHub.instance.requestOpen(picked);
-              context.go('/app/chat');
-            },
-          )),
+          ),
           if (screenWidth < 380)
             _buildCompactSettingsMenu(currentLang, isDark)
           else ...[
@@ -341,7 +354,11 @@ class _MainShellState extends ConsumerState<MainShell> {
                 size: 20,
               ),
               key: _themeButtonKey,
-              onPressed: () => themeWipe(context, from: _themeButtonKey, () => ref.read(themeModeProvider.notifier).toggleTheme()),
+              onPressed: () => themeWipe(
+                context,
+                from: _themeButtonKey,
+                () => ref.read(themeModeProvider.notifier).toggleTheme(),
+              ),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12, horizontal: 2),
@@ -467,23 +484,6 @@ class _MainShellState extends ConsumerState<MainShell> {
               ],
             )
           : widget.child,
-      floatingActionButton: selectedIndex == 0
-          ? FloatingActionButton(
-              heroTag: 'ai-teacher-fab',
-              tooltip: _adminText(
-                currentLang,
-                'AI Teacher',
-                'AI ஆசிரியர்',
-                'AI ගුරුවරයා',
-              ),
-              backgroundColor: AppColors.accent,
-              foregroundColor: Colors.white,
-              elevation: 6,
-              shape: const CircleBorder(),
-              onPressed: () => context.push('/app/ai-teacher'),
-              child: const Icon(Icons.auto_awesome_outlined, size: 24),
-            )
-          : null,
       bottomNavigationBar: screenWidth < 1000
           ? BottomNavigationBar(
               currentIndex: selectedIndex,
@@ -624,24 +624,17 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
             _desktopNavItem(
               context,
+              Icons.quiz_outlined,
+              _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+              location.startsWith('/app/quiz'),
+              () => context.go('/app/quiz'),
+            ),
+            _desktopNavItem(
+              context,
               Icons.radio_button_checked_outlined,
               _adminText(language, 'Recording', 'பதிவுகள்', 'පටිගත කිරීම්'),
               location.startsWith('/app/recording'),
               () => context.go('/app/recording'),
-            ),
-            _desktopNavItem(
-              context,
-              AppIcons.library,
-              _adminText(language, 'Library', 'நூலகம்', 'පුස්තකාලය'),
-              location.startsWith('/app/library'),
-              () => context.go('/app/library'),
-            ),
-            _desktopNavItem(
-              context,
-              Icons.auto_awesome_outlined,
-              _adminText(language, 'AI Teacher', 'AI ஆசிரியர்', 'AI ගුරුවරයා'),
-              false,
-              () => context.go('/app/ai-teacher'),
             ),
             const SizedBox(height: 12),
             Divider(height: 1, color: dividerColor),

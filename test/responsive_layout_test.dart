@@ -190,11 +190,16 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('member-compact-settings')));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('English'), findsOneWidget);
-    expect(find.text('Tamil'), findsOneWidget);
-    expect(find.text('Sinhala'), findsOneWidget);
+    final more = find.widgetWithIcon(NavigationDestination, Icons.more_horiz);
+
+    expect(more, findsOneWidget);
+    await tester.tap(more);
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.widgetWithText(ListTile, 'Library'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'My Attendance'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Payments'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

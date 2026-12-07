@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:invetory_system/admin/core/network/api_client.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
 import 'package:invetory_system/admin/core/constants/app_colors.dart';
 import 'package:invetory_system/admin/core/services/storage_service.dart';
@@ -202,9 +201,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('admin AI button opens the generator and returns its answer', (
+  testWidgets('admin navigation hides AI Teacher and Library shortcuts', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final storage = await _storageForRole(UserRole.subscriber);
     final router = GoRouter(
       initialLocation: '/app',
@@ -217,10 +221,6 @@ void main() {
               builder: (context, state) =>
                   const Scaffold(body: Text('Dashboard')),
             ),
-            GoRoute(
-              path: '/app/ai-teacher',
-              builder: (context, state) => const AiTeacherScreen(),
-            ),
           ],
         ),
       ],
@@ -229,10 +229,7 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          storageServiceProvider.overrideWithValue(storage),
-          apiClientProvider.overrideWithValue(_FakeAiApiClient(storage)),
-        ],
+        overrides: [storageServiceProvider.overrideWithValue(storage)],
         child: MaterialApp.router(
           theme: AppTheme.lightTheme(),
           routerConfig: router,
@@ -241,22 +238,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('AI Teacher'));
-    await tester.pumpAndSettle();
-    expect(find.text('AI Teacher'), findsOneWidget);
     expect(find.byTooltip('AI Teacher'), findsNothing);
+    expect(find.text('Library'), findsNothing);
 
-    await tester.enterText(
-      find.byType(TextField).first,
-      'Explain photosynthesis.',
-    );
-    await tester.tap(find.text('Ask AI Teacher'));
+    tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
-
-    expect(
-      find.text('Generated answer: Explain photosynthesis.'),
-      findsOneWidget,
-    );
+    await tester.tap(find.text('More').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Library'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -342,17 +331,4 @@ Future<StorageService> _storageForRole(UserRole role) async {
     ),
   );
   return storage;
-}
-
-class _FakeAiApiClient extends ApiClient {
-  _FakeAiApiClient(super.storage);
-
-  @override
-  Future<String> askAiTeacher({
-    required String prompt,
-    required String taskType,
-    required String language,
-  }) async {
-    return 'Generated answer: $prompt';
-  }
 }

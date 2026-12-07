@@ -70,6 +70,59 @@ service cloud.firestore {
       allow delete: if isAdmin() && resource.data.teacherEmail == myEmail();
     }
 
+    // Quiz schedules published by teachers.
+    function validQuiz(id) {
+      let q = request.resource.data;
+
+      return q.keys().hasAll([
+          'id', 'teacherEmail', 'teacherName', 'subject',
+          'title', 'description', 'startTime',
+          'endTime', 'publishedAt'
+        ])
+        && q.keys().hasOnly([
+          'id', 'teacherEmail', 'teacherName', 'subject',
+          'title', 'description', 'startTime',
+          'endTime', 'publishedAt'
+        ])
+        && q.id == id
+        && q.teacherEmail == myEmail()
+        && q.teacherName is string
+        && q.teacherName.size() > 0
+        && q.teacherName.size() <= 150
+        && q.subject is string
+        && q.subject.size() > 0
+        && q.subject.size() <= 150
+        && q.title is string
+        && q.title.size() > 0
+        && q.title.size() <= 200
+        && q.description is string
+        && q.description.size() <= 5000
+        && q.startTime is string
+        && q.endTime is string
+        && q.publishedAt is string
+        && q.startTime < q.endTime;
+    }
+
+    match /quizzes/{id} {
+      allow read: if signedIn()
+        && (
+          resource.data.teacherEmail == myEmail()
+          || acceptedBy(resource.data.teacherEmail)
+        );
+
+      allow create: if isAdmin()
+        && validQuiz(id);
+
+      allow update: if isAdmin()
+        && resource.data.teacherEmail == myEmail()
+        && validQuiz(id)
+        && request.resource.data.publishedAt
+            == resource.data.publishedAt;
+
+      allow delete: if isAdmin()
+        && resource.data.teacherEmail == myEmail();
+    }
+
     // Chat messages: only the two people in the chat can read or write.
     match /chats/{chatId}/messages/{messageId} {
       allow read: if signedIn() && myEmail() in resource.data.participants;

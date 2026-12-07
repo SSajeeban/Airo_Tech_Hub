@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,8 +34,10 @@ class ChatHub extends ChangeNotifier {
   /// Chat the user picked in the bell and that still has to be opened.
   String? pending;
 
-  String get _me =>
-      FirebaseAuth.instance.currentUser?.email?.toLowerCase() ?? '';
+  String get _me {
+    if (Firebase.apps.isEmpty) return '';
+    return FirebaseAuth.instance.currentUser?.email?.toLowerCase() ?? '';
+  }
 
   String _key(String other) => 'chat_read_${_me}_$other';
 
@@ -44,6 +47,9 @@ class ChatHub extends ChangeNotifier {
       _reset();
       _user = _me;
     }
+
+    if (_user.isEmpty) return;
+
     try {
       _prefs = await SharedPreferences.getInstance();
       final people = <String, String>{};
@@ -270,7 +276,11 @@ Future<String?> showUnreadChats(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (final u in g.reversed)
-                      Text(u.text, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(
+                        u.text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                 ),
                 trailing: Badge.count(count: g.length),

@@ -1,3 +1,16 @@
+import 'chat_custom_sticker_store.dart';
+import 'chat_custom_sticker_editor.dart';
+import 'chat_photo_editor.dart';
+
+import 'package:image/image.dart' as photo_img;
+
+import 'chat_sticker_store.dart';
+import 'services/chat_giphy_service.dart';
+import 'chat_giphy_panel.dart';
+import 'chat_group_store.dart';
+import 'chat_contact_store.dart';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import 'chat_settings_store.dart';
@@ -91,6 +104,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   bool _emojiPanelOpen = false;
   bool _voiceRecordingOpen = false;
   int _emojiTab = 0;
+  int _customStickerRevision = 0;
+  bool _openMyStickers = false;
   VoidCallback? _openEmojiSearch;
   final _scrollController = ItemScrollController();
   final _store = MockChatStore.instance;
@@ -488,7 +503,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          '${_tr(shouldBlock ? 'Block' : 'Unblock')} ${widget.contact.name}?',
+          '${_tr(shouldBlock ? 'Block' : 'Unblock')} ${_displayContact.name}?',
         ),
         content: Text(
           _tr(
@@ -556,6 +571,65 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     }
   }
 
+  MemberChatContact? _updatedProfile;
+
+  MemberChatContact get _displayContact => _updatedProfile ?? widget.contact;
+
+  Future<void> _refreshContactProfile() async {
+    final contact = widget.contact;
+
+    try {
+      MemberChatContact? updated;
+
+      if (contact.id.startsWith('group:custom:')) {
+        final groups = await ChatGroupStore.load(
+          memberId: widget.memberId,
+          classGroupId: widget.groupId,
+        );
+
+        for (final group in groups) {
+          if (group.id == contact.id) {
+            updated = MemberChatContact(
+              id: contact.id,
+              name: group.name,
+              type: contact.type,
+              photoBase64: group.photoBase64,
+              photoUrl: contact.photoUrl,
+            );
+            break;
+          }
+        }
+      } else if (contact.id.startsWith('saved:')) {
+        final contacts = await ChatContactStore.load(widget.memberId);
+
+        final phone = ChatContactStore.normalizePhone(contact.id.substring(6));
+
+        for (final person in contacts) {
+          if (ChatContactStore.normalizePhone(person.phone) == phone) {
+            updated = MemberChatContact(
+              id: contact.id,
+              name: person.name,
+              type: contact.type,
+              photoBase64: person.photoBase64,
+              photoUrl: contact.photoUrl,
+            );
+            break;
+          }
+        }
+      }
+
+      if (!mounted || widget.contact.id != contact.id) return;
+
+      if (updated != null) {
+        setState(() => _updatedProfile = updated);
+      }
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not refresh profile');
+      }
+    }
+  }
+
   Future<void> _openContactDetails() async {
     final onOpenContactDetails = widget.onOpenContactDetails;
     if (onOpenContactDetails != null) {
@@ -576,7 +650,9 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     final selected = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         builder: (pageContext) => ChatContactDetailsScreen(
-          contact: widget.contact,
+          ownerMemberId: widget.memberId,
+          classGroupId: widget.groupId,
+          contact: _displayContact,
           mediaCount: mediaCount,
           isBlocked: _chatRestricted,
           onAction: (action) {
@@ -585,6 +661,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
         ),
       ),
     );
+
+    if (!mounted) return;
+
+    if (selected == 'profile_removed') {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    await _refreshContactProfile();
 
     if (!mounted || selected == null) return;
 
@@ -595,7 +680,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ChatCallScreen(
-              contactName: widget.contact.name,
+              contactName: _displayContact.name,
               isVideoCall: selected == 'video',
             ),
           ),
@@ -605,6 +690,18 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       case 'search':
       case 'media':
         await _handleChatMenu(selected);
+        break;
+
+      case 'starred':
+        await _openStarredMessages();
+        break;
+
+      case 'export':
+        await _exportChat();
+        break;
+
+      case 'clear':
+        await _clearChat();
         break;
 
       case 'theme':
@@ -797,7 +894,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           memberId: widget.memberId,
           groupId: widget.groupId,
           conversationId: _conversationId,
-          contactName: widget.contact.name,
+          contactName: _displayContact.name,
           translate: _tr,
         ),
       ),
@@ -961,7 +1058,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       }
 
       final result = ChatExportService.createExport(
-        contactName: widget.contact.name,
+        contactName: _displayContact.name,
         messages: currentMessages,
         includeMedia: includeMedia,
       );
@@ -1212,7 +1309,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => ChatCallScreen(
-                                  contactName: widget.contact.name,
+                                  contactName: _displayContact.name,
                                   isVideoCall: true,
                                 ),
                               ),
@@ -1229,7 +1326,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => ChatCallScreen(
-                                  contactName: widget.contact.name,
+                                  contactName: _displayContact.name,
                                   isVideoCall: false,
                                 ),
                               ),
@@ -1265,42 +1362,46 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                     ],
                   ),
                 ],
-                title: Row(
-                  children: [
-                    ChatProfileAvatar(
-                      name: widget.contact.name,
-                      photoBase64: widget.contact.photoBase64,
-                      photoUrl: widget.contact.photoUrl,
-                      memberId: widget.contact.id.startsWith('student:')
-                          ? int.tryParse(widget.contact.id.split(':').last)
-                          : null,
-                      isGroup: widget.contact.type == ChatContactType.group,
-                      radius: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.contact.name,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            _tr(role),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                title: InkWell(
+                  onTap: _openContactDetails,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Row(
+                    children: [
+                      ChatProfileAvatar(
+                        name: _displayContact.name,
+                        photoBase64: _displayContact.photoBase64,
+                        photoUrl: _displayContact.photoUrl,
+                        memberId: widget.contact.id.startsWith('student:')
+                            ? int.tryParse(widget.contact.id.split(':').last)
+                            : null,
+                        isGroup: widget.contact.type == ChatContactType.group,
+                        radius: 20,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _displayContact.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              _tr(role),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
         body: _buildWallpaperBackground(
@@ -1308,12 +1409,6 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           child: SafeArea(
             child: Column(
               children: [
-                if (_selectionMode && !_chatSearchOpen)
-                  ListenableBuilder(
-                    listenable: _store,
-                    builder: (context, child) =>
-                        Center(child: _buildReactionBar()),
-                  ),
                 if (!_chatSearchOpen)
                   ListenableBuilder(
                     listenable: _store,
@@ -1808,6 +1903,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       setState(() {
         _emojiPanelOpen = true;
         _emojiTab = 0;
+        _openMyStickers = false;
         _openEmojiSearch = null;
       });
     }
@@ -1857,9 +1953,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     final screenHeight = MediaQuery.sizeOf(context).height;
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
 
-    final panelHeight = keyboardHeight > 0
-        ? 180.0
-        : (screenHeight * 0.40).clamp(220.0, 340.0).toDouble();
+    final availableHeight = screenHeight - keyboardHeight;
+
+    final panelHeight = _emojiTab == 0
+        ? (keyboardHeight > 0
+              ? 180.0
+              : (screenHeight * 0.40).clamp(220.0, 340.0).toDouble())
+        : (keyboardHeight > 0
+              ? (availableHeight * 0.55).clamp(0.0, 280.0).toDouble()
+              : (screenHeight * 0.48).clamp(260.0, 420.0).toDouble());
 
     return flutter_material.Material(
       color: background,
@@ -1903,6 +2005,9 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                               onTap: () {
                                 FocusScope.of(context).unfocus();
                                 setState(() {
+                                  if (_emojiTab != index) {
+                                    _openMyStickers = false;
+                                  }
                                   _emojiTab = index;
                                   _openEmojiSearch = null;
                                 });
@@ -1991,29 +2096,266 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                         ),
                       ),
                     )
-                  : Center(
-                      child: FilledButton.icon(
-                        icon: Icon(
-                          _emojiTab == 1
-                              ? Icons.gif_box_outlined
-                              : Icons.sticky_note_2_outlined,
-                        ),
-                        label: Text(
-                          _tr(_emojiTab == 1 ? 'Choose GIF' : 'Choose sticker'),
-                        ),
-                        onPressed: () {
-                          final option = _emojiTab == 1 ? 'GIF' : 'Sticker';
-
+                  : ChatGiphyPanel(
+                      key: ValueKey((_emojiTab, _customStickerRevision)),
+                      openMyStickers: _openMyStickers,
+                      stickers: _emojiTab == 2,
+                      memberId: widget.memberId,
+                      translate: _tr,
+                      onSelected: _sendGiphyMedia,
+                      onCustomSelected: _sendCustomSticker,
+                      onChooseFile: () {
+                        if (_emojiTab == 2) {
+                          _createCustomSticker();
+                        } else {
                           setState(() => _emojiPanelOpen = false);
-                          _pickAttachment(option);
-                        },
-                      ),
+                          _pickAttachment('GIF');
+                        }
+                      },
                     ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _createCustomSticker({Uint8List? sourceBytes}) async {
+    if (!mounted ||
+        _chatRestricted ||
+        _isEditingMessage ||
+        _selectionMode ||
+        _voiceRecordingOpen ||
+        _pickingAttachment) {
+      return;
+    }
+
+    _pickingAttachment = true;
+
+    try {
+      FocusScope.of(context).unfocus();
+
+      const maxBytes = 10 * 1024 * 1024;
+      final Uint8List bytes;
+
+      if (sourceBytes != null) {
+        if (sourceBytes.length > maxBytes) {
+          throw StateError('Image is too large');
+        }
+
+        bytes = Uint8List.fromList(sourceBytes);
+      } else {
+        final file = await FilePicker.pickFile(type: FileType.image);
+
+        if (!mounted || file == null) return;
+
+        final builder = BytesBuilder(copy: false);
+
+        await for (final chunk in file.readAsByteStream()) {
+          if (!mounted) return;
+
+          if (builder.length + chunk.length > maxBytes) {
+            throw StateError('Image is too large');
+          }
+
+          builder.add(chunk);
+        }
+
+        bytes = builder.takeBytes();
+      }
+
+      if (!mounted || _chatRestricted) return;
+
+      if (bytes.isEmpty) {
+        throw StateError('Empty image');
+      }
+
+      setState(() {
+        _emojiPanelOpen = false;
+        _openEmojiSearch = null;
+      });
+
+      final stickerBytes = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute<Uint8List>(
+          builder: (_) =>
+              ChatCustomStickerEditor(imageBytes: bytes, translate: _tr),
+        ),
+      );
+
+      if (!mounted || stickerBytes == null || _chatRestricted) {
+        return;
+      }
+
+      await ChatCustomStickerStore.add(widget.memberId, stickerBytes);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_tr('Sticker saved successfully'))),
+      );
+
+      if (!_chatRestricted &&
+          !_isEditingMessage &&
+          !_selectionMode &&
+          !_voiceRecordingOpen) {
+        setState(() {
+          _emojiTab = 2;
+          _openMyStickers = true;
+          _customStickerRevision++;
+          _emojiPanelOpen = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not create custom sticker');
+      }
+    } finally {
+      _pickingAttachment = false;
+    }
+  }
+
+  void _sendCustomSticker(ChatCustomSticker sticker) {
+    if (!mounted ||
+        _chatRestricted ||
+        _isEditingMessage ||
+        _selectionMode ||
+        _voiceRecordingOpen ||
+        _pickingAttachment) {
+      return;
+    }
+
+    if (sticker.bytes.isEmpty ||
+        sticker.bytes.length > ChatCustomStickerStore.maxStickerBytes) {
+      _showComingSoon('Invalid sticker');
+      return;
+    }
+
+    _pickingAttachment = true;
+
+    try {
+      FocusScope.of(context).unfocus();
+
+      _store.sendAttachment(
+        groupId: widget.groupId,
+        senderId: widget.memberId,
+        senderName: widget.memberName,
+        conversationId: _conversationId,
+        replyToMessageId: _findReplyMessage(_replyToMessageId)?.id,
+        fileName: sticker.name,
+        bytes: sticker.bytes,
+        type: ChatMessageType.image,
+      );
+
+      setState(() {
+        _emojiPanelOpen = false;
+        _emojiTab = 0;
+        _openEmojiSearch = null;
+        _replyToMessageId = null;
+        _selectedMessageIds.clear();
+      });
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.isAttached) {
+          return;
+        }
+
+        _scrollController.scrollTo(
+          index: 0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      });
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not send custom sticker');
+      }
+    } finally {
+      _pickingAttachment = false;
+    }
+  }
+
+  Future<void> _sendGiphyMedia(ChatGiphyItem item) async {
+    if (!mounted ||
+        _chatRestricted ||
+        _isEditingMessage ||
+        _selectionMode ||
+        _voiceRecordingOpen ||
+        _pickingAttachment) {
+      return;
+    }
+
+    _pickingAttachment = true;
+
+    final isSticker = _emojiTab == 2;
+    final replyId = _replyToMessageId;
+    final service = ChatGiphyService();
+
+    try {
+      FocusScope.of(context).unfocus();
+
+      final bytes = await service.downloadMedia(item);
+
+      if (!mounted ||
+          _chatRestricted ||
+          _isEditingMessage ||
+          _selectionMode ||
+          _voiceRecordingOpen) {
+        return;
+      }
+
+      final prefix = isSticker ? 'sticker' : 'gif';
+      final safeId = item.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+
+      _store.sendAttachment(
+        groupId: widget.groupId,
+        senderId: widget.memberId,
+        senderName: widget.memberName,
+        conversationId: _conversationId,
+        replyToMessageId: _findReplyMessage(replyId)?.id,
+        fileName: '${prefix}_$safeId.gif',
+        bytes: bytes,
+        type: ChatMessageType.image,
+      );
+
+      if (isSticker) {
+        try {
+          await ChatStickerStore.addRecent(widget.memberId, item);
+        } catch (_) {
+          // A collection save failure must not undo a sent message.
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _emojiPanelOpen = false;
+        _emojiTab = 0;
+        _openEmojiSearch = null;
+
+        if (_replyToMessageId == replyId) {
+          _replyToMessageId = null;
+        }
+
+        _selectedMessageIds.clear();
+      });
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.isAttached) return;
+
+        _scrollController.scrollTo(
+          index: 0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      });
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not send GIF or sticker');
+      }
+    } finally {
+      service.dispose();
+      _pickingAttachment = false;
+    }
   }
 
   bool _pickingAttachment = false;
@@ -2216,56 +2558,399 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     return '$bytes B';
   }
 
-  void _previewImage(MemberChatMessage message) {
-    final bytes = message.attachmentBytes;
+  Future<void> _runPhotoViewerAction(
+    MemberChatMessage message,
+    String action,
+  ) async {
+    if (!mounted || _voiceRecordingOpen) return;
 
-    if (bytes == null || bytes.isEmpty) return;
+    final available = _store
+        .messagesFor(
+          groupId: widget.groupId,
+          conversationId: _conversationId,
+          viewerId: widget.memberId,
+        )
+        .any((item) => item.id == message.id && !item.isDeleted);
 
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: Colors.black,
-          insetPadding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
+    if (!available) return;
+
+    if (action == 'Edit photo') {
+      await _editChatPhoto(message);
+      return;
+    }
+
+    if (action == 'Create sticker') {
+      final bytes = message.attachmentBytes;
+
+      if (bytes == null || bytes.isEmpty) return;
+
+      await _createCustomSticker(sourceBytes: bytes);
+      return;
+    }
+
+    if (action == 'Show in chat') {
+      await _jumpToOriginalMessage(message.id);
+      return;
+    }
+
+    setState(() {
+      _emojiPanelOpen = false;
+      _openEmojiSearch = null;
+      _selectedMessageIds
+        ..clear()
+        ..add(message.id);
+    });
+
+    try {
+      if (action == 'Forward') {
+        await _forwardSelectedMessages();
+      } else if (action == 'Delete') {
+        await _deleteSelectedMessages();
+      } else {
+        await _handleSelectedMessageAction(action);
+      }
+    } finally {
+      if (mounted &&
+          _selectedMessageIds.length == 1 &&
+          _selectedMessageIds.contains(message.id)) {
+        _clearMessageSelection();
+      }
+    }
+  }
+
+  bool get _canSendEditedPhoto =>
+      mounted &&
+      !_chatRestricted &&
+      !_isEditingMessage &&
+      !_selectionMode &&
+      !_voiceRecordingOpen;
+
+  Future<void> _editChatPhoto(MemberChatMessage message) async {
+    if (!mounted || _pickingAttachment || message.isDeleted) {
+      return;
+    }
+
+    final sourceBytes = message.attachmentBytes;
+
+    if (sourceBytes == null || sourceBytes.isEmpty) return;
+
+    _pickingAttachment = true;
+
+    try {
+      _messageFocus.unfocus();
+
+      final editedBytes = await Navigator.of(context).push<Uint8List>(
+        MaterialPageRoute<Uint8List>(
+          builder: (_) => ChatPhotoEditor(
+            imageBytes: Uint8List.fromList(sourceBytes),
+            translate: _tr,
+          ),
+        ),
+      );
+
+      if (!mounted || editedBytes == null || editedBytes.isEmpty) {
+        return;
+      }
+
+      final decoded = photo_img.decodeImage(editedBytes);
+
+      if (decoded == null) {
+        throw StateError('Invalid edited image');
+      }
+
+      final bytes = Uint8List.fromList(
+        photo_img.encodePng(photo_img.bakeOrientation(decoded)),
+      );
+
+      if (!mounted) return;
+
+      if (bytes.length > 10 * 1024 * 1024) {
+        _showComingSoon('Maximum file size is 10 MB');
+        return;
+      }
+
+      final fileName = 'edited_${DateTime.now().millisecondsSinceEpoch}.png';
+
+      await _showEditedPhotoActions(bytes, fileName);
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not edit photo');
+      }
+    } finally {
+      _pickingAttachment = false;
+    }
+  }
+
+  Future<void> _showEditedPhotoActions(Uint8List bytes, String fileName) async {
+    while (mounted) {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            backgroundColor: const Color(0xFF101619),
+            title: Text(
+              _tr('Edit photo'),
+              style: const TextStyle(color: Colors.white),
+            ),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        message.fileName ?? message.content,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white),
-                      ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight:
+                          MediaQuery.of(dialogContext).size.height * 0.45,
+                    ),
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 5,
+                      child: Image.memory(bytes, fit: BoxFit.contain),
                     ),
                   ),
-                  IconButton(
-                    tooltip: _tr('Download'),
-                    color: Colors.white,
-                    icon: const Icon(Icons.download),
-                    onPressed: () => _downloadAttachment(message),
-                  ),
-                  IconButton(
-                    tooltip: _tr('Close'),
-                    color: Colors.white,
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(dialogContext),
+                  const SizedBox(height: 12),
+                  Text(
+                    _attachmentSize(bytes.length),
+                    style: const TextStyle(color: Colors.white70),
                   ),
                 ],
               ),
-              Flexible(
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(_tr('Cancel')),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.of(dialogContext).pop('save'),
+                icon: const Icon(Icons.download_outlined),
+                label: Text(_tr('Save photo')),
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+              ),
+              FilledButton.icon(
+                onPressed: !_canSendEditedPhoto
+                    ? null
+                    : () => Navigator.of(dialogContext).pop('send'),
+                icon: const Icon(Icons.send),
+                label: Text(_tr('Send photo')),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF25D366),
+                  foregroundColor: const Color(0xFF101619),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted || action == null) return;
+
+      if (action == 'save') {
+        await _saveEditedPhoto(bytes, fileName);
+        continue;
+      }
+
+      if (action == 'send') {
+        final sent = _sendEditedPhoto(bytes, fileName);
+
+        if (sent) return;
+      }
+    }
+  }
+
+  Future<void> _saveEditedPhoto(Uint8List bytes, String fileName) async {
+    if (!mounted || bytes.isEmpty) return;
+
+    try {
+      final savedPath = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: bytes,
+        dialogTitle: _tr('Save photo'),
+      );
+
+      if (!mounted || savedPath == null) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_tr('Photo saved'))));
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not save photo');
+      }
+    }
+  }
+
+  bool _sendEditedPhoto(Uint8List bytes, String fileName) {
+    if (!_canSendEditedPhoto || bytes.isEmpty) {
+      return false;
+    }
+
+    if (bytes.length > 10 * 1024 * 1024) {
+      _showComingSoon('Maximum file size is 10 MB');
+      return false;
+    }
+
+    try {
+      _store.sendAttachment(
+        groupId: widget.groupId,
+        senderId: widget.memberId,
+        senderName: widget.memberName,
+        conversationId: _conversationId,
+        fileName: fileName,
+        bytes: bytes,
+        type: ChatMessageType.image,
+      );
+
+      if (!mounted) return true;
+
+      setState(() {
+        _emojiPanelOpen = false;
+        _openEmojiSearch = null;
+      });
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.isAttached) return;
+
+        _scrollController.scrollTo(
+          index: 0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      });
+
+      return true;
+    } catch (_) {
+      if (mounted) {
+        _showComingSoon('Could not send photo');
+      }
+
+      return false;
+    }
+  }
+
+  Future<void> _previewImage(MemberChatMessage message) async {
+    final bytes = message.attachmentBytes;
+
+    if (bytes == null || bytes.isEmpty || message.isDeleted) {
+      return;
+    }
+
+    if (_selectionMode) {
+      _toggleMessageSelection(message);
+      return;
+    }
+
+    _messageFocus.unfocus();
+
+    final action = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (viewerContext) {
+          final starred = _store.isStarred(
+            memberId: widget.memberId,
+            messageId: message.id,
+          );
+
+          final pinned = _store.isPinned(
+            memberId: widget.memberId,
+            groupId: widget.groupId,
+            conversationId: _conversationId,
+            messageId: message.id,
+          );
+          final sender = message.senderId == widget.memberId
+              ? _tr('You')
+              : message.senderName;
+
+          final date = MaterialLocalizations.of(viewerContext)
+              .formatFullDate(message.sentAt.toLocal());
+
+          final time = MaterialLocalizations.of(
+            viewerContext,
+          ).formatTimeOfDay(TimeOfDay.fromDateTime(message.sentAt.toLocal()));
+
+          return Scaffold(
+            backgroundColor: Colors.black,
+            appBar: AppBar(
+              backgroundColor: const Color(0xFF101619),
+              foregroundColor: Colors.white,
+              leading: IconButton(
+                tooltip: _tr('Back'),
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.pop(viewerContext),
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    sender,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17),
+                  ),
+                  Text(
+                    '$date, $time',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.white70),
+                  ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  tooltip: _tr('Download'),
+                  icon: const Icon(Icons.download),
+                  onPressed: () => _downloadAttachment(message),
+                ),
+                IconButton(
+                  tooltip: _tr('Forward'),
+                  icon: const Icon(Icons.forward_outlined),
+                  onPressed: () => Navigator.pop(viewerContext, 'Forward'),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: _tr('More'),
+                  icon: const Icon(Icons.more_vert),
+                  color: const Color(0xFF20272B),
+                  onSelected: (value) => Navigator.pop(viewerContext, value),
+                  itemBuilder: (_) => [
+                    for (final item in [
+                      ('Share', Icons.share_outlined),
+                      (
+                        starred ? 'Unstar' : 'Star',
+                        starred ? Icons.star : Icons.star_border,
+                      ),
+                      ('Show in chat', Icons.chat_bubble_outline),
+                      ('Create sticker', Icons.add_photo_alternate_outlined),
+                      ('Edit photo', Icons.edit_outlined),
+                      (pinned ? 'Unpin' : 'Pin', Icons.push_pin_outlined),
+                      ('Delete', Icons.delete_outline),
+                    ])
+                      PopupMenuItem<String>(
+                        value: item.$1,
+                        child: Row(
+                          children: [
+                            Icon(item.$2, color: Colors.white70),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                _tr(item.$1),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Center(
                 child: InteractiveViewer(
                   minScale: 1,
                   maxScale: 5,
                   child: Image.memory(
                     bytes,
+                    width: double.infinity,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Padding(
-                      padding: EdgeInsets.all(24),
+                    errorBuilder: (_, _, _) => const Center(
                       child: Icon(
                         Icons.broken_image_outlined,
                         color: Colors.white,
@@ -2275,11 +2960,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                   ),
                 ),
               ),
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
+
+    if (!mounted || action == null) return;
+
+    await _runPhotoViewerAction(message, action);
   }
 
   void _openVoiceRecorder() {
@@ -2394,9 +3083,19 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
           borderRadius: BorderRadius.circular(10),
           child: Image.memory(
             bytes,
-            width: 250,
-            height: 220,
-            fit: BoxFit.cover,
+            width:
+                (message.fileName ?? message.content).toLowerCase().startsWith(
+                  'sticker_',
+                )
+                ? 130
+                : 250,
+            height:
+                (message.fileName ?? message.content).toLowerCase().startsWith(
+                  'sticker_',
+                )
+                ? 130
+                : 220,
+            fit: BoxFit.contain,
             errorBuilder: (_, _, _) => SizedBox(
               width: 200,
               height: 100,
@@ -3877,8 +4576,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       key: ValueKey(message.id),
       behavior: HitTestBehavior.opaque,
       onLongPress: () => _toggleMessageSelection(message),
-      onSecondaryTap: () => _toggleMessageSelection(message),
-      onTap: () => _toggleMessageSelection(message),
+      onTap: _selectionMode ? () => _toggleMessageSelection(message) : null,
       onHorizontalDragStart: canSwipe
           ? (_) {
               setState(() {
@@ -3937,9 +4635,23 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                   ? const Duration(milliseconds: 160)
                   : Duration.zero,
               transform: Matrix4.translationValues(offset, 0, 0),
-              child: AbsorbPointer(
-                absorbing: _selectionMode,
-                child: _buildMessageBubble(message),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: message.senderId == widget.memberId
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                children: [
+                  if (!_chatSearchOpen &&
+                      _selectedMessageIds.length == 1 &&
+                      _selectedMessageIds.contains(message.id) &&
+                      !message.isDeleted &&
+                      !_chatRestricted)
+                    _buildReactionBar(),
+                  AbsorbPointer(
+                    absorbing: _selectionMode,
+                    child: _buildMessageBubble(message),
+                  ),
+                ],
               ),
             ),
           ],
@@ -4587,14 +5299,32 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
 
   Future<void> _listen() async {
     try {
-      final ready = await widget.speech.initialize();
+      final ready = await widget.speech.initialize(
+        onStatus: (status) {
+          if (!mounted || _closing) return;
+
+          setState(() {
+            _listening = status == 'listening';
+          });
+        },
+        onError: (error) {
+          if (!mounted || _closing) return;
+
+          setState(() {
+            _listening = false;
+            _starting = false;
+            _error = error.errorMsg;
+          });
+        },
+      );
 
       if (!mounted || _closing) return;
 
       if (!ready) {
         setState(() {
-          _error =
-              'Speech recognition unavailable. Check microphone permission.';
+          _error = AppSettings.instance.tr(
+            'Speech recognition unavailable. Check microphone permission.',
+          );
         });
         return;
       }
@@ -4615,9 +5345,19 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
         }
       }
 
+      if (localeId == null && kIsWeb) {
+        localeId = switch (widget.language) {
+          'ta' => 'ta-IN',
+          'si' => 'si-LK',
+          _ => 'en-US',
+        };
+      }
+
       if (localeId == null) {
         setState(() {
-          _error = 'Selected speech language is unavailable.';
+          _error = AppSettings.instance.tr(
+            'Selected speech language is unavailable.',
+          );
         });
         return;
       }
@@ -4638,11 +5378,17 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
           });
         },
       );
+
+      if (mounted && !_closing) {
+        setState(() {
+          _listening = widget.speech.isListening;
+        });
+      }
     } catch (_) {
       if (mounted && !_closing) {
         setState(() {
           _listening = false;
-          _error = 'Could not start voice typing.';
+          _error = AppSettings.instance.tr('Could not start voice typing.');
         });
       }
     } finally {
@@ -4685,7 +5431,7 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        title: const Text('Voice typing'),
+        title: Text(AppSettings.instance.tr('Voice typing')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -4698,10 +5444,10 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
             Text(
               _error ??
                   (_starting
-                      ? 'Starting microphone...'
+                      ? AppSettings.instance.tr('Starting microphone...')
                       : _listening
-                      ? 'Listening...'
-                      : 'Review your text'),
+                      ? AppSettings.instance.tr('Listening...')
+                      : AppSettings.instance.tr('Review your text')),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
@@ -4715,13 +5461,13 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
         actions: [
           TextButton(
             onPressed: _closing || _starting ? null : () => _finish(false),
-            child: const Text('Cancel'),
+            child: Text(AppSettings.instance.tr('Cancel')),
           ),
           TextButton(
             onPressed: _closing || _starting || _words.isEmpty
                 ? null
                 : () => _finish(true),
-            child: const Text('Use text'),
+            child: Text(AppSettings.instance.tr('Use text')),
           ),
         ],
       ),

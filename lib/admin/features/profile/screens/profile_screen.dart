@@ -532,345 +532,509 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final session = ref.watch(sessionProvider);
-    final language = ref.watch(languageProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Future<void> _openTeacherDetails() async {
+    final language = ref.read(languageProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        leading: BackButton(onPressed: _closeProfile),
-        title: Text(
-          adminUiText(
-            language,
-            english: 'Profile',
-            tamil: 'சுயவிவரம்',
-            sinhala: 'පැතිකඩ',
-          ),
-        ),
-      ),
-
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Profile Image
-            Center(
-              child: Stack(
-                children: [
-                  InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _showProfilePhotoOptions,
-                    child: CircleAvatar(
-                      radius: 46,
-                      backgroundColor: AppColors.accent.withValues(alpha: 0.15),
-                      backgroundImage: _profilePhotoBase64.isNotEmpty
-                          ? MemoryImage(base64Decode(_profilePhotoBase64))
-                          : null,
-                      child: _profilePhotoBase64.isEmpty
-                          ? Text(
-                              session?.user.displayName.isNotEmpty == true
-                                  ? session!.user.displayName[0].toUpperCase()
-                                  : 'A',
-                              style: const TextStyle(
-                                fontSize: 40,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.accent,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: AppColors.accent,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(
-                          Icons.camera_alt,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                        onPressed: _showProfilePhotoOptions,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Profile Name
-            Center(
-              child: Text(
-                session?.user.displayName ?? 'AIRO Subscriber',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-
-            // Profile Email
-            Center(
-              child: Text(
-                session?.user.email ?? 'educator@airotechhub.lk',
-                style: TextStyle(
-                  color: isDark ? AppColors.mutedDark : AppColors.mutedLight,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Teacher Details Heading
-            Text(
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => Scaffold(
+          appBar: AppBar(
+            centerTitle: true,
+            title: Text(
               adminUiText(
                 language,
                 english: 'Teacher Details',
                 tamil: 'ஆசிரியர் விவரங்கள்',
                 sinhala: 'ගුරු විස්තර',
               ),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 650),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: [
+                              TextField(
+                                controller: _organizationController,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Organization Name',
+                                    tamil: 'நிறுவனத்தின் பெயர்',
+                                    sinhala: 'ආයතනයේ නම',
+                                  ),
+                                  prefixIcon: Icon(Icons.business_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
 
-            const SizedBox(height: 12),
+                              const SizedBox(height: 14),
 
-            // Teacher Details Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    TextField(
-                      controller: _organizationController,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Organization Name',
-                          tamil: 'நிறுவனத்தின் பெயர்',
-                          sinhala: 'ආයතනයේ නම',
+                              // Teacher Name
+                              TextField(
+                                controller: _teacherNameController,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Teacher Name',
+                                    tamil: 'ஆசிரியர் பெயர்',
+                                    sinhala: 'ගුරුවරයාගේ නම',
+                                  ),
+                                  prefixIcon: Icon(Icons.person_outline),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // Subject
+                              TextField(
+                                controller: _subjectController,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Subject / Specialization',
+                                    tamil: 'பாடம் / சிறப்புத் துறை',
+                                    sinhala: 'විෂය / විශේෂීකරණය',
+                                  ),
+                                  prefixIcon: Icon(Icons.book_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // Qualification
+                              TextField(
+                                controller: _qualificationController,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Qualification',
+                                    tamil: 'தகுதி',
+                                    sinhala: 'සුදුසුකම',
+                                  ),
+                                  prefixIcon: Icon(Icons.school_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // Teaching Experience
+                              TextField(
+                                controller: _experienceController,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Teaching Experience (Years)',
+                                    tamil: 'கற்பித்தல் அனுபவம் (ஆண்டுகள்)',
+                                    sinhala: 'ඉගැන්වීමේ පළපුරුද්ද (වසර)',
+                                  ),
+                                  prefixIcon: Icon(Icons.work_outline),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // Contact Number
+                              TextField(
+                                controller: _contactController,
+                                keyboardType: TextInputType.phone,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Contact Number',
+                                    tamil: 'தொடர்பு எண்',
+                                    sinhala: 'සම්බන්ධතා අංකය',
+                                  ),
+                                  prefixIcon: Icon(Icons.phone_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // Teacher Email
+                              TextField(
+                                controller: _emailController,
+                                keyboardType: TextInputType.emailAddress,
+                                decoration: InputDecoration(
+                                  labelText: adminUiText(
+                                    language,
+                                    english: 'Teacher Email Address',
+                                    tamil: 'ஆசிரியர் மின்னஞ்சல் முகவரி',
+                                    sinhala: 'ගුරු විද්‍යුත් තැපැල් ලිපිනය',
+                                  ),
+                                  prefixIcon: Icon(Icons.email_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        prefixIcon: Icon(Icons.business_outlined),
-                        border: OutlineInputBorder(),
                       ),
-                    ),
 
-                    const SizedBox(height: 14),
-
-                    // Teacher Name
-                    TextField(
-                      controller: _teacherNameController,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Teacher Name',
-                          tamil: 'ஆசிரியர் பெயர்',
-                          sinhala: 'ගුරුවරයාගේ නම',
+                      const SizedBox(height: 24),
+                      ElevatedButton(
+                        onPressed: _saveProfile,
+                        child: Text(
+                          adminUiText(
+                            language,
+                            english: 'Save Changes',
+                            tamil: 'மாற்றங்களைச் சேமி',
+                            sinhala: 'වෙනස්කම් සුරකින්න',
+                          ),
                         ),
-                        prefixIcon: Icon(Icons.person_outline),
-                        border: OutlineInputBorder(),
                       ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Subject
-                    TextField(
-                      controller: _subjectController,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Subject / Specialization',
-                          tamil: 'பாடம் / சிறப்புத் துறை',
-                          sinhala: 'විෂය / විශේෂීකරණය',
-                        ),
-                        prefixIcon: Icon(Icons.book_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Qualification
-                    TextField(
-                      controller: _qualificationController,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Qualification',
-                          tamil: 'தகுதி',
-                          sinhala: 'සුදුසුකම',
-                        ),
-                        prefixIcon: Icon(Icons.school_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Teaching Experience
-                    TextField(
-                      controller: _experienceController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Teaching Experience (Years)',
-                          tamil: 'கற்பித்தல் அனுபவம் (ஆண்டுகள்)',
-                          sinhala: 'ඉගැන්වීමේ පළපුරුද්ද (වසර)',
-                        ),
-                        prefixIcon: Icon(Icons.work_outline),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Contact Number
-                    TextField(
-                      controller: _contactController,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Contact Number',
-                          tamil: 'தொடர்பு எண்',
-                          sinhala: 'සම්බන්ධතා අංකය',
-                        ),
-                        prefixIcon: Icon(Icons.phone_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Teacher Email
-                    TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: InputDecoration(
-                        labelText: adminUiText(
-                          language,
-                          english: 'Teacher Email Address',
-                          tamil: 'ஆசிரியர் மின்னஞ்சல் முகவரி',
-                          sinhala: 'ගුරු විද්‍යුත් තැපැල් ලිපිනය',
-                        ),
-                        prefixIcon: Icon(Icons.email_outlined),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
 
-            const SizedBox(height: 24),
+    if (mounted) {
+      setState(() {});
+    }
+  }
 
-            // Existing Subscription and Settings Card
-            Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(
-                      Icons.workspace_premium,
-                      color: AppColors.accent,
-                    ),
-                    title: Text(
-                      adminUiText(
-                        language,
-                        english: 'Subscription Plan',
-                        tamil: 'சந்தா திட்டம்',
-                        sinhala: 'දායකත්ව සැලැස්ම',
-                      ),
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      adminUiText(
-                        language,
-                        english: 'Pro Educator Tier • Active',
-                        tamil: 'ப்ரோ கல்வியாளர் நிலை • செயலில்',
-                        sinhala: 'ප්‍රෝ අධ්‍යාපක මට්ටම • සක්‍රිය',
-                      ),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
+  Widget _profileMenuItem({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    String? subtitle,
+    VoidCallback? onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        leading: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: isDark ? 0.22 : 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            icon,
+            color: isDark
+                ? Color.lerp(iconColor, Colors.white, 0.35)
+                : iconColor,
+            size: 21,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: isDark ? AppColors.headingDark : AppColors.headingLight,
+          ),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? AppColors.mutedDark : AppColors.mutedLight,
                   ),
-
-                  const Divider(height: 1),
-
-                  ListTile(
-                    leading: const Icon(
-                      Icons.palette_outlined,
-                      color: AppColors.brandBlue,
-                    ),
-                    title: Text(
-                      adminUiText(
-                        language,
-                        english: 'Custom Organization Logo',
-                        tamil: 'தனிப்பயன் நிறுவன லோகோ',
-                        sinhala: 'අභිරුචි ආයතනික ලාංඡනය',
-                      ),
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      adminUiText(
-                        language,
-                        english: 'Enabled for student portal',
-                        tamil: 'மாணவர் போர்ட்டலுக்கு இயக்கப்பட்டது',
-                        sinhala: 'ශිෂ්‍ය ද්වාරය සඳහා සක්‍රිය කර ඇත',
-                      ),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _pickOrganizationLogo,
-                  ),
-
-                  const Divider(height: 1),
-
-                  ListTile(
-                    leading: const Icon(
-                      Icons.security_outlined,
-                      color: AppColors.warning,
-                    ),
-                    title: Text(
-                      adminUiText(
-                        language,
-                        english: 'Change Password',
-                        tamil: 'கடவுச்சொல்லை மாற்று',
-                        sinhala: 'මුරපදය වෙනස් කරන්න',
-                      ),
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: _changePassword,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Save Changes Button
-            ElevatedButton(
-              onPressed: _saveProfile,
-              child: Text(
-                adminUiText(
-                  language,
-                  english: 'Save Changes',
-                  tamil: 'மாற்றங்களைச் சேமி',
-                  sinhala: 'වෙනස්කම් සුරකින්න',
                 ),
               ),
-            ),
-          ],
+        trailing: const Icon(Icons.chevron_right_rounded, size: 22),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ref.watch(sessionProvider);
+    final language = ref.watch(languageProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final name = session?.user.displayName ?? 'AIRO Subscriber';
+    final email = session?.user.email ?? '';
+
+    final panelColor = isDark ? const Color(0xFF1B2730) : Colors.white;
+
+    final outlineColor = isDark ? const Color(0xFF368E80) : AppColors.accent;
+
+    final gradient = LinearGradient(
+      begin: Alignment.centerLeft,
+      end: Alignment.centerRight,
+      colors: isDark
+          ? const [Color(0xFF123B54), Color(0xFF12574F), Color(0xFF206444)]
+          : const [Color(0xFF116B9E), Color(0xFF1A9688), Color(0xFF36AC6C)],
+    );
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: gradient),
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                onPressed: _closeProfile,
+                                tooltip: MaterialLocalizations.of(context)
+                                    .backButtonTooltip,
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  adminUiText(
+                                    language,
+                                    english: 'Profile',
+                                    tamil: 'சுயவிவரம்',
+                                    sinhala: 'පැතිකඩ',
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 48),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Center(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: _showProfilePhotoOptions,
+                                child: Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: CircleAvatar(
+                                    radius: 52,
+                                    backgroundColor: AppColors.accentLight,
+                                    backgroundImage:
+                                        _profilePhotoBase64.isNotEmpty
+                                        ? MemoryImage(
+                                            base64Decode(_profilePhotoBase64),
+                                          )
+                                        : null,
+                                    child: _profilePhotoBase64.isEmpty
+                                        ? Text(
+                                            name.isNotEmpty
+                                                ? name[0].toUpperCase()
+                                                : 'A',
+                                            style: const TextStyle(
+                                              color: AppColors.accent,
+                                              fontSize: 44,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                top: -2,
+                                right: -4,
+                                child: Material(
+                                  color: Colors.white,
+                                  shape: const CircleBorder(),
+                                  child: IconButton(
+                                    onPressed: _showProfilePhotoOptions,
+                                    icon: const Icon(
+                                      Icons.edit_rounded,
+                                      color: AppColors.accent,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            children: [
+                              Text(
+                                name,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                email,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFFE0F2F1),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 30),
+                        Expanded(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 680),
+                              child: Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  10,
+                                  14,
+                                  18,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: panelColor,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: outlineColor,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _profileMenuItem(
+                                        icon: Icons.person_outline_rounded,
+                                        iconColor: AppColors.accent,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Teacher Details',
+                                          tamil: 'ஆசிரியர் விவரங்கள்',
+                                          sinhala: 'ගුරු විස්තර',
+                                        ),
+                                        onTap: _openTeacherDetails,
+                                      ),
+                                      const Divider(height: 1),
+                                      _profileMenuItem(
+                                        icon: Icons.workspace_premium,
+                                        iconColor: AppColors.brandGreen,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Subscription Plan',
+                                          tamil: 'சந்தா திட்டம்',
+                                          sinhala: 'දායකත්ව සැලැස්ම',
+                                        ),
+                                        subtitle: adminUiText(
+                                          language,
+                                          english: 'Pro Educator Tier • Active',
+                                          tamil:
+                                              'ப்ரோ கல்வியாளர் நிலை • செயலில்',
+                                          sinhala:
+                                              'ප්‍රෝ අධ්‍යාපක මට්ටම • සක්‍රිය',
+                                        ),
+                                      ),
+                                      const Divider(height: 1),
+                                      _profileMenuItem(
+                                        icon: Icons.image_outlined,
+                                        iconColor: AppColors.brandBlue,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Custom Organization Logo',
+                                          tamil: 'தனிப்பயன் நிறுவன லோகோ',
+                                          sinhala: 'අභිරුචි ආයතනික ලාංඡනය',
+                                        ),
+                                        subtitle: adminUiText(
+                                          language,
+                                          english: 'Enabled for student portal',
+                                          tamil: 'மாணவர் போர்ட்டலுக்கு இயக்கப்பட்டது',
+                                          sinhala: 'ශිෂ්‍ය ද්වාරය සඳහා සක්‍රිය කර ඇත',
+                                        ),
+                                        onTap: _pickOrganizationLogo,
+                                      ),
+                                      const Divider(height: 1),
+                                      _profileMenuItem(
+                                        icon: Icons.security_outlined,
+                                        iconColor: AppColors.accent,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Change Password',
+                                          tamil: 'கடவுச்சொல்லை மாற்று',
+                                          sinhala: 'මුරපදය වෙනස් කරන්න',
+                                        ),
+                                        onTap: _changePassword,
+                                      ),
+                                      const Spacer(),
+                                      const SizedBox(height: 30),
+                                      Text(
+                                        'AIRO TECH HUB',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? const Color(0xFF65DCC4)
+                                              : AppColors.accent,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
