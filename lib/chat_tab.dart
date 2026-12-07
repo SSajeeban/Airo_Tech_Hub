@@ -492,6 +492,7 @@ class _ChatTabState extends State<ChatTab> {
     );
   }
 
+  // ignore: unused_element
   Widget _buildChatOverflowMenu() {
     return PopupMenuButton<String>(
       tooltip: _tr('Chat list options'),
@@ -749,7 +750,6 @@ class _ChatTabState extends State<ChatTab> {
                   ),
                 ),
               ),
-              _buildChatOverflowMenu(),
             ],
           ),
         ),

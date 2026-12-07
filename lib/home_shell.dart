@@ -29,12 +29,12 @@ import 'notices_tab.dart';
 import 'mock_data.dart';
 import 'library_tab.dart';
 import 'mock_meeting_store.dart';
-import 'timetable_board.dart';
 import 'app_settings.dart';
 import 'theme_wipe.dart';
 import 'teacher_squares.dart';
+import 'services/quiz_notification_service.dart';
+import 'timetable_board.dart' show AppDateHelper, TimetableBoard;
 import 'attendance_screen.dart';
-import 'member_meetings_list.dart';
 
 class HomeShell extends StatefulWidget {
   final Member member;
@@ -71,6 +71,13 @@ class _HomeShellState extends State<HomeShell> {
   ];
   final Map<String, String> _extra = {};
   Timer? _timer;
+
+  final _quizNotifications = QuizNotificationService();
+
+  void _onQuizNotificationsChanged() {
+    if (mounted) setState(() {});
+  }
+
   final LocalAuthentication _auth = LocalAuthentication();
   String get _vibrationKey => 'member_${widget.member.id}_vibration';
   int _vibrationLevel = 2;
@@ -88,6 +95,9 @@ class _HomeShellState extends State<HomeShell> {
     _nameController = TextEditingController(text: _memberName);
     _phoneController = TextEditingController(text: _memberPhone);
     MockMeetingStore.instance.addListener(_onMeetingsChanged);
+
+    _quizNotifications.addListener(_onQuizNotificationsChanged);
+    unawaited(_quizNotifications.start());
     unawaited(_loadSavedProfile());
     unawaited(_startLockCheck());
     _updateClock();
@@ -226,6 +236,9 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _timer?.cancel();
     MockMeetingStore.instance.removeListener(_onMeetingsChanged);
+
+    _quizNotifications.removeListener(_onQuizNotificationsChanged);
+    _quizNotifications.dispose();
     _nameController.dispose();
     _phoneController.dispose();
     super.dispose();
@@ -389,8 +402,6 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        floatingActionButton: _index == 0 ? _buildAiTeacherButton(teal) : null,
-        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: NavigationBar(
           selectedIndex: _index,
           labelBehavior: MediaQuery.sizeOf(context).width < 400
@@ -557,7 +568,10 @@ class _HomeShellState extends State<HomeShell> {
     final iconColor = foreground ?? (dark ? Colors.white : Colors.black87);
     final meetingNotifications = MockMeetingStore.instance
         .notificationsForMemberGroup(widget.group.id);
-    final notificationCount = notices.length + meetingNotifications.length;
+    final notificationCount =
+        notices.length +
+        meetingNotifications.length +
+        _quizNotifications.unreadCount;
     return ChatUnreadBuilder(
       teacher: false,
       builder: (context, unread, markRead) => IconButton(
@@ -628,11 +642,102 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  void _showNotifications(
+  String _quizNotificationText(String english, String tamil, String sinhala) {
+    if (_language == 'ta') return tamil;
+    if (_language == 'si') return sinhala;
+    return english;
+  }
+
+  Widget _buildQuizNotificationTile(QuizNotification notification) {
+    final quiz = notification.quiz;
+
+    final title = quiz.isSudden
+        ? _quizNotificationText(
+            'Sudden Quiz',
+            'திடீர் வினாடி வினா',
+            'හදිසි ප්‍රශ්නාවලිය',
+          )
+        : notification.reminder
+        ? _quizNotificationText(
+            'Quiz Reminder',
+            'வினாடி வினா நினைவூட்டல்',
+            'ප්‍රශ්නාවලි සිහිකැඳවීම',
+          )
+        : _quizNotificationText(
+            'New Scheduled Quiz',
+            'புதிய திட்டமிட்ட வினாடி வினா',
+            'නව නියමිත ප්‍රශ්නාවලිය',
+          );
+
+    final date = DateFormat('dd MMM yyyy').format(quiz.startTime.toLocal());
+
+    final start = DateFormat('h:mm a').format(quiz.startTime.toLocal());
+
+    final end = DateFormat('h:mm a').format(quiz.endTime.toLocal());
+
+    final endDate =
+        DateUtils.isSameDay(quiz.startTime.toLocal(), quiz.endTime.toLocal())
+        ? ''
+        : '${DateFormat('dd MMM yyyy').format(quiz.endTime.toLocal())}, ';
+
+    final status = quiz.isActive
+        ? _quizNotificationText(
+            'Live now',
+            'இப்போது நடைபெறுகிறது',
+            'දැන් ක්‍රියාත්මකයි',
+          )
+        : _quizNotificationText('Upcoming', 'வரவிருக்கிறது', 'ඉදිරියේදී');
+
+    return Column(
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            quiz.isSudden ? Icons.bolt_outlined : Icons.event_note_outlined,
+            color: const Color(0xFF1B9A85),
+          ),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 4),
+              Text(
+                quiz.title,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(quiz.teacherName),
+              Text(quiz.subject),
+              const SizedBox(height: 4),
+              Text(date),
+              Text('$start - $endDate$end'),
+              const SizedBox(height: 4),
+              Text(
+                status,
+                style: const TextStyle(
+                  color: Color(0xFF1B9A85),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          trailing: _quizNotifications.isUnread(notification)
+              ? const Icon(Icons.circle, size: 9, color: Color(0xFF1B9A85))
+              : null,
+        ),
+        const Divider(),
+      ],
+    );
+  }
+
+  Future<void> _showNotifications(
     List<Notice> notices,
     List<MockMeetingNotification> meetingNotifications,
-  ) {
-    showDialog<void>(
+  ) async {
+    final quizNotifications = _quizNotifications.notifications;
+    await showDialog<void>(
       context: context,
       builder: (dialogContext) => _memberThemedDialog(
         AlertDialog(
@@ -643,7 +748,10 @@ class _HomeShellState extends State<HomeShell> {
               Text(_tr('Notifications')),
             ],
           ),
-          content: notices.isEmpty && meetingNotifications.isEmpty
+          content:
+              notices.isEmpty &&
+                  meetingNotifications.isEmpty &&
+                  quizNotifications.isEmpty
               ? Text(
                   _tr('You are all caught up. There are no notifications yet.'),
                 )
@@ -652,6 +760,8 @@ class _HomeShellState extends State<HomeShell> {
                   child: ListView(
                     shrinkWrap: true,
                     children: [
+                      for (final quizNotification in quizNotifications)
+                        _buildQuizNotificationTile(quizNotification),
                       for (final notice in notices)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -683,6 +793,10 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
+
+    if (mounted) {
+      await _quizNotifications.markSeen(quizNotifications);
+    }
   }
 
   void _showPaymentReminder() {
@@ -929,18 +1043,7 @@ class _HomeShellState extends State<HomeShell> {
     groupId: widget.member.groupId,
   );
 
-  Widget _buildAiTeacherButton(Color teal) {
-    return FloatingActionButton(
-      heroTag: 'member-ai-teacher',
-      tooltip: _tr('AI Teacher'),
-      backgroundColor: teal,
-      foregroundColor: Colors.white,
-      shape: const CircleBorder(),
-      onPressed: _openModernAiTeacher,
-      child: const Icon(Icons.auto_awesome),
-    );
-  }
-
+  // ignore: unused_element
   Future<void> _openModernAiTeacher() async {
     try {
       final storage = await StorageService.init();
@@ -1583,169 +1686,19 @@ class _HomeTab extends StatelessWidget {
     required this.isDark,
   });
 
-  String _tr(String value) => AppSettings.instance.tr(value);
-
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final notices = MockDb.notices.where((n) => n.groupId == group.id).toList();
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       children: [
-        Text(
-          _tr('Notice board'),
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-          ).copyWith(color: colors.onSurface),
-        ),
-        const SizedBox(height: 4),
-        if (notices.isEmpty)
-          Text(
-            _tr('No notices for you yet.'),
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-          )
-        else
-          Column(
-            children: [
-              for (final n in notices)
-                Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(top: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF374151)
-                          : Colors.grey.shade200,
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    title: Text(
-                      _tr(n.title),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    subtitle: Text(
-                      _tr(n.body),
-                      style: TextStyle(color: colors.onSurfaceVariant),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        MemberNoticeBoard(notices: notices),
         const SizedBox(height: 20),
-        Material(
-          color: Colors.transparent,
-          child: TimetableBoard(group: group, member: member, isDark: isDark),
-        ),
-        const SizedBox(height: 20),
-        const MemberMeetingsList(),
+        TimetableBoard(group: group, member: member),
         const SizedBox(height: 20),
         TeacherSquares(member: member),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${member.name} · Pro',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ).copyWith(color: colors.onSurface),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${_tr('Your groups')}: ${group.name}',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              _UsageRow(label: _tr('Groups'), used: 1, total: 20),
-              _UsageRow(label: _tr('Members'), used: 22, total: 25),
-              _UsageRow(
-                label: _tr('Storage'),
-                used: 0,
-                total: 2,
-                text: '0 B / 2.0 GB',
-              ),
-              _UsageRow(label: _tr('Meetings this month'), used: 0, total: 10),
-            ],
-          ),
-        ),
       ],
-    );
-  }
-}
-
-class _UsageRow extends StatelessWidget {
-  final String label;
-  final int used;
-  final int total;
-  final String? text;
-
-  const _UsageRow({
-    required this.label,
-    required this.used,
-    required this.total,
-    this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const teal = Color(0xFF1B9A85);
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                text ?? '$used / $total',
-                style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: total == 0 ? 0 : used / total,
-            color: teal,
-            backgroundColor: colors.surfaceContainerHighest,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ],
-      ),
     );
   }
 }
