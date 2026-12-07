@@ -1,4 +1,5 @@
 import '../../../chat_bell.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -88,7 +89,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (location.startsWith('/app/chat')) return 1;
     if (location.startsWith('/app/groups')) return 2;
     if (location.startsWith('/app/meetings')) return 3;
-    if (location.startsWith('/app/library') ||
+    if (location.startsWith('/app/quiz') ||
+        location.startsWith('/app/library') ||
         location.startsWith('/app/members') ||
         location.startsWith('/app/notices') ||
         location.startsWith('/app/payments') ||
@@ -166,6 +168,16 @@ class _MainShellState extends ConsumerState<MainShell> {
               onTap: () {
                 Navigator.pop(sheetContext);
                 context.push('/app/payments');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.quiz_outlined),
+              title: Text(
+                _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+              ),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                context.push('/app/quiz');
               },
             ),
             ListTile(
@@ -259,40 +271,51 @@ class _MainShellState extends ConsumerState<MainShell> {
           ChatUnreadBuilder(
             teacher: true,
             builder: (context, unread, markRead) => IconButton(
-            tooltip: _adminText(
-              currentLang,
-              'Notifications',
-              'அறிவிப்புகள்',
-              'දැනුම්දීම්',
+              tooltip: _adminText(
+                currentLang,
+                'Notifications',
+                'அறிவிப்புகள்',
+                'දැනුම්දීම්',
+              ),
+              icon: Badge.count(
+                count: notices.length + unread.length,
+                isLabelVisible: notices.length + unread.length > 0,
+                child: const Icon(AppIcons.notification),
+              ),
+              onPressed: () async {
+                if (unread.isEmpty) {
+                  context.push('/app/notices');
+                  return;
+                }
+                final picked = await showUnreadChats(
+                  context,
+                  unread,
+                  _adminText(
+                    currentLang,
+                    'Notifications',
+                    'அறிவிப்புகள்',
+                    'දැනුම්දීම්',
+                  ),
+                  _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
+                  otherLabel: notices.isEmpty
+                      ? null
+                      : _adminText(
+                          currentLang,
+                          'Notices',
+                          'அறிவிப்புகள்',
+                          'දැන්වීම්',
+                        ),
+                );
+                if (!context.mounted || picked == null) return;
+                if (picked == '*') {
+                  context.push('/app/notices');
+                  return;
+                }
+                ChatHub.instance.requestOpen(picked);
+                context.go('/app/chat');
+              },
             ),
-            icon: Badge.count(
-              count: notices.length + unread.length,
-              isLabelVisible: notices.length + unread.length > 0,
-              child: const Icon(AppIcons.notification),
-            ),
-            onPressed: () async {
-              if (unread.isEmpty) {
-                context.push('/app/notices');
-                return;
-              }
-              final picked = await showUnreadChats(
-                context,
-                unread,
-                _adminText(currentLang, 'Notifications', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
-                _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
-                otherLabel: notices.isEmpty
-                    ? null
-                    : _adminText(currentLang, 'Notices', 'அறிவிப்புகள்', 'දැන්වීම්'),
-              );
-              if (!context.mounted || picked == null) return;
-              if (picked == '*') {
-                context.push('/app/notices');
-                return;
-              }
-              ChatHub.instance.requestOpen(picked);
-              context.go('/app/chat');
-            },
-          )),
+          ),
           if (screenWidth < 380)
             _buildCompactSettingsMenu(currentLang, isDark)
           else ...[
@@ -331,7 +354,11 @@ class _MainShellState extends ConsumerState<MainShell> {
                 size: 20,
               ),
               key: _themeButtonKey,
-              onPressed: () => themeWipe(context, from: _themeButtonKey, () => ref.read(themeModeProvider.notifier).toggleTheme()),
+              onPressed: () => themeWipe(
+                context,
+                from: _themeButtonKey,
+                () => ref.read(themeModeProvider.notifier).toggleTheme(),
+              ),
             ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12, horizontal: 2),
@@ -594,6 +621,13 @@ class _MainShellState extends ConsumerState<MainShell> {
               _adminText(language, 'Meetings', 'கூட்டங்கள்', 'රැස්වීම්'),
               selectedIndex == 3,
               () => context.go('/app/meetings'),
+            ),
+            _desktopNavItem(
+              context,
+              Icons.quiz_outlined,
+              _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+              location.startsWith('/app/quiz'),
+              () => context.go('/app/quiz'),
             ),
             _desktopNavItem(
               context,

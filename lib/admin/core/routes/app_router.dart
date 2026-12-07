@@ -16,6 +16,7 @@ import '../../features/groups/screens/group_actions_screen.dart';
 import '../../features/groups/screens/group_detail_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/meetings/screens/meetings_screen.dart';
+import '../../features/quiz/screens/quiz_screen.dart';
 import '../../features/library/screens/library_screen.dart';
 import '../../features/recording/screens/recording_screen.dart';
 import '../../features/members/screens/members_screen.dart';
@@ -116,6 +117,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/app/meetings',
             builder: (context, state) => const MeetingsScreen(),
+          ),
+          GoRoute(
+            path: '/app/quiz',
+            builder: (context, state) => const QuizScreen(),
           ),
           GoRoute(
             path: '/app/library',
