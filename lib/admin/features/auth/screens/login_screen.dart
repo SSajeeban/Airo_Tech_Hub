@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/localization/admin_localizations.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -64,6 +65,212 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         });
       }
     }
+  }
+
+  Future<void> _handleGoogle() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final result = await auth.AuthService.instance.signInWithGoogle();
+      if (result == null) return;
+      var role = result.role;
+      if (result.needsProfile) {
+        if (!mounted) return;
+        final saved = await _askProfile();
+        if (saved != true) {
+          await auth.AuthService.instance.signOut();
+          return;
+        }
+        role = auth.UserRole.member;
+      }
+      if (role == auth.UserRole.member) {
+        final member = await loadMember(result.email);
+        if (member == null) throw Exception('Member details not found.');
+        if (!mounted) return;
+        Navigator.of(context, rootNavigator: true).pushReplacement(
+          MaterialPageRoute(builder: (_) => ApplicationScreen(member: member)),
+        );
+        return;
+      }
+      await ref.read(sessionProvider.notifier).startAdminSession();
+      if (mounted) {
+        context.go('/app');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<bool?> _askProfile() {
+    final language = ref.read(languageProvider);
+    final name = TextEditingController();
+    final nic = TextEditingController();
+    final phone = TextEditingController();
+    String? error;
+    bool saving = false;
+
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => AlertDialog(
+          title: Text(
+            adminUiText(
+              language,
+              english: 'Complete your details',
+              tamil: 'உங்கள் விவரங்களை நிரப்பவும்',
+              sinhala: 'ඔබගේ විස්තර සම්පූර්ණ කරන්න',
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    labelText: adminUiText(
+                      language,
+                      english: 'Full Name',
+                      tamil: 'முழுப் பெயர்',
+                      sinhala: 'සම්පූර්ණ නම',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nic,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: InputDecoration(
+                    labelText: adminUiText(
+                      language,
+                      english: 'NIC number',
+                      tamil: 'தேசிய அடையாள அட்டை எண்',
+                      sinhala: 'ජාතික හැඳුනුම්පත් අංකය',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: adminUiText(
+                      language,
+                      english: 'Phone number',
+                      tamil: 'தொலைபேசி எண்',
+                      sinhala: 'දුරකථන අංකය',
+                    ),
+                  ),
+                ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      error!,
+                      style: const TextStyle(
+                        color: AppColors.danger,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed:
+                  saving ? null : () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                adminUiText(
+                  language,
+                  english: 'Cancel',
+                  tamil: 'ரத்து செய்',
+                  sinhala: 'අවලංගු කරන්න',
+                ),
+              ),
+            ),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final n = name.text.trim();
+                      final c = nic.text.trim().toUpperCase();
+                      final p = phone.text.trim();
+                      String? problem;
+                      if (n.isEmpty) {
+                        problem = adminUiText(
+                          language,
+                          english: 'Please enter your name',
+                          tamil: 'பெயரை உள்ளிடவும்',
+                          sinhala: 'කරුණාකර ඔබගේ නම ඇතුළත් කරන්න',
+                        );
+                      } else if (!RegExp(r'^(\d{9}[VX]|\d{12})$').hasMatch(c)) {
+                        problem = adminUiText(
+                          language,
+                          english: 'Enter a valid NIC number',
+                          tamil: 'சரியான அடையாள அட்டை எண்ணை உள்ளிடவும்',
+                          sinhala: 'වලංගු හැඳුනුම්පත් අංකයක් ඇතුළත් කරන්න',
+                        );
+                      } else if (!RegExp(r'^\+?\d{9,12}$').hasMatch(p)) {
+                        problem = adminUiText(
+                          language,
+                          english: 'Enter a valid phone number',
+                          tamil: 'சரியான தொலைபேசி எண்ணை உள்ளிடவும்',
+                          sinhala: 'වලංගු දුරකථන අංකයක් ඇතුළත් කරන්න',
+                        );
+                      }
+                      if (problem != null) {
+                        setLocal(() => error = problem);
+                        return;
+                      }
+                      setLocal(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await auth.AuthService.instance.completeGoogleProfile(
+                          name: n,
+                          nic: c,
+                          phone: p,
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop(true);
+                        }
+                      } on auth.AuthFailure catch (e) {
+                        setLocal(() {
+                          error = e.message;
+                          saving = false;
+                        });
+                      }
+                    },
+              child: Text(
+                adminUiText(
+                  language,
+                  english: 'Save',
+                  tamil: 'சேமி',
+                  sinhala: 'සුරකින්න',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _languageButton(
@@ -267,8 +474,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ),
                                   child: Text(
                                     _errorMessage!,
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white : AppColors.danger,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -447,6 +654,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             letterSpacing: 0.8,
                                           ),
                                         ),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              SizedBox(
+                                height: 46,
+                                child: OutlinedButton.icon(
+                                  onPressed: _isLoading ? null : _handleGoogle,
+                                  icon: const Icon(
+                                    Icons.account_circle_outlined,
+                                    size: 20,
+                                  ),
+                                  label: Text(
+                                    adminUiText(
+                                      ref.watch(languageProvider),
+                                      english: 'Continue with Google',
+                                      tamil: 'Google மூலம் தொடரவும்',
+                                      sinhala: 'Google සමඟ දිගටම කරගෙන යන්න',
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF334155),
+                                    side: BorderSide(
+                                      color: isDark
+                                          ? const Color(0xFF334A67)
+                                          : const Color(0xFFE2E8F0),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 22),

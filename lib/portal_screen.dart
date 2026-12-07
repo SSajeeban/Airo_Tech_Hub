@@ -17,6 +17,9 @@ class _PortalScreenState extends State<PortalScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _nicController = TextEditingController();
+  final _phoneController = TextEditingController();
 
   bool _obscure = true;
   bool _createMode = false;
@@ -27,6 +30,9 @@ class _PortalScreenState extends State<PortalScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
+    _nameController.dispose();
+    _nicController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -52,9 +58,40 @@ class _PortalScreenState extends State<PortalScreen> {
       _message('Passwords do not match');
       return;
     }
-    // Firebase Auth will be connected in the next part.
     if (_createMode) {
-      _message("Login is not connected yet");
+      final name = _nameController.text.trim();
+      final nic = _nicController.text.trim().toUpperCase();
+      final phone = _phoneController.text.trim();
+      if (name.isEmpty) {
+        _message('Enter your full name');
+        return;
+      }
+      if (!RegExp(r'^(\d{9}[VX]|\d{12})$').hasMatch(nic)) {
+        _message('Enter a valid NIC number');
+        return;
+      }
+      if (!RegExp(r'^\+?\d{9,12}$').hasMatch(phone)) {
+        _message('Enter a valid phone number');
+        return;
+      }
+      if (_busy) return;
+      setState(() => _busy = true);
+      try {
+        await AuthService.instance.createAccount(
+          email,
+          password,
+          name: name,
+          nic: nic,
+          phone: phone,
+        );
+        if (!mounted) return;
+        _message('Account created. Verify your email, then sign in.');
+        _setMode(false);
+      } on AuthFailure catch (e) {
+        if (mounted) _message(e.message);
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
     if (_busy) return;
@@ -191,7 +228,7 @@ class _PortalScreenState extends State<PortalScreen> {
                         Text(
                           tr(
                             _createMode
-                                ? 'Use the email your admin added'
+                                ? 'Create your student account'
                                 : 'Sign in to continue to your portal',
                           ),
                           style: TextStyle(
@@ -245,11 +282,50 @@ class _PortalScreenState extends State<PortalScreen> {
                           TextField(
                             controller: _confirmController,
                             obscureText: _obscure,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => _submit(),
+                            textInputAction: TextInputAction.next,
                             decoration: InputDecoration(
                               labelText: tr('Confirm password'),
                               prefixIcon: const Icon(Icons.lock_outline),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _nameController,
+                            textInputAction: TextInputAction.next,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: InputDecoration(
+                              labelText: tr('Full name'),
+                              prefixIcon: const Icon(Icons.person_outline),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _nicController,
+                            textInputAction: TextInputAction.next,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: InputDecoration(
+                              labelText: tr('NIC number'),
+                              prefixIcon: const Icon(Icons.badge_outlined),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _phoneController,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _submit(),
+                            decoration: InputDecoration(
+                              labelText: tr('Phone number'),
+                              prefixIcon: const Icon(Icons.phone_outlined),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),

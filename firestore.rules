@@ -28,7 +28,13 @@ service cloud.firestore {
     // Any admin can read and write members for now (per-teacher limits come later).
     match /members/{email} {
       allow read: if signedIn() && (myEmail() == email || isAdmin());
-      allow write: if isAdmin();
+      // A student may create only their own record, with these fields only.
+      allow create: if isAdmin()
+          || (request.auth != null
+              && myEmail() == email
+              && request.resource.data.keys().hasOnly(['name', 'nic', 'phone', 'email'])
+              && request.resource.data.email == email);
+      allow update, delete: if isAdmin();
     }
 
 // Student requests to a teacher. Document id is studentEmail__teacherEmail.

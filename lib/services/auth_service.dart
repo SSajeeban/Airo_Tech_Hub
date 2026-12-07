@@ -11,6 +11,13 @@ class AuthFailure implements Exception {
   String toString() => message;
 }
 
+class GoogleSignInResult {
+  final UserRole role;
+  final bool needsProfile;
+  final String email;
+  const GoogleSignInResult(this.role, this.needsProfile, this.email);
+}
+
 class AuthService {
   AuthService._();
 
@@ -80,7 +87,13 @@ class AuthService {
 
   /// Creates the account and sends a verification mail. signIn checks access.
   /// An account alone gives no access. Role comes from Firestore.
-  Future<void> createAccount(String email, String password) async {
+  Future<void> createAccount(
+    String email,
+    String password, {
+    required String name,
+    required String nic,
+    required String phone,
+  }) async {
     UserCredential cred;
     try {
       cred = await _auth.createUserWithEmailAndPassword(
@@ -91,8 +104,79 @@ class AuthService {
       throw AuthFailure(_messageFor(e.code));
     }
 
-    await cred.user?.sendEmailVerification();
+    final id = _clean(email);
+    try {
+      await _db.collection('members').doc(id).set({
+        'name': name.trim(),
+        'nic': nic.trim(),
+        'phone': phone.trim(),
+        'email': id,
+      });
+    } on FirebaseException {
+      await cred.user?.delete();
+      throw const AuthFailure('Could not save your details. Try again.');
+    }
+
+    try {
+      await cred.user?.sendEmailVerification();
+    } catch (_) {
+      // signIn sends the mail again if it did not go out now.
+    }
     await _auth.signOut();
+  }
+
+  /// Google sign-in through Firebase (opens the Google account chooser).
+  /// Returns null if the person closed the Google window.
+  /// needsProfile is true when the account has no admins/members record yet.
+  Future<GoogleSignInResult?> signInWithGoogle() async {
+    try {
+      await _auth.signInWithProvider(GoogleAuthProvider());
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'canceled' ||
+          e.code == 'web-context-canceled' ||
+          e.code == 'popup-closed-by-user') {
+        return null;
+      }
+      throw AuthFailure(_messageFor(e.code));
+    }
+
+    final email = _auth.currentUser?.email;
+    if (email == null) {
+      await _auth.signOut();
+      throw const AuthFailure('Something went wrong. Try again.');
+    }
+
+    UserRole role;
+    try {
+      role = await _safeRole(email);
+    } on AuthFailure {
+      await _auth.signOut();
+      rethrow;
+    }
+    return GoogleSignInResult(role, role == UserRole.none, _clean(email));
+  }
+
+  /// Saves name, NIC and phone for a Google account with no members record.
+  Future<void> completeGoogleProfile({
+    required String name,
+    required String nic,
+    required String phone,
+  }) async {
+    final email = _auth.currentUser?.email;
+    if (email == null) {
+      throw const AuthFailure('Something went wrong. Try again.');
+    }
+    final id = _clean(email);
+    try {
+      await _db.collection('members').doc(id).set({
+        'name': name.trim(),
+        'nic': nic.trim(),
+        'phone': phone.trim(),
+        'email': id,
+      });
+    } on FirebaseException {
+      throw const AuthFailure('Could not save your details. Try again.');
+    }
   }
 
   Future<void> resetPassword(String email) async {
@@ -122,7 +206,7 @@ class AuthService {
       case 'too-many-requests':
         return 'Too many attempts. Try again later.';
       default:
-        return 'Something went wrong. Try again.';
+        return 'Something went wrong ($code)';
     }
   }
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../../services/auth_service.dart' show AuthService;
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -17,6 +18,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  final _nicController = TextEditingController();
+  final _phoneController = TextEditingController();
+  bool _obscure = true;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -25,6 +30,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmController.dispose();
+    _nicController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -37,13 +45,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
 
     try {
-      await ref.read(sessionProvider.notifier).register(
-            _nameController.text.trim(),
-            _emailController.text.trim(),
-            _passwordController.text.trim(),
-          );
+      await AuthService.instance.createAccount(
+        _emailController.text.trim(),
+        _passwordController.text,
+        name: _nameController.text.trim(),
+        nic: _nicController.text.trim().toUpperCase(),
+        phone: _phoneController.text.trim(),
+      );
       if (mounted) {
-        context.go('/app');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              adminUiText(
+                ref.read(languageProvider),
+                english: 'Account created. Verify your email, then sign in.',
+                tamil:
+                    'கணக்கு உருவாக்கப்பட்டது. மின்னஞ்சலை உறுதிசெய்து, பின் உள்நுழையவும்.',
+                sinhala:
+                    'ගිණුම සාදන ලදී. ඔබගේ විද්‍යුත් තැපෑල තහවුරු කර පසුව පුරනය වන්න.',
+              ),
+            ),
+          ),
+        );
+        context.pop();
       }
     } catch (e) {
       if (mounted) {
@@ -185,7 +209,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               // Password
               TextFormField(
                 controller: _passwordController,
-                obscureText: true,
+                obscureText: _obscure,
                 decoration: InputDecoration(
                   labelText: adminUiText(
                     language,
@@ -194,6 +218,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     sinhala: 'මුරපදය',
                   ),
                   prefixIcon: const Icon(Icons.lock_outline, size: 20),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscure
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 20,
+                    ),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
                 ),
                 validator: (val) {
                   if (val == null || val.length < 6) {
@@ -202,6 +235,88 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       english: 'Password must be at least 6 characters',
                       tamil: 'கடவுச்சொல் குறைந்தது 6 எழுத்துகள் இருக்க வேண்டும்',
                       sinhala: 'මුරපදය අවම වශයෙන් අක්ෂර 6ක් විය යුතුය',
+                    );
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Confirm password
+              TextFormField(
+                controller: _confirmController,
+                obscureText: _obscure,
+                decoration: InputDecoration(
+                  labelText: adminUiText(
+                    language,
+                    english: 'Confirm password',
+                    tamil: 'கடவுச்சொல்லை உறுதிப்படுத்தவும்',
+                    sinhala: 'මුරපදය තහවුරු කරන්න',
+                  ),
+                  prefixIcon: const Icon(Icons.lock_outline, size: 20),
+                ),
+                validator: (val) {
+                  if (val != _passwordController.text) {
+                    return adminUiText(
+                      language,
+                      english: 'Passwords do not match',
+                      tamil: 'கடவுச்சொற்கள் பொருந்தவில்லை',
+                      sinhala: 'මුරපද නොගැලපේ',
+                    );
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // NIC number
+              TextFormField(
+                controller: _nicController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: adminUiText(
+                    language,
+                    english: 'NIC number',
+                    tamil: 'தேசிய அடையாள அட்டை எண்',
+                    sinhala: 'ජාතික හැඳුනුම්පත් අංකය',
+                  ),
+                  prefixIcon: const Icon(Icons.badge_outlined, size: 20),
+                ),
+                validator: (val) {
+                  final nic = (val ?? '').trim().toUpperCase();
+                  if (!RegExp(r'^(\d{9}[VX]|\d{12})$').hasMatch(nic)) {
+                    return adminUiText(
+                      language,
+                      english: 'Enter a valid NIC number',
+                      tamil: 'சரியான அடையாள அட்டை எண்ணை உள்ளிடவும்',
+                      sinhala: 'වලංගු හැඳුනුම්පත් අංකයක් ඇතුළත් කරන්න',
+                    );
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Phone number
+              TextFormField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: adminUiText(
+                    language,
+                    english: 'Phone number',
+                    tamil: 'தொலைபேசி எண்',
+                    sinhala: 'දුරකථන අංකය',
+                  ),
+                  prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                ),
+                validator: (val) {
+                  if (!RegExp(r'^\+?\d{9,12}$').hasMatch((val ?? '').trim())) {
+                    return adminUiText(
+                      language,
+                      english: 'Enter a valid phone number',
+                      tamil: 'சரியான தொலைபேசி எண்ணை உள்ளிடவும்',
+                      sinhala: 'වලංගු දුරකථන අංකයක් ඇතුළත් කරන්න',
                     );
                   }
                   return null;
