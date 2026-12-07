@@ -492,7 +492,6 @@ class _ChatTabState extends State<ChatTab> {
     );
   }
 
-  // ignore: unused_element
   Widget _buildChatOverflowMenu() {
     return PopupMenuButton<String>(
       tooltip: _tr('Chat list options'),
@@ -633,13 +632,17 @@ class _ChatTabState extends State<ChatTab> {
                             _buildSelectedContactActions(selectedContact),
                         ],
                       )
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _tr('Chat'),
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _tr('Chat'),
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          _buildChatOverflowMenu(),
+                        ],
                       )
               : Row(
                   children: [
