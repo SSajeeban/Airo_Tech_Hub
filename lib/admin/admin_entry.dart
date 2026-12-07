@@ -1,4 +1,6 @@
 import '../services/auth_service.dart' as auth;
+
+import 'package:flutter/material.dart' as flutter_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import 'core/routes/app_router.dart';
 import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'models/user_session.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 
 void main() {
@@ -29,7 +32,9 @@ class _AdminEntryState extends State<AdminEntry> {
     var isAdmin = false;
     if (user != null && user.emailVerified) {
       try {
-        isAdmin = await auth.AuthService.instance.roleFor(user.email ?? "") == auth.UserRole.admin;
+        isAdmin =
+            await auth.AuthService.instance.roleFor(user.email ?? "") ==
+            auth.UserRole.admin;
       } catch (_) {
         // Role could not be checked, so no admin session.
       }
@@ -85,6 +90,10 @@ class _AdminApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'AIRO TECHHUB Admin',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        flutter_material.DefaultMaterialLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('en'), Locale('ta'), Locale('si')],
       themeMode: themeMode,
       themeAnimationDuration: const Duration(milliseconds: 500),
       themeAnimationCurve: Curves.easeInOut,

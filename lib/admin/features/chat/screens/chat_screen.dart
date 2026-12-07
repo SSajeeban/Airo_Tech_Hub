@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../../../../chat_bell.dart';
 import '../../../../services/chat_service.dart';
 import '../../../../services/member_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -453,33 +455,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _createGroup() async {
-    final nameController = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('New group'),
-        content: TextField(
-          key: const ValueKey('admin-new-group-name'),
-          controller: nameController,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Group name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = nameController.text.trim();
-              if (value.isNotEmpty) Navigator.pop(dialogContext, value);
-            },
-            child: const Text('Create'),
-          ),
-        ],
+    final name = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => _AdminNewGroupScreen(members: _students),
       ),
     );
-    _disposeAfterDialog(nameController);
     if (!mounted || name == null) return;
 
     final now = DateTime.now();
@@ -1849,6 +1829,139 @@ class _AdminNewChatScreenState extends State<_AdminNewChatScreen> {
       title: Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(subtitle),
       onTap: () => Navigator.pop(context, contact),
+    );
+  }
+}
+
+class _AdminNewGroupScreen extends StatefulWidget {
+  const _AdminNewGroupScreen({required this.members});
+
+  final List<ChatPerson> members;
+
+  @override
+  State<_AdminNewGroupScreen> createState() => _AdminNewGroupScreenState();
+}
+
+class _AdminNewGroupScreenState extends State<_AdminNewGroupScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _create() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, _nameController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const teal = AppColors.accent;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('New group')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: CircleAvatar(
+                        radius: 52,
+                        backgroundColor: teal.withValues(alpha: 0.15),
+                        child: const Icon(Icons.groups, size: 48, color: teal),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Center(child: Text('Add group photo')),
+                    const SizedBox(height: 28),
+                    TextFormField(
+                      key: const ValueKey('admin-new-group-name'),
+                      controller: _nameController,
+                      maxLength: 100,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        labelText: 'Group name',
+                        hintText: 'Enter group name',
+                        prefixIcon: const Icon(Icons.edit),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter a group name'
+                          : null,
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Members: ${widget.members.length}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 16,
+                      children: widget.members.map((member) {
+                        final initial = member.name.isEmpty
+                            ? '?'
+                            : member.name.characters.first.toUpperCase();
+                        return SizedBox(
+                          width: 75,
+                          child: Column(
+                            children: [
+                              CircleAvatar(
+                                radius: 25,
+                                backgroundColor: teal.withValues(alpha: 0.15),
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: teal,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                member.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 32),
+                    FilledButton.icon(
+                      onPressed: _create,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: teal,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 50),
+                      ),
+                      icon: const Icon(Icons.check),
+                      label: const Text('Create group'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
