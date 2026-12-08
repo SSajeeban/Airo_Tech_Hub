@@ -48,10 +48,12 @@ class ChatHub extends ChangeNotifier {
       _user = _me;
     }
 
-    if (_user.isEmpty) return;
-
     try {
       _prefs = await SharedPreferences.getInstance();
+      if (_user.isEmpty) {
+        notifyListeners();
+        return;
+      }
       final people = <String, String>{};
       if (teacher) {
         for (final s in await loadMyStudents()) {
@@ -142,6 +144,26 @@ class ChatHub extends ChangeNotifier {
     final value = latest.toUtc().toIso8601String();
     if (_prefs?.getString(_key(email)) == value) return;
     await _prefs?.setString(_key(email), value);
+    notifyListeners();
+  }
+
+  String get _clearedKey => 'cleared_notifications_$_me';
+
+  /// Whether the user already removed this item from the bell.
+  bool isCleared(String id) =>
+      _prefs?.getStringList(_clearedKey)?.contains(id) ?? false;
+
+  /// Empties the bell. Notices and messages themselves are not deleted.
+  Future<void> clearAll(Iterable<String> ids) async {
+    final added = ids.toList();
+    _prefs ??= await SharedPreferences.getInstance();
+    for (final email in _chats.keys.toList()) {
+      await _markRead(email);
+    }
+    await _prefs?.setStringList(_clearedKey, {
+      ...?_prefs?.getStringList(_clearedKey),
+      ...added,
+    }.toList());
     notifyListeners();
   }
 
@@ -250,6 +272,7 @@ Future<String?> showUnreadChats(
   String title,
   String closeLabel, {
   String? otherLabel,
+  String? clearLabel,
 }) {
   final groups = <String, List<UnreadChat>>{};
   for (final u in unread) {
@@ -294,6 +317,11 @@ Future<String?> showUnreadChats(
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, '*'),
             child: Text(otherLabel),
+          ),
+        if (clearLabel != null)
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, '!'),
+            child: Text(clearLabel),
           ),
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),

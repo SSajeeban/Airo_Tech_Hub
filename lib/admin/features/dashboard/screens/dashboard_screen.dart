@@ -635,7 +635,7 @@ class _CalendarCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
-              children: [viewSwitches, periodControls],
+              children: [FittedBox(fit: BoxFit.scaleDown, child: viewSwitches), periodControls],
             ),
           SizedBox(height: compact ? 8 : 20),
 

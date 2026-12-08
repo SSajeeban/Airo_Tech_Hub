@@ -295,7 +295,11 @@ class _MainShellState extends ConsumerState<MainShell> {
           ],
           ChatUnreadBuilder(
             teacher: true,
-            builder: (context, unread, _) => IconButton(
+            builder: (context, unread, _) {
+              final visible = notices
+                  .where((n) => !ChatHub.instance.isCleared('notice_${n.id}'))
+                  .toList();
+              return IconButton(
               constraints: BoxConstraints.tightFor(
                 width: screenWidth < 380 ? 32 : 40,
                 height: 40,
@@ -308,8 +312,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                 'දැනුම්දීම්',
               ),
               icon: Badge.count(
-                count: notices.length + unread.length,
-                isLabelVisible: notices.length + unread.length > 0,
+                count: visible.length + unread.length,
+                isLabelVisible: visible.length + unread.length > 0,
                 child: const Icon(AppIcons.notification),
               ),
               onPressed: () async {
@@ -352,7 +356,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                                   }
                                 },
                               ),
-                            for (final notice in notices)
+                            for (final notice in visible)
                               ListTile(
                                 leading: const Icon(Icons.campaign_outlined),
                                 title: Text(
@@ -366,7 +370,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                                   '${notice.publishedAt.day.toString().padLeft(2, '0')}/${notice.publishedAt.month.toString().padLeft(2, '0')}/${notice.publishedAt.year}',
                                 ),
                               ),
-                            if (groupedUnread.isEmpty && notices.isEmpty)
+                            if (groupedUnread.isEmpty && visible.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.all(20),
                                 child: Center(
@@ -383,6 +387,21 @@ class _MainShellState extends ConsumerState<MainShell> {
                       ),
                     ),
                     actions: [
+                      if (visible.isNotEmpty || unread.isNotEmpty)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            ChatHub.instance.clearAll([
+                              for (final n in visible) 'notice_${n.id}',
+                            ]);
+                          },
+                          child: Text(_adminText(
+                            currentLang,
+                            'All clear',
+                            'அனைத்தையும் அழி',
+                            'සියල්ල මකන්න',
+                          )),
+                        ),
                       TextButton(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: Text(_adminText(
@@ -396,7 +415,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                   ),
                 );
               },
-            ),
+              );
+            },
           ),
           Padding(
             padding: EdgeInsets.symmetric(

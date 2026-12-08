@@ -609,15 +609,28 @@ class _HomeShellState extends State<HomeShell> {
   Widget _buildNotificationButton(List<Notice> notices, {Color? foreground}) {
     final dark = _isDarkMode;
     final iconColor = foreground ?? (dark ? Colors.white : Colors.black87);
-    final meetingNotifications = MockMeetingStore.instance
-        .notificationsForMemberGroup(widget.group.id);
-    final notificationCount =
-        notices.length +
-        meetingNotifications.length +
-        _quizNotifications.unreadCount;
     return ChatUnreadBuilder(
       teacher: false,
-      builder: (context, unread, markRead) => IconButton(
+      builder: (context, unread, markRead) {
+        final hub = ChatHub.instance;
+        final shownNotices = notices
+            .where((n) => !hub.isCleared('member_notice_${n.id}'))
+            .toList();
+        final meetingNotifications = MockMeetingStore.instance
+            .notificationsForMemberGroup(widget.group.id)
+            .where((n) => !hub.isCleared('meeting_${n.meeting.id}'))
+            .toList();
+        final notificationCount =
+            shownNotices.length +
+            meetingNotifications.length +
+            _quizNotifications.notifications
+                .where(
+                  (q) =>
+                      _quizNotifications.isUnread(q) &&
+                      !hub.isCleared('quiz_${q.id}'),
+                )
+                .length;
+        return IconButton(
         tooltip: _tr('Notifications'),
         constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
         padding: const EdgeInsets.all(4),
@@ -626,7 +639,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
         onPressed: () async {
           if (unread.isEmpty) {
-            _showNotifications(notices, meetingNotifications);
+            _showNotifications(shownNotices, meetingNotifications);
             return;
           }
           final picked = await showUnreadChats(
@@ -635,10 +648,15 @@ class _HomeShellState extends State<HomeShell> {
             _tr('Notifications'),
             _tr('Close'),
             otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+            clearLabel: _tr('All clear'),
           );
           if (!mounted || picked == null) return;
+          if (picked == '!') {
+            await _clearNotifications(shownNotices, meetingNotifications);
+            return;
+          }
           if (picked == '*') {
-            _showNotifications(notices, meetingNotifications);
+            _showNotifications(shownNotices, meetingNotifications);
             return;
           }
           setState(() => _index = 1);
@@ -653,8 +671,22 @@ class _HomeShellState extends State<HomeShell> {
             color: iconColor,
           ),
         ),
-      ),
+        );
+      },
     );
+  }
+
+  Future<void> _clearNotifications(
+    List<Notice> notices,
+    List<MockMeetingNotification> meetingNotifications,
+  ) async {
+    final quizzes = _quizNotifications.notifications;
+    await ChatHub.instance.clearAll([
+      for (final n in notices) 'member_notice_${n.id}',
+      for (final n in meetingNotifications) 'meeting_${n.meeting.id}',
+      for (final q in quizzes) 'quiz_${q.id}',
+    ]);
+    if (mounted) await _quizNotifications.markSeen(quizzes);
   }
 
   Widget _buildThemeButton({Color? foreground}) {
@@ -876,7 +908,9 @@ class _HomeShellState extends State<HomeShell> {
     List<Notice> notices,
     List<MockMeetingNotification> meetingNotifications,
   ) async {
-    final quizNotifications = _quizNotifications.notifications;
+    final quizNotifications = _quizNotifications.notifications
+        .where((q) => !ChatHub.instance.isCleared('quiz_${q.id}'))
+        .toList();
     final size = MediaQuery.sizeOf(context);
     await showDialog<void>(
       context: context,
@@ -926,6 +960,16 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
           actions: [
+            if (notices.isNotEmpty ||
+                meetingNotifications.isNotEmpty ||
+                quizNotifications.isNotEmpty)
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _clearNotifications(notices, meetingNotifications);
+                },
+                child: Text(_tr('All clear')),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(_tr('Close')),

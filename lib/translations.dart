@@ -164,6 +164,7 @@ const Map<String, String> tamilTexts = {
   'Weekly': 'வாராந்திரம்',
   'Monthly': 'மாதாந்திரம்',
   'Yearly': 'வருடாந்திரம்',
+  'All clear': 'அனைத்தையும் அழி',
   'Today': 'இன்று',
   'Events': 'நிகழ்வுகள்',
   'No events scheduled for this date.':
@@ -633,6 +634,7 @@ const Map<String, String> sinhalaTexts = {
   'Weekly': 'සතිපතා',
   'Monthly': 'මාසික',
   'Yearly': 'වාර්ෂික',
+  'All clear': 'සියල්ල මකන්න',
   'Today': 'අද',
   'Events': 'සිදුවීම්',
   'No events scheduled for this date.':
