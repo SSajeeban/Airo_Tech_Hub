@@ -3,24 +3,25 @@ import 'chat_bell.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:crop_your_image/crop_your_image.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:vibration/vibration.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
 import 'app_lock.dart';
 import 'haptics.dart';
 
 import 'admin/core/constants/app_icons.dart';
+import 'admin/core/constants/app_colors.dart';
 import 'admin/core/providers/app_providers.dart';
 import 'admin/core/services/storage_service.dart';
-import 'admin/features/ai_teacher/screens/airo_ai_screen.dart';
 import 'admin/features/ai_teacher/screens/ai_teacher_screen.dart';
 import 'admin/features/chat/screens/meta_ai_chat_screen.dart';
 import 'chat_tab.dart';
@@ -268,6 +269,20 @@ class _HomeShellState extends State<HomeShell> {
       scaffoldBackgroundColor: isDark
           ? const Color(0xFF111827)
           : const Color(0xFFF8FAFB),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 64,
+        indicatorColor: Colors.transparent,
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 10,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            color: isSelected
+                ? teal
+                : (isDark ? const Color(0xFF9CA3AF) : const Color(0xFF64748B)),
+          );
+        }),
+      ),
       cardTheme: CardThemeData(
         color: isDark ? const Color(0xFF1F2937) : Colors.white,
         surfaceTintColor: Colors.transparent,
@@ -366,11 +381,19 @@ class _HomeShellState extends State<HomeShell> {
     return Theme(
       data: theme,
       child: Scaffold(
+        drawer: _buildMemberDrawer(),
         backgroundColor: _isDarkMode
             ? const Color(0xFF111827)
             : const Color(0xFFF8FAFB),
         appBar: AppBar(
           automaticallyImplyLeading: false,
+          leading: Builder(
+            builder: (context) => IconButton(
+              tooltip: _tr('Menu'),
+              icon: const Icon(Icons.menu),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
           centerTitle: false,
           titleSpacing: 8,
           title: Align(
@@ -402,44 +425,64 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          labelBehavior: MediaQuery.sizeOf(context).width < 400
-              ? NavigationDestinationLabelBehavior.alwaysHide
-              : NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: (i) {
-            if (i == 4) {
-              _showMoreOptions();
-            } else {
-              setState(() => _index = i);
-            }
-          },
-          destinations: [
-            NavigationDestination(
-              icon: Icon(AppIcons.home),
-              selectedIcon: Icon(AppIcons.homeActive),
-              label: _tr('Home'),
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.chat),
-              selectedIcon: Icon(AppIcons.chatActive),
-              label: _tr('Chat'),
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.campaign_outlined),
-              selectedIcon: Icon(Icons.campaign),
-              label: _tr('Notices'),
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.meetings),
-              selectedIcon: Icon(AppIcons.meetingsActive),
-              label: _tr('Meetings'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.more_horiz),
-              label: _tr('More'),
-            ),
-          ],
+        bottomNavigationBar: NavigationBarTheme(
+          data: NavigationBarTheme.of(context).copyWith(
+            labelTextStyle: MediaQuery.sizeOf(context).width < 600
+                ? WidgetStateProperty.resolveWith<TextStyle?>(
+                    (states) => TextStyle(
+                      fontSize: MediaQuery.sizeOf(context).width < 360 ? 9 : 11,
+                      fontWeight: states.contains(WidgetState.selected)
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                    ),
+                  )
+                : NavigationBarTheme.of(context).labelTextStyle,
+          ),
+          child: NavigationBar(
+            selectedIndex: _index,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (i) {
+              if (i == 4) {
+                _showMoreOptions();
+              } else {
+                setState(() => _index = i);
+              }
+            },
+            destinations: [
+              NavigationDestination(
+                icon: Icon(AppIcons.home),
+                selectedIcon: Icon(AppIcons.homeActive),
+                label: _tr('Home'),
+              ),
+              NavigationDestination(
+                icon: Icon(AppIcons.chat),
+                selectedIcon: Icon(AppIcons.chatActive),
+                label: _tr('Chat'),
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.campaign_outlined),
+                selectedIcon: Icon(Icons.campaign),
+                label:
+                    MediaQuery.sizeOf(context).width < 600 &&
+                        AppSettings.instance.isTamil
+                    ? 'அறிவிப்பு'
+                    : _tr('Notices'),
+              ),
+              NavigationDestination(
+                icon: Icon(AppIcons.meetings),
+                selectedIcon: Icon(AppIcons.meetingsActive),
+                label:
+                    MediaQuery.sizeOf(context).width < 600 &&
+                        AppSettings.instance.isTamil
+                    ? 'கூட்டம்'
+                    : _tr('Meetings'),
+              ),
+              NavigationDestination(
+                icon: const Icon(Icons.more_horiz),
+                label: _tr('More'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -642,6 +685,103 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Widget _buildMemberDrawer() {
+    final dark = _isDarkMode;
+    final surface = dark ? const Color(0xFF1F2937) : Colors.white;
+    final selectedTileColor = dark
+        ? const Color(0xFF374151)
+        : AppColors.surfaceLight;
+
+    ListTile destination({
+      required String label,
+      required int index,
+      required IconData icon,
+      IconData? selectedIcon,
+      Color? iconColor,
+    }) {
+      final selected = _index == index;
+      return ListTile(
+        leading: Icon(
+          selected ? (selectedIcon ?? icon) : icon,
+          color: iconColor ?? (selected ? const Color(0xFF1B9A85) : null),
+        ),
+        title: Text(_tr(label)),
+        selected: selected,
+        selectedTileColor: selectedTileColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        onTap: () {
+          Navigator.pop(context);
+          setState(() => _index = index);
+        },
+      );
+    }
+
+    return Drawer(
+      backgroundColor: surface,
+      child: SafeArea(
+        child: Column(
+          children: [
+            UserAccountsDrawerHeader(
+              margin: EdgeInsets.zero,
+              accountName: Text(_memberName),
+              accountEmail: Text(widget.group.name),
+              currentAccountPicture: CircleAvatar(
+                backgroundColor: Colors.white,
+                child: Text(
+                  _memberName.isEmpty ? 'A' : _memberName[0].toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.headingLight,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [AppColors.headingLight, AppColors.accentHover],
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                children: [
+                  destination(
+                    label: 'Home',
+                    index: 0,
+                    icon: AppIcons.home,
+                    selectedIcon: AppIcons.homeActive,
+                  ),
+                  destination(
+                    label: 'Chat',
+                    index: 1,
+                    icon: AppIcons.chat,
+                    selectedIcon: AppIcons.chatActive,
+                    iconColor: AppColors.brandBlue,
+                  ),
+                  destination(
+                    label: 'Notices',
+                    index: 2,
+                    icon: Icons.campaign_outlined,
+                    selectedIcon: Icons.campaign,
+                  ),
+                  destination(
+                    label: 'Meetings',
+                    index: 3,
+                    icon: AppIcons.meetings,
+                    selectedIcon: AppIcons.meetingsActive,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   String _quizNotificationText(String english, String tamil, String sinhala) {
     if (_language == 'ta') return tamil;
     if (_language == 'si') return sinhala;
@@ -737,6 +877,7 @@ class _HomeShellState extends State<HomeShell> {
     List<MockMeetingNotification> meetingNotifications,
   ) async {
     final quizNotifications = _quizNotifications.notifications;
+    final size = MediaQuery.sizeOf(context);
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => _memberThemedDialog(
@@ -755,10 +896,10 @@ class _HomeShellState extends State<HomeShell> {
               ? Text(
                   _tr('You are all caught up. There are no notifications yet.'),
                 )
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
+              : SizedBox(
+                  width: (size.width - 64).clamp(0.0, 360.0).toDouble(),
+                  height: (size.height * 0.55).clamp(160.0, 420.0).toDouble(),
                   child: ListView(
-                    shrinkWrap: true,
                     children: [
                       for (final quizNotification in quizNotifications)
                         _buildQuizNotificationTile(quizNotification),
@@ -842,7 +983,7 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildLanguageToggle(Color teal) {
     final backgroundColor = _isDarkMode
-        ? const Color(0xFF1F2937)
+        ? const Color(0xFF374151)
         : Colors.white;
 
     final borderColor = _isDarkMode
@@ -2187,9 +2328,15 @@ class _HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final notices = MockDb.notices.where((n) => n.groupId == group.id).toList();
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 500
+        ? 18.0
+        : 24.0;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 20,
+      ),
       children: [
         MemberNoticeBoard(notices: notices),
         const SizedBox(height: 20),

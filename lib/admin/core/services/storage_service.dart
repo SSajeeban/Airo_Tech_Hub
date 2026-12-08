@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../models/group_learning_models.dart';
 import '../../models/user_session.dart';
 
 class StorageService {
@@ -13,6 +14,8 @@ class StorageService {
   static const String _keyOrganizationLogo = 'airotech_organization_logo';
   static const String _keyProfilePhoto = 'airotech_profile_photo';
   static const String _keyChatStatus = 'airotech_chat_status';
+  static const String _keyGroupQuizzes = 'airotech_group_quizzes';
+  static const String _keyGroupMeetings = 'airotech_group_meetings';
 
   final SharedPreferences _prefs;
 
@@ -71,4 +74,47 @@ class StorageService {
   String getChatStatus() => _prefs.getString(_keyChatStatus) ?? 'available';
   Future<void> setChatStatus(String status) =>
       _prefs.setString(_keyChatStatus, status);
+
+  List<GroupQuiz> getGroupQuizzes() =>
+      _readModels(_keyGroupQuizzes, GroupQuiz.fromJson);
+
+  Future<void> saveGroupQuizzes(List<GroupQuiz> quizzes) => _saveModels(
+    _keyGroupQuizzes,
+    quizzes.map((quiz) => quiz.toJson()).toList(),
+  );
+
+  List<GroupScheduledMeeting> getGroupMeetings() =>
+      _readModels(_keyGroupMeetings, GroupScheduledMeeting.fromJson);
+
+  Future<void> saveGroupMeetings(List<GroupScheduledMeeting> meetings) =>
+      _saveModels(
+        _keyGroupMeetings,
+        meetings.map((meeting) => meeting.toJson()).toList(),
+      );
+
+  List<T> _readModels<T>(
+    String key,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    final stored = _prefs.getString(key);
+    if (stored == null) return [];
+    final decoded = jsonDecode(stored);
+    if (decoded is! List) {
+      throw FormatException('Stored data for $key must be a list.');
+    }
+    return decoded.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw FormatException('Stored item for $key must be an object.');
+      }
+      return fromJson(item);
+    }).toList();
+  }
+
+  Future<void> _saveModels(
+    String key,
+    List<Map<String, dynamic>> models,
+  ) async {
+    final saved = await _prefs.setString(key, jsonEncode(models));
+    if (!saved) throw StateError('Could not save data for $key.');
+  }
 }

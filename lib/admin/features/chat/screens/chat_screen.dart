@@ -543,6 +543,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     );
     if (!mounted || contact == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _localContacts.add(contact));
   }
 

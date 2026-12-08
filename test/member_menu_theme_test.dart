@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invetory_system/admin/core/constants/app_colors.dart';
 import 'package:invetory_system/admin/core/constants/app_icons.dart';
+import 'package:invetory_system/app_settings.dart';
 import 'package:invetory_system/home_shell.dart';
 import 'package:invetory_system/mock_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    AppSettings.instance.syncTheme(ThemeMode.light);
+    AppSettings.instance.setLanguage('English');
   });
 
   testWidgets('member drawer follows the admin menu palette', (tester) async {

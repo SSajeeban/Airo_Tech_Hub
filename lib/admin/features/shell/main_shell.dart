@@ -1,5 +1,3 @@
-import '../../../chat_bell.dart';
-
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,10 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../chat_bell.dart';
+import '../../../theme_wipe.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_icons.dart';
 import '../../core/providers/app_providers.dart';
-import '../../../theme_wipe.dart';
 
 String _adminText(
   String language,
@@ -87,11 +86,11 @@ class _MainShellState extends ConsumerState<MainShell> {
   int _calculateSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
     if (location.startsWith('/app/chat')) return 1;
-    if (location.startsWith('/app/groups')) return 2;
-    if (location.startsWith('/app/meetings')) return 3;
-    if (location.startsWith('/app/quiz') ||
+    if (location.startsWith('/app/meetings')) return 2;
+    if (location.startsWith('/app/members')) return 3;
+    if (location.startsWith('/app/groups') ||
+        location.startsWith('/app/quiz') ||
         location.startsWith('/app/library') ||
-        location.startsWith('/app/members') ||
         location.startsWith('/app/notices') ||
         location.startsWith('/app/payments') ||
         location.startsWith('/app/recording')) {
@@ -109,90 +108,116 @@ class _MainShellState extends ConsumerState<MainShell> {
         context.go('/app/chat');
         break;
       case 2:
-        context.go('/app/groups');
+        context.go('/app/meetings');
         break;
       case 3:
-        context.go('/app/meetings');
+        context.go('/app/members');
         break;
     }
   }
 
   void _showMoreMenu(BuildContext context, String language) {
-    showModalBottomSheet<void>(
+    showGeneralDialog<void>(
       context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: Text(
-                _adminText(
-                  language,
-                  'Members Directory',
-                  'உறுப்பினர்கள் & மாணவர்கள்',
-                  'සාමාජික ලැයිස්තුව',
+      barrierDismissible: true,
+      barrierLabel: _adminText(language, 'More', 'மேலும்', 'තවත්'),
+      barrierColor: Colors.black26,
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (menuContext, _, _) {
+        final screenSize = MediaQuery.sizeOf(menuContext);
+        final menuWidth = (screenSize.width - 24).clamp(200.0, 290.0).toDouble();
+        final maxMenuHeight =
+            (screenSize.height - 110).clamp(160.0, 400.0).toDouble();
+
+        return SafeArea(
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12, bottom: 84),
+              child: Material(
+                color: Theme.of(menuContext).colorScheme.surface,
+                elevation: 8,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: menuWidth,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxMenuHeight),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _moreMenuItem(
+                            icon: AppIcons.groups,
+                            color: AppColors.brandBlue,
+                            title: _adminText(language, 'Groups', 'குழுக்கள்', 'කණ්ඩායම්'),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.go('/app/groups');
+                            },
+                          ),
+                          _moreMenuItem(
+                            icon: Icons.campaign_outlined,
+                            color: AppColors.warning,
+                            title: _adminText(language, 'Notices', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.go('/app/notices');
+                            },
+                          ),
+                          _moreMenuItem(
+                            icon: Icons.credit_card_outlined,
+                            color: AppColors.info,
+                            title: _adminText(language, 'Payments', 'கட்டணங்கள்', 'ගෙවීම්'),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.go('/app/payments');
+                            },
+                          ),
+                          _moreMenuItem(
+                            icon: Icons.quiz_outlined,
+                            color: AppColors.brandBlue,
+                            title: _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.go('/app/quiz');
+                            },
+                          ),
+                          _moreMenuItem(
+                            icon: Icons.radio_button_checked_outlined,
+                            color: AppColors.danger,
+                            title: _adminText(language, 'Recording', 'பதிவுகள்', 'පටිගත කිරීම්'),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.go('/app/recording');
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/members');
-              },
             ),
-            ListTile(
-              leading: const Icon(Icons.campaign_outlined),
-              title: Text(
-                _adminText(
-                  language,
-                  'Notices & Bulletins',
-                  'அறிவிப்புகள்',
-                  'දැනුම්දීම් සහ නිවේදන',
-                ),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/notices');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.payment_outlined),
-              title: Text(
-                _adminText(
-                  language,
-                  'Payments & Tuition',
-                  'கட்டணங்கள் & விலை',
-                  'ගෙවීම් සහ ගාස්තු',
-                ),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/payments');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.quiz_outlined),
-              title: Text(
-                _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/quiz');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.fiber_manual_record_outlined),
-              title: Text(
-                _adminText(language, 'Recordings', 'பதிவுகள்', 'පටිගත කිරීම්'),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                context.push('/app/recording');
-              },
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _moreMenuItem({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      dense: true,
+      minTileHeight: 40,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+      leading: Icon(icon, size: 20, color: color),
+      title: Text(title, style: const TextStyle(fontSize: 14)),
+      onTap: onTap,
     );
   }
 
@@ -270,7 +295,12 @@ class _MainShellState extends ConsumerState<MainShell> {
           ],
           ChatUnreadBuilder(
             teacher: true,
-            builder: (context, unread, markRead) => IconButton(
+            builder: (context, unread, _) => IconButton(
+              constraints: BoxConstraints.tightFor(
+                width: screenWidth < 380 ? 32 : 40,
+                height: 40,
+              ),
+              padding: EdgeInsets.zero,
               tooltip: _adminText(
                 currentLang,
                 'Notifications',
@@ -283,88 +313,143 @@ class _MainShellState extends ConsumerState<MainShell> {
                 child: const Icon(AppIcons.notification),
               ),
               onPressed: () async {
-                if (unread.isEmpty) {
-                  context.push('/app/notices');
-                  return;
+                final groupedUnread = <String, List<UnreadChat>>{};
+                for (final item in unread) {
+                  groupedUnread.putIfAbsent(item.email, () => []).add(item);
                 }
-                final picked = await showUnreadChats(
-                  context,
-                  unread,
-                  _adminText(
-                    currentLang,
-                    'Notifications',
-                    'அறிவிப்புகள்',
-                    'දැනුම්දීම්',
-                  ),
-                  _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
-                  otherLabel: notices.isEmpty
-                      ? null
-                      : _adminText(
-                          currentLang,
-                          'Notices',
-                          'அறிவிப்புகள்',
-                          'දැන්වීම්',
+
+                await showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(_adminText(
+                      currentLang,
+                      'Notifications',
+                      'அறிவிப்புகள்',
+                      'දැනුම්දීම්',
+                    )),
+                    content: SizedBox(
+                      width: 380,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 420),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final group in groupedUnread.values)
+                              ListTile(
+                                leading: const Icon(Icons.chat_bubble_outline),
+                                title: Text(group.first.name),
+                                subtitle: Text(
+                                  group.last.text,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Badge.count(count: group.length),
+                                onTap: () {
+                                  Navigator.pop(dialogContext);
+                                  ChatHub.instance.requestOpen(group.first.email);
+                                  if (context.mounted) {
+                                    context.go('/app/chat');
+                                  }
+                                },
+                              ),
+                            for (final notice in notices)
+                              ListTile(
+                                leading: const Icon(Icons.campaign_outlined),
+                                title: Text(
+                                  currentLang == 'ta' && notice.titleTa.isNotEmpty
+                                      ? notice.titleTa
+                                      : currentLang == 'si' && notice.titleSi.isNotEmpty
+                                          ? notice.titleSi
+                                          : notice.title,
+                                ),
+                                subtitle: Text(
+                                  '${notice.publishedAt.day.toString().padLeft(2, '0')}/${notice.publishedAt.month.toString().padLeft(2, '0')}/${notice.publishedAt.year}',
+                                ),
+                              ),
+                            if (groupedUnread.isEmpty && notices.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Center(
+                                  child: Text(_adminText(
+                                    currentLang,
+                                    'No notifications yet',
+                                    'அறிவிப்புகள் எதுவும் இல்லை',
+                                    'තවම දැනුම්දීම් නැත',
+                                  )),
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: Text(_adminText(
+                          currentLang,
+                          'Close',
+                          'மூடு',
+                          'වසන්න',
+                        )),
+                      ),
+                    ],
+                  ),
                 );
-                if (!context.mounted || picked == null) return;
-                if (picked == '*') {
-                  context.push('/app/notices');
-                  return;
-                }
-                ChatHub.instance.requestOpen(picked);
-                context.go('/app/chat');
               },
             ),
           ),
-          if (screenWidth < 380)
-            _buildCompactSettingsMenu(currentLang, isDark)
-          else ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Center(
-                child: _languageSwitch(
-                  currentLanguage: currentLang,
-                  onEnglish: () =>
-                      ref.read(languageProvider.notifier).setLanguage('en'),
-                  onTamil: () =>
-                      ref.read(languageProvider.notifier).setLanguage('ta'),
-                  onSinhala: () =>
-                      ref.read(languageProvider.notifier).setLanguage('si'),
-                ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: screenWidth < 380 ? 2 : 4,
+            ),
+            child: Center(
+              child: _languageSwitch(
+                currentLanguage: currentLang,
+                onEnglish: () =>
+                    ref.read(languageProvider.notifier).setLanguage('en'),
+                onTamil: () =>
+                    ref.read(languageProvider.notifier).setLanguage('ta'),
+                onSinhala: () =>
+                    ref.read(languageProvider.notifier).setLanguage('si'),
+                compact: screenWidth < 380,
               ),
             ),
-            IconButton(
-              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-              padding: EdgeInsets.zero,
-              tooltip: isDark
-                  ? _adminText(
-                      currentLang,
-                      'Light theme',
-                      'ஒளி பயன்முறை',
-                      'ආලෝක මාදිලිය',
-                    )
-                  : _adminText(
-                      currentLang,
-                      'Dark theme',
-                      'இருள் பயன்முறை',
-                      'අඳුරු මාදිලිය',
-                    ),
-              icon: Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                size: 20,
-              ),
-              key: _themeButtonKey,
-              onPressed: () => themeWipe(
-                context,
-                from: _themeButtonKey,
-                () => ref.read(themeModeProvider.notifier).toggleTheme(),
-              ),
+          ),
+          IconButton(
+            key: _themeButtonKey,
+            constraints: BoxConstraints.tightFor(
+              width: screenWidth < 380 ? 32 : 40,
+              height: 40,
             ),
+            padding: EdgeInsets.zero,
+            tooltip: isDark
+                ? _adminText(
+                    currentLang,
+                    'Light theme',
+                    'ஒளி பயன்முறை',
+                    'ආලෝක මාදිලිය',
+                  )
+                : _adminText(
+                    currentLang,
+                    'Dark theme',
+                    'இருள் பயன்முறை',
+                    'අඳුරු මාදිලිය',
+                  ),
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              size: 20,
+            ),
+            onPressed: () => themeWipe(
+              context,
+              from: _themeButtonKey,
+              () => ref.read(themeModeProvider.notifier).toggleTheme(),
+            ),
+          ),
+          if (screenWidth >= 380)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12, horizontal: 2),
               child: VerticalDivider(width: 1),
             ),
-          ],
           Padding(
             padding: EdgeInsets.only(
               left: 4,
@@ -487,8 +572,8 @@ class _MainShellState extends ConsumerState<MainShell> {
       bottomNavigationBar: screenWidth < 1000
           ? BottomNavigationBar(
               currentIndex: selectedIndex,
-              showSelectedLabels: screenWidth >= 380,
-              showUnselectedLabels: screenWidth >= 380,
+              showSelectedLabels: true,
+              showUnselectedLabels: true,
               onTap: (index) {
                 if (index == 4) {
                   _showMoreMenu(context, currentLang);
@@ -513,20 +598,10 @@ class _MainShellState extends ConsumerState<MainShell> {
                   label: _adminText(currentLang, 'Chat', 'அரட்டை', 'කතාබස්'),
                 ),
                 BottomNavigationBarItem(
-                  icon: _navIcon(AppIcons.groups, 2, selectedIndex),
-                  activeIcon: _navIcon(AppIcons.groupsActive, 2, selectedIndex),
-                  label: _adminText(
-                    currentLang,
-                    'Groups',
-                    'குழுக்கள்',
-                    'කණ්ඩායම්',
-                  ),
-                ),
-                BottomNavigationBarItem(
-                  icon: _navIcon(AppIcons.meetings, 3, selectedIndex),
+                  icon: _navIcon(AppIcons.meetings, 2, selectedIndex),
                   activeIcon: _navIcon(
                     AppIcons.meetingsActive,
-                    3,
+                    2,
                     selectedIndex,
                   ),
                   label: _adminText(
@@ -534,6 +609,16 @@ class _MainShellState extends ConsumerState<MainShell> {
                     'Meetings',
                     'கூட்டம்',
                     'රැස්වීම්',
+                  ),
+                ),
+                BottomNavigationBarItem(
+                  icon: _navIcon(Icons.people_outline, 3, selectedIndex),
+                  activeIcon: _navIcon(Icons.people, 3, selectedIndex),
+                  label: _adminText(
+                    currentLang,
+                    'Members',
+                    'உறுப்பினர்கள்',
+                    'සාමාජිකයින්',
                   ),
                 ),
                 BottomNavigationBarItem(
@@ -578,7 +663,7 @@ class _MainShellState extends ConsumerState<MainShell> {
               context,
               AppIcons.groups,
               _adminText(language, 'Groups', 'குழுக்கள்', 'කණ්ඩායම්'),
-              selectedIndex == 2,
+              location.startsWith('/app/groups'),
               () => context.go('/app/groups'),
             ),
             _desktopNavItem(
@@ -619,7 +704,7 @@ class _MainShellState extends ConsumerState<MainShell> {
               context,
               AppIcons.meetings,
               _adminText(language, 'Meetings', 'கூட்டங்கள்', 'රැස්වීම්'),
-              selectedIndex == 3,
+              selectedIndex == 2,
               () => context.go('/app/meetings'),
             ),
             _desktopNavItem(
@@ -658,9 +743,10 @@ class _MainShellState extends ConsumerState<MainShell> {
     required VoidCallback onEnglish,
     required VoidCallback onTamil,
     required VoidCallback onSinhala,
+    bool compact = false,
   }) {
     return Container(
-      height: 32,
+      height: compact ? 26 : 32,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -674,79 +760,24 @@ class _MainShellState extends ConsumerState<MainShell> {
             label: 'EN',
             selected: currentLanguage == 'en',
             onTap: onEnglish,
+            compact: compact,
           ),
           const SizedBox(width: 2),
           _languageSegment(
             label: 'த',
             selected: currentLanguage == 'ta',
             onTap: onTamil,
+            compact: compact,
           ),
           const SizedBox(width: 2),
           _languageSegment(
             label: 'සි',
             selected: currentLanguage == 'si',
             onTap: onSinhala,
+            compact: compact,
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCompactSettingsMenu(String language, bool isDark) {
-    return PopupMenuButton<String>(
-      key: const ValueKey('admin-compact-settings'),
-      tooltip: _adminText(language, 'Settings', 'அமைப்புகள்', 'සැකසීම්'),
-      onSelected: (value) {
-        if (value == 'theme') {
-          ref.read(themeModeProvider.notifier).toggleTheme();
-        } else {
-          ref.read(languageProvider.notifier).setLanguage(value);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem<String>(
-          value: 'theme',
-          child: Row(
-            children: [
-              Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              ),
-              const SizedBox(width: 12),
-              Text(
-                isDark
-                    ? _adminText(
-                        language,
-                        'Light theme',
-                        'ஒளி பயன்முறை',
-                        'ආලෝක මාදිලිය',
-                      )
-                    : _adminText(
-                        language,
-                        'Dark theme',
-                        'இருள் பயன்முறை',
-                        'අඳුරු මාදිලිය',
-                      ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        for (final (code, label) in [
-          ('en', 'English'),
-          ('ta', 'தமிழ்'),
-          ('si', 'සිංහල'),
-        ])
-          PopupMenuItem<String>(
-            value: code,
-            child: Row(
-              children: [
-                Expanded(child: Text(label)),
-                if (language == code) const Icon(Icons.check, size: 18),
-              ],
-            ),
-          ),
-      ],
-      icon: const Icon(Icons.tune_rounded),
     );
   }
 
@@ -754,14 +785,15 @@ class _MainShellState extends ConsumerState<MainShell> {
     required String label,
     required bool selected,
     required VoidCallback onTap,
+    bool compact = false,
   }) {
     return InkWell(
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        width: 28,
-        height: 24,
+        width: compact ? 20 : 28,
+        height: compact ? 18 : 24,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? AppColors.accent : Colors.transparent,
@@ -771,7 +803,7 @@ class _MainShellState extends ConsumerState<MainShell> {
           label,
           style: TextStyle(
             color: selected ? Colors.white : AppColors.accent,
-            fontSize: 12,
+            fontSize: compact ? 9 : 12,
             fontWeight: FontWeight.w700,
           ),
         ),

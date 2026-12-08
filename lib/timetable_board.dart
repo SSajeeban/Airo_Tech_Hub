@@ -217,7 +217,9 @@ class _TimetableBoardState extends State<TimetableBoard> {
               children: [
                 _buildCalendarCard(),
                 if (hasSelectedDateEvents) ...[
-                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: MediaQuery.of(context).size.width < 500 ? 10 : 16,
+                  ),
                   _buildEventCard(),
                 ],
               ],
@@ -226,7 +228,6 @@ class _TimetableBoardState extends State<TimetableBoard> {
   }
 
   Widget _buildCalendarCard() {
-    final dark = _isDark;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       switchInCurve: Curves.easeInOutCubic,
@@ -248,7 +249,7 @@ class _TimetableBoardState extends State<TimetableBoard> {
         );
       },
       child: _buildCalendarCardContent(
-        key: ValueKey('${AppSettings.instance.language}_$dark'),
+        key: ValueKey(AppSettings.instance.language),
       ),
     );
   }
@@ -284,7 +285,7 @@ class _TimetableBoardState extends State<TimetableBoard> {
     return Container(
       key: key,
       padding: EdgeInsets.all(
-        MediaQuery.of(context).size.width < 400 ? 12 : 20,
+        MediaQuery.of(context).size.width < 500 ? 10 : 20,
       ),
       decoration: BoxDecoration(
         color: cardBg,
@@ -385,7 +386,7 @@ class _TimetableBoardState extends State<TimetableBoard> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: MediaQuery.of(context).size.width < 500 ? 10 : 20),
 
           // Days Row
           if (_viewMode == 'Weekly')

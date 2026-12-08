@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 /// One chat message stored in Firestore.
 class FbChatMessage {
@@ -24,7 +25,10 @@ class FbChatMessage {
   });
 }
 
-String? _me() => FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+String? _me() {
+  if (Firebase.apps.isEmpty) return null;
+  return FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+}
 
 List<String> _pair(String me, String other) =>
     [me, other.trim().toLowerCase()]..sort();

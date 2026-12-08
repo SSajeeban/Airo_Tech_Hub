@@ -492,7 +492,6 @@ class _ChatTabState extends State<ChatTab> {
     );
   }
 
-  // ignore: unused_element
   Widget _buildChatOverflowMenu() {
     return PopupMenuButton<String>(
       tooltip: _tr('Chat list options'),
@@ -598,13 +597,22 @@ class _ChatTabState extends State<ChatTab> {
     const filters = [
       'All',
       'Unread',
-      'Favorites',
       'Teachers',
       'Groups',
+      'Favorites',
       'Channels',
       'Archived',
     ];
     final colors = Theme.of(context).colorScheme;
+    final onlineStatus = Text(
+      _tr('Online'),
+      style: TextStyle(
+        color: colors.brightness == Brightness.dark
+            ? colors.onSurface
+            : Colors.black,
+        fontSize: 12,
+      ),
+    );
     _aiVisible = false;
     _visibleChats = [];
     final selectedContact = _selectedContact;
@@ -633,13 +641,18 @@ class _ChatTabState extends State<ChatTab> {
                             _buildSelectedContactActions(selectedContact),
                         ],
                       )
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _tr('Chat'),
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                    : Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _tr('Chat'),
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          onlineStatus,
+                          _buildChatOverflowMenu(),
+                        ],
                       )
               : Row(
                   children: [
@@ -662,6 +675,7 @@ class _ChatTabState extends State<ChatTab> {
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
+                    onlineStatus,
                     if (_selectionMode) ...[
                       IconButton(
                         tooltip: _tr('Pin chat'),
@@ -902,324 +916,288 @@ class _ChatTabState extends State<ChatTab> {
             ),
           ),
         Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ListenableBuilder(
-                  listenable: MockChatStore.instance,
-                  builder: (context, child) {
-                    final memberId = widget.memberId;
-                    final group = widget.group;
-                    if (memberId == null ||
-                        (group == null && widget.contactsProvider == null)) {
-                      return const SizedBox.shrink();
-                    }
+          child: ListenableBuilder(
+            listenable: MockChatStore.instance,
+            builder: (context, child) {
+              final memberId = widget.memberId;
+              final group = widget.group;
+              if (memberId == null ||
+                  (group == null && widget.contactsProvider == null)) {
+                return const SizedBox.shrink();
+              }
 
-                    final store = MockChatStore.instance;
-                    final contacts = _contactsFor(
-                      memberId: memberId,
-                      group: group,
-                    );
-                    final wantedTeacher = ChatHub.instance.pending;
-                    if (wantedTeacher != null) {
-                      for (final contact in contacts) {
-                        if (contact.id.toLowerCase() !=
-                            'fbteacher:${wantedTeacher.toLowerCase()}') {
-                          continue;
-                        }
-                        ChatHub.instance.pending = null;
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) _openConversation(contact);
-                        });
-                        break;
-                      }
-                    }
+              final store = MockChatStore.instance;
+              final contacts = _contactsFor(memberId: memberId, group: group);
+              final wantedTeacher = ChatHub.instance.pending;
+              if (wantedTeacher != null) {
+                for (final contact in contacts) {
+                  if (contact.id.toLowerCase() !=
+                      'fbteacher:${wantedTeacher.toLowerCase()}') {
+                    continue;
+                  }
+                  ChatHub.instance.pending = null;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _openConversation(contact);
+                  });
+                  break;
+                }
+              }
 
-                    final candidates = contacts.where((contact) {
-                      if (!contact.name.toLowerCase().contains(
-                        _searchQuery.toLowerCase(),
-                      )) {
-                        return false;
-                      }
+              final candidates = contacts.where((contact) {
+                if (!contact.name.toLowerCase().contains(
+                  _searchQuery.toLowerCase(),
+                )) {
+                  return false;
+                }
 
-                      if (_filter == 'Teachers' &&
-                          contact.type != ChatContactType.teacher) {
-                        return false;
-                      }
+                if (_filter == 'Teachers' &&
+                    contact.type != ChatContactType.teacher) {
+                  return false;
+                }
 
-                      if (_filter == 'Groups' &&
-                          contact.type != ChatContactType.group) {
-                        return false;
-                      }
+                if (_filter == 'Groups' &&
+                    contact.type != ChatContactType.group) {
+                  return false;
+                }
 
-                      if (_filter == 'Channels') {
-                        return widget.contactsProvider != null &&
-                            contact.id.startsWith('channel:');
-                      }
+                if (_filter == 'Channels') {
+                  return widget.contactsProvider != null &&
+                      contact.id.startsWith('channel:');
+                }
 
-                      if (_filter == 'Groups' &&
-                          widget.contactsProvider != null &&
-                          contact.id.startsWith('channel:')) {
-                        return false;
-                      }
+                if (_filter == 'Groups' &&
+                    widget.contactsProvider != null &&
+                    contact.id.startsWith('channel:')) {
+                  return false;
+                }
 
-                      return true;
-                    }).toList();
+                return true;
+              }).toList();
 
-                    List<MemberChatMessage> messagesFor(
-                      MemberChatContact contact,
-                    ) {
-                      return store.messagesFor(
-                        groupId: _groupIdFor(contact) ?? group?.id ?? 0,
-                        viewerId: memberId,
-                        conversationId: _conversationIdFor(contact),
-                      );
-                    }
+              List<MemberChatMessage> messagesFor(MemberChatContact contact) {
+                return store.messagesFor(
+                  groupId: _groupIdFor(contact) ?? group?.id ?? 0,
+                  viewerId: memberId,
+                  conversationId: _conversationIdFor(contact),
+                );
+              }
 
-                    return FutureBuilder<Map<String, Set<String>>>(
-                      future: _loadChatFlags(
-                        memberId: memberId,
-                        contacts: candidates,
-                        groupIdFor: (contact) =>
-                            _groupIdFor(contact) ?? group?.id ?? 0,
-                      ),
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return Center(
-                            child: Text(_tr('Could not load chats')),
-                          );
-                        }
-
-                        if (!snapshot.hasData) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-
-                        final flags = snapshot.data!;
-                        bool has(MemberChatContact contact, String flag) =>
-                            flags[contact.id]?.contains(flag) ?? false;
-                        final chats = candidates
-                            .where(
-                              (contact) =>
-                                  !(has(contact, 'deleted') &&
-                                      messagesFor(contact).isEmpty) &&
-                                  (has(contact, 'archived') ==
-                                      (_filter == 'Archived')) &&
-                                  (_filter != 'Unread' ||
-                                      has(contact, 'unread')) &&
-                                  (_filter != 'Favorites' ||
-                                      has(contact, 'favorite')),
-                            )
-                            .toList();
-
-                        chats.sort((a, b) {
-                          final pinOrder = (has(b, 'pinned') ? 1 : 0).compareTo(
-                            has(a, 'pinned') ? 1 : 0,
-                          );
-                          if (pinOrder != 0) return pinOrder;
-
-                          final aMessages = messagesFor(a);
-                          final bMessages = messagesFor(b);
-                          final aTime = aMessages.isEmpty
-                              ? 0
-                              : aMessages.last.sentAt.millisecondsSinceEpoch;
-                          final bTime = bMessages.isEmpty
-                              ? 0
-                              : bMessages.last.sentAt.millisecondsSinceEpoch;
-                          return bTime.compareTo(aTime);
-                        });
-
-                        _visibleChats = chats;
-                        if (chats.isEmpty) {
-                          return Center(
-                            child: Text(
-                              _tr('No matching chats'),
-                              style: TextStyle(color: colors.onSurfaceVariant),
-                            ),
-                          );
-                        }
-
-                        return ListView.builder(
-                          padding: EdgeInsets.only(
-                            bottom: widget.group == null
-                                ? 12
-                                : widget.onOpenAiTeacher != null
-                                ? 148
-                                : 84,
-                          ),
-                          itemCount: chats.length,
-                          itemBuilder: (context, index) {
-                            final contact = chats[index];
-                            final messages = messagesFor(contact);
-                            final last = messages.isEmpty
-                                ? null
-                                : messages.last;
-                            var preview =
-                                last?.content ?? _tr('Start a conversation');
-
-                            if (last != null &&
-                                !last.isDeleted &&
-                                !has(contact, 'locked')) {
-                              final reactions = store.reactionsFor(
-                                memberId: memberId,
-                                groupId: _groupIdFor(contact) ?? group?.id ?? 0,
-                                conversationId: _conversationIdFor(contact),
-                                messageId: last.id,
-                              );
-
-                              if (reactions.containsKey(memberId)) {
-                                preview =
-                                    '${_tr('You reacted')} ${reactions[memberId]} ${_tr('to')} "${last.content}"';
-                              } else if (reactions.isNotEmpty) {
-                                preview =
-                                    '${contact.name} ${_tr('reacted')} ${reactions.values.first} ${_tr('to')} "${last.content}"';
-                              }
-                            }
-
-                            final contactSelected = widget.group == null
-                                ? _selectedContact?.id == contact.id
-                                : _selectedChats.containsKey(contact.id);
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 5,
-                              ),
-                              leading: ChatProfileAvatar(
-                                key: ValueKey(contact.id),
-                                name: contact.name,
-                                photoBase64: contact.photoBase64,
-                                photoUrl: contact.photoUrl,
-                                memberId: contact.id.startsWith('student:')
-                                    ? int.tryParse(contact.id.split(':').last)
-                                    : null,
-                                isGroup: contact.type == ChatContactType.group,
-                                radius: 25,
-                              ),
-                              title: Text(
-                                contact.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: colors.onSurface,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              subtitle: Text(
-                                has(contact, 'locked')
-                                    ? _tr('Locked chat')
-                                    : preview,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: colors.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (has(contact, 'favorite'))
-                                    const Icon(Icons.star_outline, size: 16),
-                                  if (has(contact, 'pinned'))
-                                    const Icon(Icons.push_pin, size: 16),
-                                  if (has(contact, 'muted'))
-                                    const Icon(
-                                      Icons.notifications_off,
-                                      size: 16,
-                                    ),
-                                  if (has(contact, 'unread'))
-                                    const Icon(
-                                      Icons.circle,
-                                      size: 10,
-                                      color: teal,
-                                    ),
-                                  if (contact.id.startsWith('fbteacher:') &&
-                                      !has(contact, 'locked'))
-                                    ChatTrailing(
-                                      email: contact.id.substring(10),
-                                      time: last?.sentAt,
-                                    ),
-                                  if (!contact.id.startsWith('fbteacher:') &&
-                                      last != null &&
-                                      !has(contact, 'locked'))
-                                    Text(
-                                      DateFormat('h:mm a').format(last.sentAt),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  if (widget.group == null &&
-                                      !widget
-                                          .useSelectionToolbarForChatActions &&
-                                      !_isSelectingChats)
-                                    _buildContactActionsMenu(
-                                      contact: contact,
-                                      flags: flags[contact.id] ?? const {},
-                                      onSelected: (action) =>
-                                          _handleContactAction(contact, action),
-                                    ),
-                                ],
-                              ),
-                              selected: contactSelected,
-                              selectedTileColor: widget.group == null
-                                  ? colors.primaryContainer.withValues(
-                                      alpha: 0.45,
-                                    )
-                                  : teal.withValues(alpha: 0.15),
-                              onLongPress: widget.group != null
-                                  ? () => _select(contact)
-                                  : widget.useSelectionToolbarForChatActions
-                                  ? () => _selectContact(
-                                      contact,
-                                      flags[contact.id] ?? {},
-                                    )
-                                  : null,
-                              onTap: () {
-                                if (_busy) return;
-
-                                if (widget.group != null) {
-                                  if (_selectionMode || _isSelectingChats) {
-                                    _select(contact);
-                                  } else {
-                                    _openConversation(contact);
-                                  }
-                                  return;
-                                }
-
-                                if (!widget.useSelectionToolbarForChatActions &&
-                                    !_isSelectingChats) {
-                                  _openConversation(contact);
-                                  return;
-                                }
-
-                                if (_isSelectingChats) {
-                                  if (selectedContact?.id == contact.id) {
-                                    _clearSelectedContact();
-                                  } else {
-                                    _selectContact(
-                                      contact,
-                                      flags[contact.id] ?? {},
-                                    );
-                                  }
-                                  return;
-                                }
-
-                                _openConversation(contact);
-                              },
-                            );
-                          },
-                        );
-                      },
-                    );
-                  },
+              return FutureBuilder<Map<String, Set<String>>>(
+                future: _loadChatFlags(
+                  memberId: memberId,
+                  contacts: candidates,
+                  groupIdFor: (contact) =>
+                      _groupIdFor(contact) ?? group?.id ?? 0,
                 ),
-              ),
-              if (widget.onOpenMetaAiChat != null)
-                Positioned(right: 16, bottom: 16, child: _buildMetaAiButton()),
-            ],
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text(_tr('Could not load chats')));
+                  }
+
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final flags = snapshot.data!;
+                  bool has(MemberChatContact contact, String flag) =>
+                      flags[contact.id]?.contains(flag) ?? false;
+                  final chats = candidates
+                      .where(
+                        (contact) =>
+                            !(has(contact, 'deleted') &&
+                                messagesFor(contact).isEmpty) &&
+                            (has(contact, 'archived') ==
+                                (_filter == 'Archived')) &&
+                            (_filter != 'Unread' || has(contact, 'unread')) &&
+                            (_filter != 'Favorites' || has(contact, 'favorite')),
+                      )
+                      .toList();
+
+                  chats.sort((a, b) {
+                    final pinOrder = (has(b, 'pinned') ? 1 : 0).compareTo(
+                      has(a, 'pinned') ? 1 : 0,
+                    );
+                    if (pinOrder != 0) return pinOrder;
+
+                    final aMessages = messagesFor(a);
+                    final bMessages = messagesFor(b);
+                    final aTime = aMessages.isEmpty
+                        ? 0
+                        : aMessages.last.sentAt.millisecondsSinceEpoch;
+                    final bTime = bMessages.isEmpty
+                        ? 0
+                        : bMessages.last.sentAt.millisecondsSinceEpoch;
+                    return bTime.compareTo(aTime);
+                  });
+
+                  _visibleChats = chats;
+                  if (chats.isEmpty) {
+                    return Center(
+                      child: Text(
+                        _tr('No matching chats'),
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                    );
+                  }
+
+                  final hasAiButton =
+                      widget.onOpenAiTeacher != null ||
+                      widget.onOpenMetaAiChat != null;
+                  return ListView.builder(
+                    padding: EdgeInsets.only(bottom: hasAiButton ? 148 : 84),
+                    itemCount: chats.length,
+                    itemBuilder: (context, index) {
+                      final contact = chats[index];
+                      final messages = messagesFor(contact);
+                      final last = messages.isEmpty ? null : messages.last;
+                      var preview =
+                          last?.content ?? _tr('Start a conversation');
+
+                      if (last != null &&
+                          !last.isDeleted &&
+                          !has(contact, 'locked')) {
+                        final reactions = store.reactionsFor(
+                          memberId: memberId,
+                          groupId: _groupIdFor(contact) ?? group?.id ?? 0,
+                          conversationId: _conversationIdFor(contact),
+                          messageId: last.id,
+                        );
+
+                        if (reactions.containsKey(memberId)) {
+                          preview =
+                              '${_tr('You reacted')} ${reactions[memberId]} ${_tr('to')} "${last.content}"';
+                        } else if (reactions.isNotEmpty) {
+                          preview =
+                              '${contact.name} ${_tr('reacted')} ${reactions.values.first} ${_tr('to')} "${last.content}"';
+                        }
+                      }
+
+                      final contactSelected = widget.group == null
+                          ? _selectedContact?.id == contact.id
+                          : _selectedChats.containsKey(contact.id);
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 5,
+                        ),
+                        leading: ChatProfileAvatar(
+                          key: ValueKey(contact.id),
+                          name: contact.name,
+                          photoBase64: contact.photoBase64,
+                          photoUrl: contact.photoUrl,
+                          memberId: contact.id.startsWith('student:')
+                              ? int.tryParse(contact.id.split(':').last)
+                              : null,
+                          isGroup: contact.type == ChatContactType.group,
+                          radius: 25,
+                        ),
+                        title: Text(
+                          contact.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.onSurface,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          has(contact, 'locked') ? _tr('Locked chat') : preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (has(contact, 'favorite'))
+                              const Icon(Icons.star_outline, size: 16),
+                            if (has(contact, 'pinned'))
+                              const Icon(Icons.push_pin, size: 16),
+                            if (has(contact, 'muted'))
+                              const Icon(Icons.notifications_off, size: 16),
+                            if (has(contact, 'unread'))
+                              const Icon(Icons.circle, size: 10, color: teal),
+                            if (contact.id.startsWith('fbteacher:') &&
+                                !has(contact, 'locked'))
+                              ChatTrailing(
+                                email: contact.id.substring(10),
+                                time: last?.sentAt,
+                              ),
+                            if (!contact.id.startsWith('fbteacher:') &&
+                                last != null &&
+                                !has(contact, 'locked'))
+                              Text(
+                                DateFormat('h:mm a').format(last.sentAt),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            if (widget.group == null &&
+                                !widget.useSelectionToolbarForChatActions &&
+                                !_isSelectingChats)
+                              _buildContactActionsMenu(
+                                contact: contact,
+                                flags: flags[contact.id] ?? const {},
+                                onSelected: (action) =>
+                                    _handleContactAction(contact, action),
+                              ),
+                          ],
+                        ),
+                        selected: contactSelected,
+                        selectedTileColor: widget.group == null
+                            ? colors.primaryContainer.withValues(alpha: 0.45)
+                            : teal.withValues(alpha: 0.15),
+                        onLongPress: widget.group != null
+                            ? () => _select(contact)
+                            : widget.useSelectionToolbarForChatActions
+                            ? () => _selectContact(
+                                contact,
+                                flags[contact.id] ?? {},
+                              )
+                            : null,
+                        onTap: () {
+                          if (_busy) return;
+
+                          if (widget.group != null) {
+                            if (_selectionMode || _isSelectingChats) {
+                              _select(contact);
+                            } else {
+                              _openConversation(contact);
+                            }
+                            return;
+                          }
+
+                          if (!widget.useSelectionToolbarForChatActions &&
+                              !_isSelectingChats) {
+                            _openConversation(contact);
+                            return;
+                          }
+
+                          if (_isSelectingChats) {
+                            if (selectedContact?.id == contact.id) {
+                              _clearSelectedContact();
+                            } else {
+                              _selectContact(
+                                contact,
+                                flags[contact.id] ?? {},
+                              );
+                            }
+                            return;
+                          }
+
+                          _openConversation(contact);
+                        },
+                      );
+                    },
+                  );
+                },
+              );
+            },
           ),
         ),
       ],
@@ -1229,6 +1207,14 @@ class _ChatTabState extends State<ChatTab> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        if (widget.onOpenMetaAiChat != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _buildMetaAiButton(),
+            ),
+          ),
         if (widget.onOpenAiTeacher != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -1280,15 +1266,6 @@ class _ChatTabState extends State<ChatTab> {
         ),
       ],
     );
-
-    if (widget.group == null) {
-      return Column(
-        children: [
-          Expanded(child: chatContent),
-          floatingButtons,
-        ],
-      );
-    }
 
     return Stack(
       fit: StackFit.expand,

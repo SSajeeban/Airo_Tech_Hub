@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:invetory_system/app_settings.dart';
 import 'package:invetory_system/main.dart';
 import 'package:invetory_system/mock_data.dart';
+import 'package:invetory_system/onboarding_screen.dart';
 import 'package:invetory_system/timetable_board.dart';
 
 void main() {
@@ -32,6 +33,35 @@ void main() {
   ) async {
     await tester.pumpWidget(const AiroApp());
     expect(find.byType(AiroApp), findsOneWidget);
+  });
+
+  testWidgets('onboarding stays light when the parent app is dark', (
+    tester,
+  ) async {
+    Brightness? parentBrightness;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.light(),
+        darkTheme: ThemeData.dark(),
+        themeMode: ThemeMode.dark,
+        home: Builder(
+          builder: (context) {
+            parentBrightness = Theme.of(context).brightness;
+            return const OnboardingScreen();
+          },
+        ),
+      ),
+    );
+
+    expect(parentBrightness, Brightness.dark);
+    final onboardingContext = tester.element(find.byType(Scaffold));
+    expect(Theme.of(onboardingContext).brightness, Brightness.light);
+    expect(
+      Theme.of(onboardingContext).scaffoldBackgroundColor,
+      const Color(0xFFF8FAFB),
+    );
+    expect(find.byType(TextButton), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Timetable transitions smoothly when language changes', (
@@ -158,12 +188,46 @@ void main() {
       ),
     );
 
-    final calendarRect = tester.getRect(
-      find.byKey(ValueKey(AppSettings.instance.language)),
-    );
+    final calendarRect = tester.getRect(find.byType(TimetableBoard));
     final nextArrowRect = tester.getRect(find.byIcon(Icons.chevron_right));
     expect(nextArrowRect.center.dx, lessThan(calendarRect.center.dx));
     expect(tester.takeException(), isNull);
   });
-}
 
+  testWidgets('phone calendar keeps its view selector beside date controls', (
+    tester,
+  ) async {
+    final previousLanguage = AppSettings.instance.language;
+    tester.view.physicalSize = const Size(393, 851);
+    tester.view.devicePixelRatio = 1;
+    AppSettings.instance.setLanguage('English');
+
+    addTearDown(() {
+      AppSettings.instance.setLanguage(previousLanguage);
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: SingleChildScrollView(
+              child: TimetableBoard(
+                group: MockDb.groups.first,
+                member: MockDb.members.first,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final todayRect = tester.getRect(find.text('Today'));
+    final weeklyRect = tester.getRect(find.text('Weekly'));
+    expect((todayRect.center.dy - weeklyRect.center.dy).abs(), lessThan(2));
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -184,6 +184,16 @@ class _ChatGiphyPanelState extends State<ChatGiphyPanel> {
         return Column(
           children: [
             Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _tr(widget.stickers ? 'Choose sticker' : 'Choose GIF'),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: TextField(
                 controller: _searchController,

@@ -49,10 +49,14 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString('airotech_theme');
-    final phoneIsDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
-    final dark = saved == 'dark' || (saved != 'light' && phoneIsDark);
-    syncTheme(dark ? ThemeMode.dark : ThemeMode.light);
+    final value = prefs.getString('airotech_theme') ?? 'light';
+    syncTheme(
+      value == 'dark'
+          ? ThemeMode.dark
+          : value == 'system'
+          ? ThemeMode.system
+          : ThemeMode.light,
+    );
   }
 
   void syncTheme(ThemeMode mode) {
@@ -64,7 +68,9 @@ class AppSettings extends ChangeNotifier {
   void toggleTheme() {
     themeMode = themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
     final value = themeMode == ThemeMode.dark ? 'dark' : 'light';
-    SharedPreferences.getInstance().then((p) => p.setString('airotech_theme', value));
+    SharedPreferences.getInstance().then(
+      (p) => p.setString('airotech_theme', value),
+    );
     notifyListeners();
   }
 

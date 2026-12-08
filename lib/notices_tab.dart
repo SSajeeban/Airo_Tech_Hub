@@ -45,7 +45,7 @@ class MemberNoticeCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    translate('Notice board'),
+                    translate('Group notice'),
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
                       fontSize: 12,

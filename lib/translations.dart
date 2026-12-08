@@ -94,6 +94,7 @@ const Map<String, String> tamilTexts = {
   'Class code must be 8 characters':
       'வகுப்புக் குறியீடு 8 எழுத்துகளாக இருக்க வேண்டும்',
   'Notice board': 'அறிவிப்பு பலகை',
+  'Group notice': 'குழு அறிவிப்பு',
   'No notices for you yet.': 'உங்களுக்கு இன்னும் அறிவிப்புகள் இல்லை.',
   'Library': 'நூலகம்',
   'From': 'தொடக்கம்',
@@ -564,6 +565,7 @@ const Map<String, String> sinhalaTexts = {
   'Code': 'කේතය',
   'Class code must be 8 characters': 'පන්ති කේතය අක්ෂර 8ක් විය යුතුය',
   'Notice board': 'දැනුම් පුවරුව',
+  'Group notice': 'කණ්ඩායම් දැනුම්දීම',
   'No notices for you yet.': 'ඔබට තවම දැනුම්දීම් නැත.',
   'Library': 'පුස්තකාලය',
   'From': 'සිට',
