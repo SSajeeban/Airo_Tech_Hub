@@ -141,6 +141,9 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       conversationId: _conversationId,
       readerId: widget.memberId,
     );
+    if (_conversationId.startsWith('fb:')) {
+      _store.openFbChat(_conversationId);
+    }
     _loadChatTheme();
     _loadBlockedStatus();
     _loadTypingLanguage();
@@ -249,6 +252,9 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
 
   @override
   void dispose() {
+    if (_conversationId.startsWith('fb:')) {
+      _store.closeFbChat(_conversationId);
+    }
     _typingSpeech.cancel();
     _controller.dispose();
     _chatSearchController.dispose();
@@ -4854,9 +4860,17 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
         ),
         if (!message.isDeleted && message.senderId == widget.memberId) ...[
           const SizedBox(width: 4),
-          Tooltip(
-            message: _tr('Saved locally'),
-            child: Icon(Icons.check, size: 15, color: colors.onSurfaceVariant),
+          Icon(
+            _store.deliveryStatusFor(messageId: message.id) ==
+                    ChatDeliveryStatus.sent
+                ? Icons.check
+                : Icons.done_all,
+            size: 15,
+            color:
+                _store.deliveryStatusFor(messageId: message.id) ==
+                    ChatDeliveryStatus.read
+                ? const Color(0xFF53BDEB)
+                : colors.onSurfaceVariant,
           ),
         ],
       ],

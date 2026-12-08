@@ -9,6 +9,8 @@ class FbChatMessage {
   final String text;
   final DateTime sentAt;
   final String? replyTo;
+  final DateTime? deliveredAt;
+  final DateTime? readAt;
 
   const FbChatMessage({
     required this.id,
@@ -17,6 +19,8 @@ class FbChatMessage {
     required this.text,
     required this.sentAt,
     this.replyTo,
+    this.deliveredAt,
+    this.readAt,
   });
 }
 
@@ -73,6 +77,8 @@ Stream<List<FbChatMessage>> watchChat(String otherEmail) {
                       ?.toLocal() ??
                   DateTime.now(),
               replyTo: d.data()['replyTo'] as String?,
+              deliveredAt: _parseTs(d.data()['deliveredAt']),
+              readAt: _parseTs(d.data()['readAt']),
             ),
         ];
         list.sort((a, b) => a.sentAt.compareTo(b.sentAt));
@@ -113,4 +119,29 @@ Future<List<ChatPerson>> loadMyStudents() async {
   }
   out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   return out;
+}
+
+DateTime? _parseTs(Object? v) {
+  if (v is Timestamp) return v.toDate();
+  if (v is String) return DateTime.tryParse(v)?.toLocal();
+  return null;
+}
+
+/// Marks messages from [otherEmail] as delivered, or as read when [read] is true.
+Future<void> markChatSeen(
+  String otherEmail,
+  List<String> ids, {
+  required bool read,
+}) async {
+  final me = _me();
+  if (me == null || ids.isEmpty) return;
+  final pair = _pair(me, otherEmail);
+  final now = DateTime.now().toUtc().toIso8601String();
+  final batch = FirebaseFirestore.instance.batch();
+  for (final id in ids) {
+    batch.update(_messages(pair).doc(id), {
+      if (read) 'readAt': now else 'deliveredAt': now,
+    });
+  }
+  await batch.commit();
 }

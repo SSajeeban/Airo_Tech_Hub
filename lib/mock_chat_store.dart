@@ -839,6 +839,38 @@ class MockChatStore extends ChangeNotifier {
     _messages.removeWhere((m) => m.id.startsWith('fs_'));
   }
 
+  final Set<String> _openFbChats = {};
+  final Map<String, List<FbChatMessage>> _fbDocs = {};
+  final Set<String> _acked = {};
+
+  /// Called when a chat screen opens: incoming messages become "read".
+  void openFbChat(String conversationId) {
+    if (!conversationId.startsWith('fb:')) return;
+    _openFbChats.add(conversationId);
+    final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+    if (me != null) _ackIncoming(conversationId.substring(3), me);
+  }
+
+  void closeFbChat(String conversationId) {
+    _openFbChats.remove(conversationId);
+  }
+
+  void _ackIncoming(String other, String me) {
+    final docs = _fbDocs[other] ?? const <FbChatMessage>[];
+    final read = _openFbChats.contains('fb:$other');
+    final ids = <String>[];
+    for (final d in docs) {
+      if (d.senderEmail == me) continue;
+      if (read ? d.readAt != null : d.deliveredAt != null) continue;
+      if (!_acked.add('${d.id}:${read ? 'r' : 'd'}')) continue;
+      ids.add(d.id);
+    }
+    if (ids.isEmpty) return;
+    markChatSeen(other, ids, read: read).catchError((Object e) {
+      debugPrint('Chat ack: $e');
+    });
+  }
+
   /// Starts listening to the chat with [teacherEmail].
   void startFirebaseSync({required String teacherEmail, required int groupId}) {
     final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
@@ -880,6 +912,15 @@ class MockChatStore extends ChangeNotifier {
             ),
           );
         }
+        for (final d in docs) {
+          _deliveryStatuses['fs_${d.id}'] = d.readAt != null
+              ? ChatDeliveryStatus.read
+              : d.deliveredAt != null
+              ? ChatDeliveryStatus.delivered
+              : ChatDeliveryStatus.sent;
+        }
+        _fbDocs[other] = docs;
+        _ackIncoming(other, me);
         _messages.sort((a, b) => a.sentAt.compareTo(b.sentAt));
         notifyListeners();
       },

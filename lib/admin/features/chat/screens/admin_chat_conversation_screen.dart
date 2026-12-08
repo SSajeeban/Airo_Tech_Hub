@@ -140,12 +140,18 @@ class _AdminChatConversationScreenState
         readerId: widget.adminId,
       );
     });
+    if (_conversationId.startsWith('fb:')) {
+      _store.openFbChat(_conversationId);
+    }
     _scheduleDateRollover();
     _scrollToLatest();
   }
 
   @override
   void dispose() {
+    if (_conversationId.startsWith('fb:')) {
+      _store.closeFbChat(_conversationId);
+    }
     _messageController.dispose();
     _searchController.dispose();
     _scrollController.dispose();

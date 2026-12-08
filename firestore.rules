@@ -131,7 +131,11 @@ service cloud.firestore {
         && myEmail() in request.resource.data.participants
         && request.resource.data.senderEmail == myEmail()
         && chatId == request.resource.data.participants[0] + '__' + request.resource.data.participants[1];
-      allow update, delete: if false;
+      allow update: if signedIn()
+        && myEmail() in resource.data.participants
+        && resource.data.senderEmail != myEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredAt', 'readAt']);
+      allow delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;
