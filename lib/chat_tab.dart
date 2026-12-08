@@ -554,6 +554,7 @@ class _ChatTabState extends State<ChatTab> {
     );
   }
 
+  // ignore: unused_element
   Widget _buildMetaAiButton() {
     final onOpenMetaAiChat = widget.onOpenMetaAiChat;
     if (onOpenMetaAiChat == null) return const SizedBox.shrink();
@@ -1009,7 +1010,8 @@ class _ChatTabState extends State<ChatTab> {
                             (has(contact, 'archived') ==
                                 (_filter == 'Archived')) &&
                             (_filter != 'Unread' || has(contact, 'unread')) &&
-                            (_filter != 'Favorites' || has(contact, 'favorite')),
+                            (_filter != 'Favorites' ||
+                                has(contact, 'favorite')),
                       )
                       .toList();
 
@@ -1182,10 +1184,7 @@ class _ChatTabState extends State<ChatTab> {
                             if (selectedContact?.id == contact.id) {
                               _clearSelectedContact();
                             } else {
-                              _selectContact(
-                                contact,
-                                flags[contact.id] ?? {},
-                              );
+                              _selectContact(contact, flags[contact.id] ?? {});
                             }
                             return;
                           }
@@ -1207,14 +1206,6 @@ class _ChatTabState extends State<ChatTab> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        if (widget.onOpenMetaAiChat != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _buildMetaAiButton(),
-            ),
-          ),
         if (widget.onOpenAiTeacher != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),

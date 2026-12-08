@@ -255,7 +255,9 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
                   itemCount: filteredMembers.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
-                    mainAxisExtent: 196,
+                    mainAxisExtent: MediaQuery.sizeOf(context).width < 600
+                        ? 240
+                        : 196,
                     crossAxisSpacing: 14,
                     mainAxisSpacing: 14,
                   ),
