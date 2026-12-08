@@ -19,6 +19,7 @@ import '../../features/groups/screens/group_quiz_screen.dart';
 import '../../features/groups/screens/group_meetings_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/meetings/screens/meetings_screen.dart';
+import '../../features/quiz/screens/quiz_screen.dart';
 import '../../features/library/screens/library_screen.dart';
 import '../../features/recording/screens/recording_screen.dart';
 import '../../features/members/screens/members_screen.dart';
@@ -138,6 +139,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const MeetingsScreen(),
           ),
           GoRoute(
+            path: '/app/quiz',
+            builder: (context, state) => const QuizScreen(),
+          ),
+          GoRoute(
             path: '/app/library',
             builder: (context, state) => LibraryScreen(
               returnToGroupActionsOnClose:
@@ -148,6 +153,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/app/recording',
             builder: (context, state) => const RecordingScreen(),
+          ),
+          GoRoute(
+            path: '/app/payments',
+            builder: (context, state) => const PaymentsScreen(),
           ),
         ],
       ),
@@ -161,10 +170,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/app/notices',
         builder: (context, state) => const NoticesScreen(),
       ),
-      GoRoute(
-        path: '/app/payments',
-        builder: (context, state) => const PaymentsScreen(),
-      ),
+
       GoRoute(
         path: '/app/profile',
         builder: (context, state) => const ProfileScreen(),

@@ -228,7 +228,6 @@ class _TimetableBoardState extends State<TimetableBoard> {
   }
 
   Widget _buildCalendarCard() {
-    final dark = _isDark;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       switchInCurve: Curves.easeInOutCubic,
@@ -250,7 +249,7 @@ class _TimetableBoardState extends State<TimetableBoard> {
         );
       },
       child: _buildCalendarCardContent(
-        key: ValueKey('${AppSettings.instance.language}_$dark'),
+        key: ValueKey(AppSettings.instance.language),
       ),
     );
   }

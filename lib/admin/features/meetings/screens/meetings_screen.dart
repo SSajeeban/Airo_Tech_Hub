@@ -651,9 +651,19 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
                   onPressed: () => _copyMeetingLink(meeting),
                   icon: const Icon(AppIcons.copy, size: 18),
                   visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
                 ),
                 TextButton(
                   onPressed: () => _launchMeeting(meeting.meetingUrl),
+                  style: TextButton.styleFrom(
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   child: Text(
                     meeting.isLive
                         ? _text('Join', 'சேர்', 'එක්වන්න')

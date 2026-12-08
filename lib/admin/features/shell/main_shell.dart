@@ -89,6 +89,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     if (location.startsWith('/app/meetings')) return 2;
     if (location.startsWith('/app/members')) return 3;
     if (location.startsWith('/app/groups') ||
+        location.startsWith('/app/quiz') ||
         location.startsWith('/app/library') ||
         location.startsWith('/app/notices') ||
         location.startsWith('/app/payments') ||
@@ -124,12 +125,9 @@ class _MainShellState extends ConsumerState<MainShell> {
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (menuContext, _, _) {
         final screenSize = MediaQuery.sizeOf(menuContext);
-        final screenWidth = screenSize.width;
-        final menuWidth = (screenWidth - 24).clamp(200.0, 290.0).toDouble();
-        final maxMenuHeight = (screenSize.height - 110)
-            .clamp(160.0, 400.0)
-            .toDouble();
-        final surfaceColor = Theme.of(menuContext).colorScheme.surface;
+        final menuWidth = (screenSize.width - 24).clamp(200.0, 290.0).toDouble();
+        final maxMenuHeight =
+            (screenSize.height - 110).clamp(160.0, 400.0).toDouble();
 
         return SafeArea(
           child: Align(
@@ -137,7 +135,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             child: Padding(
               padding: const EdgeInsets.only(right: 12, bottom: 84),
               child: Material(
-                color: surfaceColor,
+                color: Theme.of(menuContext).colorScheme.surface,
                 elevation: 8,
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
@@ -152,12 +150,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: AppIcons.groups,
                             color: AppColors.brandBlue,
-                            title: _adminText(
-                              language,
-                              'Groups',
-                              'குழுக்கள்',
-                              'කණ්ඩායම්',
-                            ),
+                            title: _adminText(language, 'Groups', 'குழுக்கள்', 'කණ්ඩායම්'),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/groups');
@@ -166,12 +159,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: Icons.campaign_outlined,
                             color: AppColors.warning,
-                            title: _adminText(
-                              language,
-                              'Notices',
-                              'அறிவிப்புகள்',
-                              'දැනුම්දීම්',
-                            ),
+                            title: _adminText(language, 'Notices', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/notices');
@@ -180,26 +168,25 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: Icons.credit_card_outlined,
                             color: AppColors.info,
-                            title: _adminText(
-                              language,
-                              'Payments',
-                              'கட்டணங்கள்',
-                              'ගෙවීම්',
-                            ),
+                            title: _adminText(language, 'Payments', 'கட்டணங்கள்', 'ගෙවීම්'),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/payments');
                             },
                           ),
                           _moreMenuItem(
+                            icon: Icons.quiz_outlined,
+                            color: AppColors.brandBlue,
+                            title: _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.go('/app/quiz');
+                            },
+                          ),
+                          _moreMenuItem(
                             icon: Icons.radio_button_checked_outlined,
                             color: AppColors.danger,
-                            title: _adminText(
-                              language,
-                              'Recording',
-                              'பதிவுகள்',
-                              'පටිගත කිරීම්',
-                            ),
+                            title: _adminText(language, 'Recording', 'பதிவுகள்', 'පටිගත කිරීම්'),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/recording');
@@ -667,6 +654,13 @@ class _MainShellState extends ConsumerState<MainShell> {
               _adminText(language, 'Meetings', 'கூட்டங்கள்', 'රැස්වීම්'),
               selectedIndex == 2,
               () => context.go('/app/meetings'),
+            ),
+            _desktopNavItem(
+              context,
+              Icons.quiz_outlined,
+              _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+              location.startsWith('/app/quiz'),
+              () => context.go('/app/quiz'),
             ),
             _desktopNavItem(
               context,

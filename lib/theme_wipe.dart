@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
@@ -8,8 +9,8 @@ Future<void> themeWipe(
   VoidCallback change, {
   GlobalKey? from,
 }) async {
-  final boundary =
-      context.findAncestorRenderObjectOfType<RenderRepaintBoundary>();
+  final boundary = context
+      .findAncestorRenderObjectOfType<RenderRepaintBoundary>();
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (boundary == null || overlay == null) {
     change();
@@ -23,17 +24,40 @@ Future<void> themeWipe(
       ? Offset(size.width, 0)
       : button.localToGlobal(button.size.center(Offset.zero)) - origin;
   final pixelRatio = MediaQuery.of(context).devicePixelRatio;
+  Future<ui.Image>? imageFuture;
+  try {
+    if (!boundary.debugNeedsPaint) {
+      imageFuture = boundary.toImage(pixelRatio: pixelRatio);
+    } else {
+      // Capture the already-painted layer so the theme change applies
+      // synchronously instead of deferring until after the current frame.
+      // ignore: invalid_use_of_protected_member
+      final layer = boundary.layer;
+      if (layer is OffsetLayer) {
+        imageFuture = layer.toImage(
+          Offset.zero & size,
+          pixelRatio: pixelRatio,
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('themeWipe failed: $e');
+  }
+  change();
+  if (imageFuture == null) return;
+
   final ui.Image image;
   try {
-    // The tap effect marks the screen for repaint; wait until it is painted.
-    await WidgetsBinding.instance.endOfFrame;
-    image = await boundary.toImage(pixelRatio: pixelRatio);
+    image = await imageFuture;
   } catch (e) {
-    // The theme must still change even if the screen picture fails.
     debugPrint('themeWipe failed: $e');
-    change();
     return;
   }
+  if (!overlay.mounted) {
+    image.dispose();
+    return;
+  }
+
   late OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => Positioned(
@@ -52,7 +76,6 @@ Future<void> themeWipe(
     ),
   );
   overlay.insert(entry);
-  change();
 }
 
 class _Wipe extends StatefulWidget {
@@ -70,14 +93,17 @@ class _Wipe extends StatefulWidget {
 }
 
 class _WipeState extends State<_Wipe> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..addStatusListener((s) {
-      if (s == AnimationStatus.completed) widget.onDone();
-    });
-  late final Animation<double> _t =
-      CurvedAnimation(parent: _c, curve: Curves.easeInOutCubic);
+  late final AnimationController _c =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 900),
+      )..addStatusListener((s) {
+        if (s == AnimationStatus.completed) widget.onDone();
+      });
+  late final Animation<double> _t = CurvedAnimation(
+    parent: _c,
+    curve: Curves.easeInOutCubic,
+  );
 
   @override
   void initState() {

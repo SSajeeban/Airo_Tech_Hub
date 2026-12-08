@@ -4,7 +4,7 @@ import 'package:invetory_system/app_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('app startup resets the saved theme to light', () async {
+  test('app startup restores the saved theme', () async {
     SharedPreferences.setMockInitialValues({'airotech_theme': 'dark'});
     final preferences = await SharedPreferences.getInstance();
     final settings = AppSettings.instance;
@@ -14,7 +14,7 @@ void main() {
     settings.syncTheme(ThemeMode.dark);
     await settings.loadTheme();
 
-    expect(settings.themeMode, ThemeMode.light);
-    expect(preferences.getString('airotech_theme'), 'light');
+    expect(settings.themeMode, ThemeMode.dark);
+    expect(preferences.getString('airotech_theme'), 'dark');
   });
 }

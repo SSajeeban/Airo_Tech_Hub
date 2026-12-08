@@ -24,6 +24,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _isDarkMode = false;
   String? _errorMessage;
 
   @override
@@ -109,11 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final currentLang = ref.watch(languageProvider);
     final isTamil = currentLang == 'ta';
     final isSinhala = currentLang == 'si';
-    final themeMode = ref.watch(themeModeProvider);
-    final systemBrightness = MediaQuery.platformBrightnessOf(context);
-    final isDark =
-        themeMode == ThemeMode.dark ||
-        (themeMode == ThemeMode.system && systemBrightness == Brightness.dark);
+    final isDark = _isDarkMode;
     final pageBrightness = isDark ? Brightness.dark : Brightness.light;
     String localText({
       required String english,
@@ -242,9 +239,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   context,
                                   from: _themeButtonKey,
                                   () {
-                                    final nextMode = isDark
+                                    final nextMode = _isDarkMode
                                         ? ThemeMode.light
                                         : ThemeMode.dark;
+                                    setState(
+                                      () => _isDarkMode =
+                                          nextMode == ThemeMode.dark,
+                                    );
                                     ref
                                         .read(themeModeProvider.notifier)
                                         .setTheme(nextMode);

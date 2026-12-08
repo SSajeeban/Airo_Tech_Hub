@@ -252,6 +252,17 @@ void main() {
       find.byKey(const ValueKey('member-language-switch')),
       findsOneWidget,
     );
+
+    final more = find.widgetWithIcon(NavigationDestination, Icons.more_horiz);
+
+    expect(more, findsOneWidget);
+    await tester.tap(more);
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.widgetWithText(ListTile, 'Library'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'My Attendance'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Payments'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Settings'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
