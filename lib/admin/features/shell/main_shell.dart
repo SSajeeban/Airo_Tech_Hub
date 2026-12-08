@@ -313,36 +313,88 @@ class _MainShellState extends ConsumerState<MainShell> {
                 child: const Icon(AppIcons.notification),
               ),
               onPressed: () async {
-                if (unread.isEmpty) {
-                  context.push('/app/notices');
-                  return;
+                final groupedUnread = <String, List<UnreadChat>>{};
+                for (final item in unread) {
+                  groupedUnread.putIfAbsent(item.email, () => []).add(item);
                 }
-                final picked = await showUnreadChats(
-                  context,
-                  unread,
-                  _adminText(
-                    currentLang,
-                    'Notifications',
-                    'அறிவிப்புகள்',
-                    'දැනුම්දීම්',
-                  ),
-                  _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
-                  otherLabel: notices.isEmpty
-                      ? null
-                      : _adminText(
-                          currentLang,
-                          'Notices',
-                          'அறிவிப்புகள்',
-                          'දැන්වීම්',
+
+                await showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) => AlertDialog(
+                    title: Text(_adminText(
+                      currentLang,
+                      'Notifications',
+                      'அறிவிப்புகள்',
+                      'දැනුම්දීම්',
+                    )),
+                    content: SizedBox(
+                      width: 380,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 420),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final group in groupedUnread.values)
+                              ListTile(
+                                leading: const Icon(Icons.chat_bubble_outline),
+                                title: Text(group.first.name),
+                                subtitle: Text(
+                                  group.last.text,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Badge.count(count: group.length),
+                                onTap: () {
+                                  Navigator.pop(dialogContext);
+                                  ChatHub.instance.requestOpen(group.first.email);
+                                  if (context.mounted) {
+                                    context.go('/app/chat');
+                                  }
+                                },
+                              ),
+                            for (final notice in notices)
+                              ListTile(
+                                leading: const Icon(Icons.campaign_outlined),
+                                title: Text(
+                                  currentLang == 'ta' && notice.titleTa.isNotEmpty
+                                      ? notice.titleTa
+                                      : currentLang == 'si' && notice.titleSi.isNotEmpty
+                                          ? notice.titleSi
+                                          : notice.title,
+                                ),
+                                subtitle: Text(
+                                  '${notice.publishedAt.day.toString().padLeft(2, '0')}/${notice.publishedAt.month.toString().padLeft(2, '0')}/${notice.publishedAt.year}',
+                                ),
+                              ),
+                            if (groupedUnread.isEmpty && notices.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Center(
+                                  child: Text(_adminText(
+                                    currentLang,
+                                    'No notifications yet',
+                                    'அறிவிப்புகள் எதுவும் இல்லை',
+                                    'තවම දැනුම්දීම් නැත',
+                                  )),
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: Text(_adminText(
+                          currentLang,
+                          'Close',
+                          'மூடு',
+                          'වසන්න',
+                        )),
+                      ),
+                    ],
+                  ),
                 );
-                if (!context.mounted || picked == null) return;
-                if (picked == '*') {
-                  context.push('/app/notices');
-                  return;
-                }
-                ChatHub.instance.requestOpen(picked);
-                context.go('/app/chat');
               },
             ),
           ),
