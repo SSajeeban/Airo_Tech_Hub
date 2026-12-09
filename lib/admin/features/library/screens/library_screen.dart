@@ -148,16 +148,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       children: [
         Material(
           key: const ValueKey('library-upload-toolbar'),
-          color: isDark ? AppColors.surfaceDark : const Color(0xFFE7E7E7),
+          color: isDark ? AppColors.surfaceDark : const Color(0xFFF1F5F9),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(20),
             side: BorderSide(
-              color: isDark ? AppColors.lineDark : Colors.transparent,
+              color: isDark ? AppColors.lineDark : const Color(0xFFE2E8F0),
             ),
           ),
-          elevation: isDark ? 0 : 2,
+          elevation: 0,
           child: SizedBox(
-            height: 44,
+            height: 50,
             child: Row(
               children: [
                 const SizedBox(width: 10),
@@ -188,18 +188,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       () => _isUploadPanelExpanded = !_isUploadPanelExpanded,
                     );
                   },
-                  icon: CircleAvatar(
-                    radius: 12,
-                    backgroundColor: isDark
-                        ? AppColors.cardDark
-                        : const Color(0xFFD8EAF1),
-                    child: Icon(
-                      _isUploadPanelExpanded
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 20,
-                      color: AppColors.accent,
-                    ),
+                  icon: const Icon(
+                    Icons.folder_outlined,
+                    size: 22,
+                    color: AppColors.accent,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -214,7 +206,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       color: isDark
                           ? AppColors.inkDark
                           : const Color(0xFF1E293B),
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -325,7 +317,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               _text('Upload file', 'கோப்பைப் பதிவேற்று', 'ගොනුව උඩුගත කරන්න'),
             ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF1E293B),
+              foregroundColor: isDark
+                  ? Colors.white
+                  : const Color(0xFF1E293B),
               minimumSize: const Size.fromHeight(42),
               side: BorderSide(color: colors.outlineVariant),
             ),

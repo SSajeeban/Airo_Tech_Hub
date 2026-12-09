@@ -107,6 +107,12 @@ class MemberModel {
   }
 }
 
+bool memberBelongsToGroup(MemberModel member, GroupModel group) {
+  return member.groupIds.contains(group.id) ||
+      member.groupId == group.id ||
+      (member.groupId == null && member.groupName == group.name);
+}
+
 class NoticeModel {
   final String id;
   final String title;

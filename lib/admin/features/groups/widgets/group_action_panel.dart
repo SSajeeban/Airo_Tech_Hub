@@ -6,12 +6,14 @@ class GroupActionPanel extends StatelessWidget {
   const GroupActionPanel({
     super.key,
     required this.label,
+    required this.icon,
     required this.closeTooltip,
     required this.onClose,
     required this.child,
   });
 
   final String label;
+  final IconData icon;
   final String closeTooltip;
   final VoidCallback onClose;
   final Widget child;
@@ -25,16 +27,16 @@ class GroupActionPanel extends StatelessWidget {
       children: [
         Material(
           key: ValueKey('group-action-panel-surface-$label'),
-          color: isDark ? AppColors.surfaceDark : const Color(0xFFE7E7E7),
+          color: isDark ? AppColors.surfaceDark : const Color(0xFFF1F5F9),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(20),
             side: BorderSide(
-              color: isDark ? AppColors.lineDark : Colors.transparent,
+              color: isDark ? AppColors.lineDark : const Color(0xFFE2E8F0),
             ),
           ),
-          elevation: isDark ? 0 : 2,
+          elevation: 0,
           child: SizedBox(
-            height: 44,
+            height: 50,
             child: Row(
               children: [
                 const SizedBox(width: 8),
@@ -47,19 +49,13 @@ class GroupActionPanel extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   onPressed: onClose,
-                  icon: CircleAvatar(
-                    radius: 12,
-                    backgroundColor: isDark
-                        ? AppColors.cardDark
-                        : const Color(0xFFD8EAF1),
-                    child: Icon(
-                      Icons.expand_less_rounded,
-                      size: 20,
-                      color: AppColors.accent,
-                    ),
+                  icon: Icon(
+                    icon,
+                    size: 22,
+                    color: AppColors.accent,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     label,
@@ -67,7 +63,7 @@ class GroupActionPanel extends StatelessWidget {
                       color: isDark
                           ? AppColors.inkDark
                           : const Color(0xFF1E293B),
-                      fontSize: 13,
+                      fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
