@@ -561,7 +561,7 @@ class _ChatTabState extends State<ChatTab> {
 
     return FloatingActionButton(
       heroTag: 'chat-meta-ai',
-      tooltip: 'Meta AI',
+      tooltip: 'Airo AI',
       backgroundColor: Colors.white,
       elevation: 5,
       onPressed: onOpenMetaAiChat,
@@ -1206,6 +1206,15 @@ class _ChatTabState extends State<ChatTab> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
+        if (widget.filterKeyPrefix == 'admin-chat-filter' &&
+            widget.onOpenMetaAiChat != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _buildMetaAiButton(),
+            ),
+          ),
         if (widget.onOpenAiTeacher != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
