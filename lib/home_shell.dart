@@ -7,7 +7,6 @@ import 'package:crop_your_image/crop_your_image.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:vibration/vibration.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -27,6 +26,7 @@ import 'admin/features/chat/screens/meta_ai_chat_screen.dart';
 import 'chat_tab.dart';
 import 'meetings_tab.dart';
 import 'notices_tab.dart';
+import 'services/notice_service.dart';
 import 'mock_data.dart';
 import 'library_tab.dart';
 import 'mock_meeting_store.dart';
@@ -74,14 +74,13 @@ class _HomeShellState extends State<HomeShell> {
   Timer? _timer;
 
   final _quizNotifications = QuizNotificationService();
+  final _noticeStore = MemberNoticeStore();
 
   void _onQuizNotificationsChanged() {
     if (mounted) setState(() {});
   }
 
   final LocalAuthentication _auth = LocalAuthentication();
-  String get _vibrationKey => 'member_${widget.member.id}_vibration';
-  int _vibrationLevel = 2;
   bool _fingerprintEnabled = false;
   bool _securityEnabled = false;
   bool _locked = false;
@@ -99,6 +98,8 @@ class _HomeShellState extends State<HomeShell> {
 
     _quizNotifications.addListener(_onQuizNotificationsChanged);
     unawaited(_quizNotifications.start());
+    _noticeStore.addListener(_onMeetingsChanged);
+    unawaited(_noticeStore.start());
     unawaited(_loadSavedProfile());
     unawaited(_startLockCheck());
     _updateClock();
@@ -149,14 +150,11 @@ class _HomeShellState extends State<HomeShell> {
     try {
       final preferences = await SharedPreferences.getInstance();
       final enabled = preferences.getBool(_fingerprintKey) ?? false;
-      final vibration = preferences.getInt('${_vibrationKey}_level') ?? 2;
       if (!mounted) return;
       final type = await _lockStore.loadType();
       if (!mounted) return;
       setState(() {
         _fingerprintEnabled = enabled;
-        _vibrationLevel = vibration;
-        AppHaptics.level = vibration;
         _lockType = type;
         _securityEnabled = type != LockType.none;
       });
@@ -179,12 +177,6 @@ class _HomeShellState extends State<HomeShell> {
     } catch (_) {
       return false;
     }
-  }
-
-  void _haptic() {
-    if (_vibrationLevel == 1) Vibration.vibrate(duration: 20, amplitude: 60);
-    if (_vibrationLevel == 2) Vibration.vibrate(duration: 50, amplitude: 150);
-    if (_vibrationLevel == 3) Vibration.vibrate(duration: 100, amplitude: 255);
   }
 
   Future<bool> _toggleFingerprint(bool value) async {
@@ -240,6 +232,7 @@ class _HomeShellState extends State<HomeShell> {
 
     _quizNotifications.removeListener(_onQuizNotificationsChanged);
     _quizNotifications.dispose();
+    _noticeStore.dispose();
     _nameController.dispose();
     _phoneController.dispose();
     super.dispose();
@@ -305,9 +298,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     const teal = Color(0xFF1B9A85);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final notices = MockDb.notices
-        .where((notice) => notice.groupId == widget.group.id)
-        .toList();
+    final notices = _noticeStore.forGroup(widget.group.id);
 
     final isDark = _isDarkMode;
     final theme = ThemeData(
@@ -354,6 +345,7 @@ class _HomeShellState extends State<HomeShell> {
       _HomeTab(
         member: _currentMember,
         group: widget.group,
+        notices: notices,
         isTamil: _isTamil,
         isDark: isDark,
       ),
@@ -364,11 +356,7 @@ class _HomeShellState extends State<HomeShell> {
         onOpenAiTeacher: _openAiTeacher,
         onOpenMetaAiChat: _openMetaAiChat,
       ),
-      NoticesTab(
-        notices: MockDb.notices
-            .where((n) => n.groupId == widget.group.id)
-            .toList(),
-      ),
+      NoticesTab(notices: notices),
       MeetingsTab(
         memberName: _memberName,
         groupId: widget.group.id,
@@ -1773,34 +1761,6 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                   ],
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.vibration),
-                  title: Text(_tr('Vibration')),
-                  subtitle: Slider(
-                    min: 0,
-                    max: 3,
-                    divisions: 3,
-                    value: _vibrationLevel.toDouble(),
-                    label: [
-                      'Off',
-                      'Light',
-                      'Medium',
-                      'Strong',
-                    ][_vibrationLevel],
-                    onChanged: (v) async {
-                      setLocal(() {});
-                      setState(() => _vibrationLevel = v.round());
-                      AppHaptics.level = v.round();
-                      final preferences = await SharedPreferences.getInstance();
-                      await preferences.setInt(
-                        '${_vibrationKey}_level',
-                        v.round(),
-                      );
-                      _haptic();
-                    },
-                  ),
-                ),
               ],
             ),
           ),
@@ -2361,17 +2321,18 @@ class _HomeTab extends StatelessWidget {
   final Group group;
   final bool isTamil;
   final bool isDark;
+  final List<Notice> notices;
 
   const _HomeTab({
     required this.member,
     required this.group,
+    required this.notices,
     required this.isTamil,
     required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
-    final notices = MockDb.notices.where((n) => n.groupId == group.id).toList();
     final horizontalPadding = MediaQuery.sizeOf(context).width < 500
         ? 18.0
         : 24.0;

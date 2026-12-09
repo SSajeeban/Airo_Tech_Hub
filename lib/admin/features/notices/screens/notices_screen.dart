@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../models/app_models.dart';
+import '../../../../services/notice_service.dart';
 
 class NoticesScreen extends ConsumerStatefulWidget {
   const NoticesScreen({super.key});
@@ -62,7 +63,7 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
     });
   }
 
-  void _postNotice() {
+  Future<void> _postNotice() async {
     final english = _englishController.text.trim();
     final tamil = _tamilController.text.trim();
     final sinhala = _sinhalaController.text.trim();
@@ -104,9 +105,22 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
       expiresAt: _expiresAt,
     );
 
-    ref
-        .read(noticesProvider.notifier)
-        .update((notices) => [notice, ...notices]);
+    try {
+      await saveNotice(notice);
+    } catch (e) {
+      debugPrint('Post notice: $e');
+      if (!mounted) return;
+      _showMessage(
+        adminUiText(
+          _composeLanguage,
+          english: 'Could not post the notice. Please try again.',
+          tamil: 'அறிவிப்பை வெளியிட முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+          sinhala: 'නිවේදනය පළ කළ නොහැකි විය. නැවත උත්සාහ කරන්න.',
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     _englishController.clear();
     _tamilController.clear();
     _sinhalaController.clear();
@@ -125,6 +139,67 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
     );
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _confirmDelete(NoticeModel notice, String language) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          adminUiText(
+            language,
+            english: 'Delete this notice?',
+            tamil: 'இந்த அறிவிப்பை நீக்கவா?',
+            sinhala: 'මෙම නිවේදනය මකන්නද?',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              adminUiText(
+                language,
+                english: 'Cancel',
+                tamil: 'ரத்து செய்',
+                sinhala: 'අවලංගු කරන්න',
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              adminUiText(
+                language,
+                english: 'Delete',
+                tamil: 'நீக்கு',
+                sinhala: 'මකන්න',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    try {
+      await deleteNotice(notice.id);
+    } catch (e) {
+      debugPrint('Delete notice: $e');
+      if (!mounted) return;
+      _showMessage(
+        adminUiText(
+          language,
+          english: 'Could not delete the notice.',
+          tamil: 'அறிவிப்பை நீக்க முடியவில்லை.',
+          sinhala: 'නිවේදනය මැකිය නොහැකි විය.',
+        ),
+      );
+    }
+  }
+
   String _titleFrom(String message) {
     final firstLine = message.split('\n').first.trim();
     if (firstLine.length <= 56) return firstLine;
@@ -134,7 +209,6 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
   @override
   Widget build(BuildContext context) {
     final notices = ref.watch(noticesProvider);
-    final groups = ref.watch(groupsProvider);
     final language = ref.watch(languageProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visibleNotices = notices
@@ -144,10 +218,8 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
               notice.expiresAt!.isAfter(DateTime.now()),
         )
         .toList();
-    final audienceOptions = [
-      'All groups',
-      ...groups.map((group) => group.name),
-    ];
+    // Notices go to all accepted students; groups are not linked to them yet.
+    final audienceOptions = ['All groups'];
     if (!audienceOptions.contains(_selectedAudience)) {
       _selectedAudience = 'All groups';
     }
@@ -528,6 +600,17 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
                 Text(
                   DateFormat('dd MMM').format(notice.publishedAt),
                   style: TextStyle(color: muted, fontSize: 12),
+                ),
+                IconButton(
+                  tooltip: adminUiText(
+                    language,
+                    english: 'Delete',
+                    tamil: 'நீக்கு',
+                    sinhala: 'මකන්න',
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.delete_outline, size: 18, color: muted),
+                  onPressed: () => _confirmDelete(notice, language),
                 ),
               ],
             ),

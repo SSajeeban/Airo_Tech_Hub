@@ -10,6 +10,8 @@ import '../../../theme_wipe.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_icons.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/admin_lock_provider.dart';
+import '../../../app_lock.dart';
 
 String _adminText(
   String language,
@@ -252,6 +254,24 @@ class _MainShellState extends ConsumerState<MainShell> {
         .map((part) => part[0].toUpperCase())
         .join();
     const profileGreen = Color(0xFF1B9A85);
+    final adminLock = ref.watch(adminLockProvider);
+    if (!adminLock.loaded) {
+      return const Scaffold(body: SizedBox.shrink());
+    }
+    if (adminLock.locked) {
+      final lockNotifier = ref.read(adminLockProvider.notifier);
+      return LockUnlockScreen(
+        type: adminLock.type,
+        store: lockNotifier.store,
+        onUnlocked: lockNotifier.unlock,
+        onExit: () {
+          ref.read(sessionProvider.notifier).logout();
+        },
+        onFingerprint:
+            adminLock.fingerprint ? lockNotifier.unlockWithFingerprint : null,
+      );
+    }
+
 
     return Scaffold(
       appBar: AppBar(

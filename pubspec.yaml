@@ -45,6 +45,7 @@ dependencies:
   archive: 4.6.0
   share_plus: ^13.3.1
   speech_to_text: ^7.5.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -60,6 +61,7 @@ flutter:
     - assets/images/logo.png
     - assets/images/logo_dark.png
     - assets/images/onboarding.jpg
+    - assets/intro.mp4
     - site_api_response.json
 
   fonts:

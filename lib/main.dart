@@ -16,6 +16,7 @@ import 'admin/admin_entry.dart' show AdminEntry;
 import 'application_screen.dart';
 import 'mock_data.dart';
 import 'onboarding_screen.dart';
+import 'splash_intro.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
@@ -76,9 +77,13 @@ class AiroApp extends StatelessWidget {
             brightness: Brightness.dark,
           ),
         ),
-        home: startMember != null
-            ? ApplicationScreen(member: startMember!)
-            : showOnboarding ? const OnboardingScreen() : const AdminEntry(),
+        home: SplashIntro(
+          next: startMember != null
+              ? ApplicationScreen(member: startMember!)
+              : showOnboarding
+              ? const OnboardingScreen()
+              : const AdminEntry(),
+        ),
       ),
     );
   }

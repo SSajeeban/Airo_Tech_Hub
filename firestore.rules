@@ -137,6 +137,14 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredAt', 'readAt']);
       allow delete: if false;
     }
+    // A teacher manages own notices; only accepted students can read them.
+    match /notices/{id} {
+      allow read: if signedIn()
+          && (resource.data.teacherEmail == myEmail() || acceptedBy(resource.data.teacherEmail));
+      allow create: if isAdmin() && request.resource.data.teacherEmail == myEmail();
+      allow delete: if isAdmin() && resource.data.teacherEmail == myEmail();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

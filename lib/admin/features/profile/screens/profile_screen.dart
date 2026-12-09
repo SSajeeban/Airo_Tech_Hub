@@ -1,3 +1,5 @@
+import '../../../core/providers/admin_lock_provider.dart';
+import '../../../../app_lock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -54,6 +56,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     _emailController.dispose();
     _organizationController.dispose();
     super.dispose();
+  }
+
+  Future<void> _changeScreenLock() async {
+    final notifier = ref.read(adminLockProvider.notifier);
+    final changed = await configureScreenLock(context, notifier.store);
+    if (!changed || !mounted) return;
+    await notifier.reload();
   }
 
   Future<void> _pickOrganizationLogo() async {
@@ -719,6 +728,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     required String title,
     String? subtitle,
     VoidCallback? onTap,
+    Widget? trailing,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -762,7 +772,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ),
-        trailing: const Icon(Icons.chevron_right_rounded, size: 22),
+        trailing:
+            trailing ?? const Icon(Icons.chevron_right_rounded, size: 22),
         onTap: onTap,
       ),
     );
@@ -772,6 +783,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(sessionProvider);
     final language = ref.watch(languageProvider);
+    final adminLock = ref.watch(adminLockProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final name = session?.user.displayName ?? 'AIRO Subscriber';
@@ -1006,6 +1018,42 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           sinhala: 'මුරපදය වෙනස් කරන්න',
                                         ),
                                         onTap: _changePassword,
+                                      ),
+                                      const Divider(height: 1),
+                                      _profileMenuItem(
+                                        icon: Icons.lock_outline_rounded,
+                                        iconColor: AppColors.brandBlue,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Screen lock type',
+                                          tamil: 'திரை பூட்டு வகை',
+                                          sinhala: 'තිර අගුලු වර්ගය',
+                                        ),
+                                        subtitle: lockTypeLabel(adminLock.type),
+                                        onTap: _changeScreenLock,
+                                      ),
+                                      const Divider(height: 1),
+                                      _profileMenuItem(
+                                        icon: Icons.fingerprint_rounded,
+                                        iconColor: AppColors.brandGreen,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Fingerprint',
+                                          tamil: 'கைரேகை',
+                                          sinhala: 'ඇඟිලි සලකුණ',
+                                        ),
+                                        trailing: Switch(
+                                          value: adminLock.fingerprint,
+                                          onChanged:
+                                              adminLock.type == LockType.none
+                                              ? null
+                                              : (v) {
+                                                  ref
+                                                      .read(adminLockProvider
+                                                          .notifier)
+                                                      .toggleFingerprint(v);
+                                                },
+                                        ),
                                       ),
                                       const Spacer(),
                                       const SizedBox(height: 30),
