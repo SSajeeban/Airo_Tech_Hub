@@ -183,6 +183,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           .read(languageProvider.notifier)
                                           .setLanguage(lang),
                                     ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip:
+                                        Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? 'Light mode'
+                                        : 'Dark mode',
+                                    onPressed: () {
+                                      final nextMode =
+                                          Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? ThemeMode.light
+                                          : ThemeMode.dark;
+                                      ref
+                                          .read(themeModeProvider.notifier)
+                                          .setTheme(nextMode);
+                                    },
+                                    icon: Icon(
+                                      Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? Icons.light_mode_outlined
+                                          : Icons.dark_mode_outlined,
+                                      size: 20,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -191,7 +219,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Theme.of(context).brightness == Brightness.dark
                                   ? 'assets/images/logo_dark.png'
                                   : 'assets/images/logo.png',
-                              height: 100,
+                              height: 80,
                             ),
                             const SizedBox(height: 24),
                             DemoPhoneLogin(
