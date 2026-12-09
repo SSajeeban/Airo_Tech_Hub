@@ -1,3 +1,4 @@
+import '../../../services/demo_phone_auth_service.dart';
 import '../../../app_settings.dart';
 import '../../../services/notice_service.dart';
 
@@ -118,6 +119,7 @@ class SessionNotifier extends StateNotifier<UserSession?> {
   }) async {
     final current = state;
     if (current == null) return false;
+    if (current.token == 'demo_phone_session') return false;
 
     final updated = UserSession(
       token: current.token,
@@ -144,6 +146,24 @@ class SessionNotifier extends StateNotifier<UserSession?> {
     }
   }
 
+  void startDemoAdminSession(String phone, String otp) {
+    if (!DemoPhoneAuthService.verifyOtp(phone, otp) ||
+        DemoPhoneAuthService.roleFor(phone) != DemoPhoneRole.admin ||
+        FirebaseAuth.instance.currentUser != null) {
+      throw StateError('Demo admin access denied');
+    }
+
+    state = const UserSession(
+      token: 'demo_phone_session',
+      user: UserProfile(
+        id: 'demo_admin',
+        email: 'demo-admin@example.invalid',
+        displayName: 'Demo Admin',
+        role: UserRole.subscriber,
+      ),
+    );
+  }
+
   Future<void> startAdminSession() async {
     final user = FirebaseAuth.instance.currentUser!;
     final email = user.email ?? '';
@@ -159,6 +179,11 @@ class SessionNotifier extends StateNotifier<UserSession?> {
   }
 
   Future<void> logout() async {
+    if (DemoPhoneAuthService.enabled && state?.token == 'demo_phone_session') {
+      state = null;
+      return;
+    }
+
     await FirebaseAuth.instance.signOut();
     await _storage.clearSession();
     state = null;

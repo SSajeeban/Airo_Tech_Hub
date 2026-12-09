@@ -1,3 +1,5 @@
+import '../../../services/demo_phone_auth_service.dart';
+
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -27,6 +29,17 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
+          if (DemoPhoneAuthService.enabled) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+                message: 'Live API access is disabled in demo mode.',
+              ),
+            );
+            return;
+          }
+
           final session = _storage.getSession();
           if (session != null && session.token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer ${session.token}';
