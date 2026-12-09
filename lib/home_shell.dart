@@ -458,7 +458,7 @@ class _HomeShellState extends State<HomeShell> {
                 label:
                     MediaQuery.sizeOf(context).width < 600 &&
                         AppSettings.instance.isTamil
-                    ? 'à®…à®±à®¿à®µà®¿à®ªà¯à®ªà¯'
+                    ? 'அறிவிப்பு'
                     : _tr('Notices'),
               ),
               NavigationDestination(
@@ -467,7 +467,7 @@ class _HomeShellState extends State<HomeShell> {
                 label:
                     MediaQuery.sizeOf(context).width < 600 &&
                         AppSettings.instance.isTamil
-                    ? 'à®•à¯‚à®Ÿà¯à®Ÿà®®à¯'
+                    ? 'கூட்டம்'
                     : _tr('Meetings'),
               ),
               NavigationDestination(
@@ -736,10 +736,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 children: [
                   destination(
                     label: 'Home',
@@ -787,19 +784,19 @@ class _HomeShellState extends State<HomeShell> {
     final title = quiz.isSudden
         ? _quizNotificationText(
             'Sudden Quiz',
-            'à®¤à®¿à®Ÿà¯€à®°à¯ à®µà®¿à®©à®¾à®Ÿà®¿ à®µà®¿à®©à®¾',
-            'à·„à¶¯à·’à·ƒà·’ à¶´à·Šâ€à¶»à·à·Šà¶±à·à·€à¶½à·’à¶º',
+            'திடீர் வினாடி வினா',
+            'හදිසි ප්‍රශ්නාවලිය',
           )
         : notification.reminder
         ? _quizNotificationText(
             'Quiz Reminder',
-            'à®µà®¿à®©à®¾à®Ÿà®¿ à®µà®¿à®©à®¾ à®¨à®¿à®©à¯ˆà®µà¯‚à®Ÿà¯à®Ÿà®²à¯',
-            'à¶´à·Šâ€à¶»à·à·Šà¶±à·à·€à¶½à·’ à·ƒà·’à·„à·’à¶šà·à¶³à·€à·“à¶¸',
+            'வினாடி வினா நினைவூட்டல்',
+            'ප්‍රශ්නාවලි සිහිකැඳවීම',
           )
         : _quizNotificationText(
             'New Scheduled Quiz',
-            'à®ªà¯à®¤à®¿à®¯ à®¤à®¿à®Ÿà¯à®Ÿà®®à®¿à®Ÿà¯à®Ÿ à®µà®¿à®©à®¾à®Ÿà®¿ à®µà®¿à®©à®¾',
-            'à¶±à·€ à¶±à·’à¶ºà¶¸à·’à¶­ à¶´à·Šâ€à¶»à·à·Šà¶±à·à·€à¶½à·’à¶º',
+            'புதிய திட்டமிட்ட வினாடி வினா',
+            'නව නියමිත ප්‍රශ්නාවලිය',
           );
 
     final date = DateFormat('dd MMM yyyy').format(quiz.startTime.toLocal());
@@ -816,10 +813,10 @@ class _HomeShellState extends State<HomeShell> {
     final status = quiz.isActive
         ? _quizNotificationText(
             'Live now',
-            'à®‡à®ªà¯à®ªà¯‹à®¤à¯ à®¨à®Ÿà¯ˆà®ªà¯†à®±à¯à®•à®¿à®±à®¤à¯',
-            'à¶¯à·à¶±à·Š à¶šà·Šâ€à¶»à·’à¶ºà·à¶­à·Šà¶¸à¶šà¶ºà·’',
+            'இப்போது நடைபெறுகிறது',
+            'දැන් ක්‍රියාත්මකයි',
           )
-        : _quizNotificationText('Upcoming', 'à®µà®°à®µà®¿à®°à¯à®•à¯à®•à®¿à®±à®¤à¯', 'à¶‰à¶¯à·’à¶»à·’à¶ºà·šà¶¯à·“');
+        : _quizNotificationText('Upcoming', 'வரவிருக்கிறது', 'ඉදිරියේදී');
 
     return Column(
       children: [
@@ -909,7 +906,7 @@ class _HomeShellState extends State<HomeShell> {
                           leading: const Icon(Icons.videocam_outlined),
                           title: Text(notification.meeting.title),
                           subtitle: Text(
-                            '${notification.meeting.groupName} Â· '
+                            '${notification.meeting.groupName} · '
                             '${DateFormat('dd MMM yyyy, h:mm a').format(notification.meeting.scheduledTime)}\n'
                             '${notification.meeting.meetingUrl}',
                           ),
@@ -1034,9 +1031,9 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           languageOption('English', 'EN'),
           const SizedBox(width: 2),
-          languageOption('Tamil', 'à®¤'),
+          languageOption('Tamil', '\u0BA4'),
           const SizedBox(width: 2),
-          languageOption('Sinhala', 'à·ƒà·’'),
+          languageOption('Sinhala', '\u0DC3\u0DD2'),
         ],
       ),
     );
@@ -1552,13 +1549,13 @@ class _HomeShellState extends State<HomeShell> {
                                                 ),
                                                 title: localized(
                                                   'Personal Details',
-                                                  'à®¤à®©à®¿à®ªà¯à®ªà®Ÿà¯à®Ÿ à®µà®¿à®µà®°à®™à¯à®•à®³à¯',
-                                                  'à¶´à·žà¶¯à·Šà¶œà¶½à·’à¶š à·€à·’à·ƒà·Šà¶­à¶»',
+                                                  'தனிப்பட்ட விவரங்கள்',
+                                                  'පෞද්ගලික විස්තර',
                                                 ),
                                                 subtitle: localized(
                                                   'View and edit your information',
-                                                  'à®‰à®™à¯à®•à®³à¯ à®¤à®•à®µà®²à¯à®•à®³à¯ˆà®¤à¯ à®¤à®¿à®°à¯à®¤à¯à®¤à¯à®•',
-                                                  'à¶”à¶¶à¶œà·š à¶­à·œà¶»à¶­à·”à¶»à·” à·ƒà¶‚à·ƒà·Šà¶šà¶»à¶«à¶º à¶šà¶»à¶±à·Šà¶±',
+                                                  'உங்கள் தகவல்களைத் திருத்துக',
+                                                  'ඔබගේ තොරතුරු සංස්කරණය කරන්න',
                                                 ),
                                               ),
                                               Divider(
@@ -1575,13 +1572,13 @@ class _HomeShellState extends State<HomeShell> {
                                                 ),
                                                 title: localized(
                                                   'Contact Information',
-                                                  'à®¤à¯Šà®Ÿà®°à¯à®ªà¯ à®µà®¿à®µà®°à®™à¯à®•à®³à¯',
-                                                  'à·ƒà¶¸à·Šà¶¶à¶±à·Šà¶°à¶­à· à¶­à·œà¶»à¶­à·”à¶»à·”',
+                                                  'தொடர்பு விவரங்கள்',
+                                                  'සම්බන්ධතා තොරතුරු',
                                                 ),
                                                 subtitle: localized(
                                                   'Phone, email and address',
-                                                  'à®¤à¯Šà®²à¯ˆà®ªà¯‡à®šà®¿, à®®à®¿à®©à¯à®©à®žà¯à®šà®²à¯, à®®à¯à®•à®µà®°à®¿',
-                                                  'à¶¯à·”à¶»à¶šà¶®à¶±, à¶Šà¶¸à·šà¶½à·Š à·ƒà·„ à¶½à·’à¶´à·’à¶±à¶º',
+                                                  'தொலைபேசி, மின்னஞ்சல், முகவரி',
+                                                  'දුරකථන, ඊමේල් සහ ලිපිනය',
                                                 ),
                                               ),
                                               Divider(
@@ -1597,13 +1594,13 @@ class _HomeShellState extends State<HomeShell> {
                                                 ),
                                                 title: localized(
                                                   'About Me',
-                                                  'à®Žà®©à¯à®©à¯ˆà®ªà¯ à®ªà®±à¯à®±à®¿',
-                                                  'à¶¸à· à¶œà·à¶±',
+                                                  'என்னைப் பற்றி',
+                                                  'මා ගැන',
                                                 ),
                                                 subtitle: localized(
                                                   'Your personal introduction',
-                                                  'à®‰à®™à¯à®•à®³à¯ à®šà¯à®¯ à®…à®±à®¿à®®à¯à®•à®®à¯',
-                                                  'à¶”à¶¶à¶œà·š à·„à·à¶³à·’à¶±à·Šà·€à·“à¶¸',
+                                                  'உங்கள் சுய அறிமுகம்',
+                                                  'ඔබගේ හැඳින්වීම',
                                                 ),
                                               ),
                                               Divider(
@@ -1937,9 +1934,9 @@ class _HomeShellState extends State<HomeShell> {
                                     ),
                                     label: Text(
                                       AppSettings.instance.isSinhala
-                                          ? 'à¶¡à·à¶ºà·à¶»à·–à¶´à¶º à·€à·™à¶±à·ƒà·Š à¶šà¶»à¶±à·Šà¶±'
+                                          ? 'ඡායාරූපය වෙනස් කරන්න'
                                           : (_isTamil
-                                                ? 'à®ªà®Ÿà®¤à¯à®¤à¯ˆ à®®à®¾à®±à¯à®±à¯à®•'
+                                                ? 'படத்தை மாற்றுக'
                                                 : 'Change photo'),
                                       style: const TextStyle(fontSize: 13),
                                     ),
@@ -1994,14 +1991,14 @@ class _HomeShellState extends State<HomeShell> {
                                                     setDialogState(() {}),
                                                 decoration: InputDecoration(
                                                   labelText: _isTamil
-                                                      ? 'à®ªà¯†à®¯à®°à¯'
+                                                      ? 'பெயர்'
                                                       : 'Name',
                                                 ),
                                                 validator: (value) =>
                                                     value == null ||
                                                         value.trim().isEmpty
                                                     ? (_isTamil
-                                                          ? 'à®ªà¯†à®¯à®°à¯ˆ à®‰à®³à¯à®³à®¿à®Ÿà®µà¯à®®à¯'
+                                                          ? 'பெயரை உள்ளிடவும்'
                                                           : 'Enter a name')
                                                     : null,
                                               ),
@@ -2012,14 +2009,14 @@ class _HomeShellState extends State<HomeShell> {
                                                     TextInputType.phone,
                                                 decoration: InputDecoration(
                                                   labelText: _isTamil
-                                                      ? 'à®¤à¯Šà®²à¯ˆà®ªà¯‡à®šà®¿'
+                                                      ? 'தொலைபேசி'
                                                       : 'Phone',
                                                 ),
                                                 validator: (value) =>
                                                     value == null ||
                                                         value.trim().isEmpty
                                                     ? (_isTamil
-                                                          ? 'à®¤à¯Šà®²à¯ˆà®ªà¯‡à®šà®¿ à®Žà®£à¯à®£à¯ˆ à®‰à®³à¯à®³à®¿à®Ÿà®µà¯à®®à¯'
+                                                          ? 'தொலைபேசி எண்ணை உள்ளிடவும்'
                                                           : 'Enter a phone number')
                                                     : null,
                                               ),
@@ -2248,7 +2245,7 @@ class _HomeShellState extends State<HomeShell> {
                 leading: const Icon(Icons.photo_library_outlined),
                 title: Text(
                   _isTamil
-                      ? 'à®•à¯‡à®²à®°à®¿à®¯à®¿à®²à¯ à®‡à®°à¯à®¨à¯à®¤à¯ à®ªà®Ÿà®®à¯ à®¤à¯‡à®°à¯à®µà¯ à®šà¯†à®¯à¯'
+                      ? 'கேலரியில் இருந்து படம் தேர்வு செய்'
                       : 'Choose photo from device',
                 ),
                 onTap: () async {
@@ -2276,7 +2273,7 @@ class _HomeShellState extends State<HomeShell> {
                         SnackBar(
                           content: Text(
                             _isTamil
-                                ? 'à®ªà®Ÿà®®à¯ à®à®±à¯à®±à¯à®µà®¤à®¿à®²à¯ à®ªà®¿à®´à¯ˆ: $e'
+                                ? 'படம் ஏற்றுவதில் பிழை: $e'
                                 : 'Error picking image: $e',
                           ),
                         ),
@@ -2289,7 +2286,7 @@ class _HomeShellState extends State<HomeShell> {
                 ListTile(
                   leading: const Icon(Icons.delete_outline, color: Colors.red),
                   title: Text(
-                    _isTamil ? 'à®ªà®Ÿà®¤à¯à®¤à¯ˆ à®¨à¯€à®•à¯à®•à¯' : 'Remove photo',
+                    _isTamil ? 'படத்தை நீக்கு' : 'Remove photo',
                     style: const TextStyle(color: Colors.red),
                   ),
                   onTap: () {

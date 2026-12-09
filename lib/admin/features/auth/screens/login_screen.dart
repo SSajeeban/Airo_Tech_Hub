@@ -146,53 +146,78 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final currentLang = ref.watch(languageProvider);
 
     if (DemoPhoneAuthService.enabled) {
+      final colors = Theme.of(context).colorScheme;
+
       return Scaffold(
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (final lang in ['en', 'ta', 'si'])
-                            _languageButton(
-                              context,
-                              label: lang == 'en'
-                                  ? 'EN'
-                                  : lang == 'ta'
-                                  ? 'த'
-                                  : 'සි',
-                              selected: currentLang == lang,
-                              onTap: () => ref
-                                  .read(languageProvider.notifier)
-                                  .setLanguage(lang),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 420,
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final lang in ['en', 'ta', 'si'])
+                                    _languageButton(
+                                      context,
+                                      label: lang == 'en'
+                                          ? 'EN'
+                                          : lang == 'ta'
+                                          ? 'த'
+                                          : 'සි',
+                                      selected: currentLang == lang,
+                                      onTap: () => ref
+                                          .read(languageProvider.notifier)
+                                          .setLanguage(lang),
+                                    ),
+                                ],
+                              ),
                             ),
-                        ],
+                            const Spacer(),
+                            Image.asset(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? 'assets/images/logo_dark.png'
+                                  : 'assets/images/logo.png',
+                              height: 100,
+                            ),
+                            const SizedBox(height: 24),
+                            DemoPhoneLogin(
+                              language: currentLang,
+                              onVerified: _handleDemoLogin,
+                            ),
+                            const Spacer(),
+                            const SizedBox(height: 20),
+                            Text(
+                              'AIRO TECH HUB',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: colors.onSurfaceVariant,
+                                fontSize: 11,
+                                letterSpacing: 1.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    Image.asset(
-                      Theme.of(context).brightness == Brightness.dark
-                          ? 'assets/images/logo_dark.png'
-                          : 'assets/images/logo.png',
-                      height: 84,
-                    ),
-                    const SizedBox(height: 24),
-                    DemoPhoneLogin(
-                      language: currentLang,
-                      onVerified: _handleDemoLogin,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       );
