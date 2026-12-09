@@ -1,3 +1,5 @@
+import '../../../services/demo_phone_auth_service.dart';
+
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 
 import '../providers/app_providers.dart';
@@ -39,6 +41,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (!state.uri.path.startsWith('/app')) return null;
       final signedIn = FirebaseAuth.instance.currentUser != null;
       final session = ref.read(sessionProvider);
+      if (DemoPhoneAuthService.enabled) {
+        final isDemoAdmin =
+            !signedIn &&
+            session?.token == 'demo_phone_session' &&
+            session?.user.id == 'demo_admin';
+
+        return isDemoAdmin ? null : '/';
+      }
+
       return signedIn && session?.token == 'firebase_session' ? null : '/';
     },
     routes: [
