@@ -161,126 +161,295 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
     const teal = Color(0xFF14877C);
     final colors = Theme.of(context).colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          _t('Mobile number', 'தொலைபேசி எண்', 'දුරකථන අංකය'),
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _phoneController,
-          enabled: !_codeSent && !_busy,
-          keyboardType: TextInputType.phone,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(10),
-          ],
-          decoration: InputDecoration(
-            hintText: '07XXXXXXXX',
-            prefixIcon: const Icon(Icons.phone_outlined),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-        if (_codeSent) ...[
-          const SizedBox(height: 18),
-          Text(
-            _t('Verification code', 'சரிபார்ப்புக் குறியீடு', 'සත්‍යාපන කේතය'),
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _otpController,
-            enabled: !_busy,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 22,
-              letterSpacing: 8,
-              fontWeight: FontWeight.w600,
-            ),
-            decoration: InputDecoration(
-              hintText: '------',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+    return PopScope(
+      canPop: !_codeSent && !_busy,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _codeSent && !_busy) {
+          _changeNumber();
+        }
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_codeSent)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                tooltip: _t(
+                  'Back',
+                  '\u0BAA\u0BBF\u0BA9\u0BCD',
+                  '\u0D86\u0DB4\u0DC3\u0DD4',
+                ),
+                onPressed: _busy ? null : _changeNumber,
+                icon: const Icon(Icons.arrow_back_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: teal.withValues(alpha: 0.12),
+                  foregroundColor: teal,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
+
           Text(
-            _t(
-              'Demo OTP: 123456 (No SMS sent)',
-              'சோதனை OTP: 123456 (SMS அனுப்பப்படவில்லை)',
-              'පරීක්ෂණ OTP: 123456 (SMS යවා නැත)',
-            ),
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
-          ),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_errorText(), style: TextStyle(color: colors.error)),
-        ],
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 48,
-          child: FilledButton(
-            onPressed: _busy ? null : (_codeSent ? _verifyOtp : _sendOtp),
-            style: FilledButton.styleFrom(
-              backgroundColor: teal,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: _busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
+            _codeSent
+                ? _t(
+                    'Verify OTP',
+                    '\u0B93\u0B9F\u0BBF\u0BAA\u0BBF \u0B9A\u0BB0\u0BBF\u0BAA\u0BBE\u0BB0\u0BCD\u0BAA\u0BCD\u0BAA\u0BC1',
+                    'OTP \u0DAD\u0DC4\u0DC0\u0DD4\u0DBB\u0DD4 \u0D9A\u0DD2\u0DBB\u0DD3\u0DB8',
                   )
-                : Text(
-                    _codeSent
-                        ? _t(
-                            'VERIFY & LOGIN',
-                            'சரிபார்த்து உள்நுழைக',
-                            'තහවුරු කර පිවිසෙන්න',
-                          )
-                        : _t('SEND OTP', 'OTP அனுப்புக', 'OTP යවන්න'),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                : _t(
+                    'Welcome Back',
+                    '\u0BA8\u0BB2\u0BCD\u0BB5\u0BB0\u0BB5\u0BC1',
+                    '\u0DC3\u0DCF\u0DAF\u0DBB\u0DBA\u0DD9\u0DB1\u0DCA \u0DB4\u0DD2\u0DC5\u0DD2\u0D9C\u0DB1\u0DD2\u0DB8\u0DD4',
                   ),
-          ),
-        ),
-        if (_codeSent) ...[
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: _remaining == 0 && !_busy ? _sendOtp : null,
-            child: Text(
-              _remaining > 0
-                  ? '${_t('Resend OTP in', 'மீண்டும் அனுப்ப', 'නැවත යැවීමට')} '
-                        '00:${_remaining.toString().padLeft(2, '0')}'
-                  : _t('Resend OTP', 'OTP மீண்டும் அனுப்புக', 'OTP නැවත යවන්න'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
+              height: 1.4,
             ),
           ),
-          TextButton(
-            onPressed: _busy ? null : _changeNumber,
-            child: Text(
-              _t(
-                'Change phone number',
-                'தொலைபேசி எண்ணை மாற்றுக',
-                'දුරකථන අංකය වෙනස් කරන්න',
+
+          const SizedBox(height: 8),
+
+          if (_codeSent)
+            Text(
+              _verifiedPhone ?? '',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: colors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
               ),
+            ),
+
+          const SizedBox(height: 14),
+
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: _codeSent
+                  ? 4
+                  : ((MediaQuery.sizeOf(context).width - 348) / 2)
+                        .clamp(4.0, 36.0)
+                        .toDouble(),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!_codeSent) ...[
+                  Text(
+                    _t(
+                      'Mobile number',
+                      '\u0BA4\u0BCA\u0BB2\u0BC8\u0BAA\u0BC7\u0B9A\u0BBF \u0B8E\u0BA3\u0BCD',
+                      '\u0DAF\u0DD4\u0DBB\u0D9A\u0DAE\u0DB1 \u0D85\u0D82\u0D9A\u0DBA',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _phoneController,
+                    enabled: !_busy,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _sendOtp(),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(10),
+                    ],
+                    style: const TextStyle(fontSize: 16),
+                    decoration: InputDecoration(
+                      hintText: '07XXXXXXXX',
+                      prefixIcon: const Icon(Icons.phone_outlined, color: teal),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  Text(
+                    _t(
+                      'Verification code',
+                      '\u0B9A\u0BB0\u0BBF\u0BAA\u0BBE\u0BB0\u0BCD\u0BAA\u0BCD\u0BAA\u0BC1\u0B95\u0BCD \u0B95\u0BC1\u0BB1\u0BBF\u0BAF\u0BC0\u0B9F\u0BC1',
+                      '\u0DC3\u0DAD\u0DCA\u0DBA\u0DCF\u0DB4\u0DB1 \u0D9A\u0DDA\u0DAD\u0DBA',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _otpController,
+                        builder: (context, value, child) {
+                          return Row(
+                            children: [
+                              for (int i = 0; i < 6; i++) ...[
+                                if (i > 0) const SizedBox(width: 5),
+                                Expanded(
+                                  child: Container(
+                                    height: 42,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: colors.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(
+                                        color: i == value.text.length
+                                            ? teal
+                                            : teal.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      i < value.text.length
+                                          ? value.text[i]
+                                          : '-',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: 0,
+                          child: TextField(
+                            controller: _otpController,
+                            autofocus: true,
+                            enabled: !_busy,
+                            keyboardType: TextInputType.number,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) => _verifyOtp(),
+                            autofillHints: const [AutofillHints.oneTimeCode],
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(6),
+                            ],
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              counterText: '',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  Text(
+                    _t(
+                      'Demo OTP: 123456 (No SMS sent)',
+                      '\u0B9A\u0BCB\u0BA4\u0BA9\u0BC8 OTP: 123456 (SMS \u0B87\u0BB2\u0BCD\u0BB2\u0BC8)',
+                      '\u0DB4\u0DBB\u0DD3\u0D9A\u0DCA\u0DC2\u0DAB OTP: 123456 (SMS \u0DB1\u0DD0\u0DAD)',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _errorText(),
+                    style: TextStyle(
+                      color: colors.error,
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 14),
+
+                FilledButton(
+                  onPressed: _busy ? null : (_codeSent ? _verifyOtp : _sendOtp),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: teal,
+                    foregroundColor: Colors.white,
+                    minimumSize: Size(0, _codeSent ? 44 : 40),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: _codeSent ? 14 : 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          _codeSent
+                              ? _t(
+                                  'Verify & Login',
+                                  '\u0B9A\u0BB0\u0BBF\u0BAA\u0BBE\u0BB0\u0BCD\u0BA4\u0BCD\u0BA4\u0BC1 \u0B89\u0BB3\u0BCD\u0BA8\u0BC1\u0BB4\u0BC8\u0B95',
+                                  '\u0DAD\u0DC4\u0DC0\u0DD4\u0DBB\u0DD4 \u0D9A\u0DBB \u0DB4\u0DD2\u0DC0\u0DD2\u0DC3\u0DD9\u0DB1\u0DCA\u0DB1',
+                                )
+                              : _t(
+                                  'Send OTP',
+                                  'OTP \u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BC1\u0B95',
+                                  'OTP \u0DBA\u0DC0\u0DB1\u0DCA\u0DB1',
+                                ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+
+                if (_codeSent) ...[
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: _remaining == 0 && !_busy ? _sendOtp : null,
+                    child: Text(
+                      _remaining > 0
+                          ? '${_t('Resend OTP in', '\u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA', '\u0DB1\u0DD0\u0DC0\u0DAD \u0DBA\u0DD0\u0DC0\u0DD3\u0DB8\u0DA7')} 00:${_remaining.toString().padLeft(2, '0')}'
+                          : _t(
+                              'Resend OTP',
+                              'OTP \u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BC1\u0B95',
+                              'OTP \u0DB1\u0DD0\u0DC0\u0DAD \u0DBA\u0DC0\u0DB1\u0DCA\u0DB1',
+                            ),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12, height: 1.5),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }

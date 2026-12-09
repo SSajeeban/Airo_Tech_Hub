@@ -8,7 +8,7 @@ class DemoPhoneAuthService {
   DemoPhoneAuthService._();
 
   static const bool enabled =
-      kDebugMode && bool.fromEnvironment('AIRO_DEMO_LOGIN');
+      kDebugMode && bool.fromEnvironment('AIRO_DEMO_LOGIN', defaultValue: true);
 
   static const String adminPhone = '0771111111';
   static const String demoOtp = '123456';
