@@ -93,7 +93,7 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
       _messages.length > 12 ? _messages.length - 12 : 0,
     );
     final prompt = [
-      'Continue this conversation as Meta AI. Reply to the latest user message.',
+      'Continue this conversation as Airo AI. Reply to the latest user message.',
       for (final item in conversation)
         '${item.isUser ? 'User' : 'Assistant'}: ${item.text}',
       if (attachment != null) ...[
@@ -122,9 +122,9 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
           _MetaAiMessage(
             text: _text(
               language,
-              english: 'I couldn’t get a response: $error',
-              tamil: 'பதில் பெற முடியவில்லை: $error',
-              sinhala: 'ප්‍රතිචාරයක් ලබාගත නොහැකි විය: $error',
+              english: 'I couldnâ€™t get a response: $error',
+              tamil: 'à®ªà®¤à®¿à®²à¯ à®ªà¯†à®± à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
+              sinhala: 'à¶´à·Šâ€à¶»à¶­à·’à¶ à·à¶»à¶ºà¶šà·Š à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶šà·’ à·€à·’à¶º: $error',
             ),
             isUser: false,
             isError: true,
@@ -171,8 +171,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
         _text(
           language,
           english: 'Choose a readable text file under 512 KB.',
-          tamil: '512 KB-க்குள் உள்ள வாசிக்கக்கூடிய உரைக் கோப்பைத் தேர்ந்தெடுக்கவும்.',
-          sinhala: '512 KB ට අඩු කියවිය හැකි පෙළ ගොනුවක් තෝරන්න.',
+          tamil: '512 KB-à®•à¯à®•à¯à®³à¯ à®‰à®³à¯à®³ à®µà®¾à®šà®¿à®•à¯à®•à®•à¯à®•à¯‚à®Ÿà®¿à®¯ à®‰à®°à¯ˆà®•à¯ à®•à¯‹à®ªà¯à®ªà¯ˆà®¤à¯ à®¤à¯‡à®°à¯à®¨à¯à®¤à¯†à®Ÿà¯à®•à¯à®•à®µà¯à®®à¯.',
+          sinhala: '512 KB à¶§ à¶…à¶©à·” à¶šà·’à¶ºà·€à·’à¶º à·„à·à¶šà·’ à¶´à·™à·… à¶œà·œà¶±à·”à·€à¶šà·Š à¶­à·à¶»à¶±à·Šà¶±.',
         ),
       );
     } catch (error) {
@@ -181,8 +181,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
         _text(
           language,
           english: 'Could not attach the file: $error',
-          tamil: 'கோப்பை இணைக்க முடியவில்லை: $error',
-          sinhala: 'ගොනුව අමුණාගත නොහැක: $error',
+          tamil: 'à®•à¯‹à®ªà¯à®ªà¯ˆ à®‡à®£à¯ˆà®•à¯à®• à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
+          sinhala: 'à¶œà·œà¶±à·”à·€ à¶…à¶¸à·”à¶«à·à¶œà¶­ à¶±à·œà·„à·à¶š: $error',
         ),
       );
     } finally {
@@ -227,9 +227,9 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
           _text(
             language,
             english: 'Speech recognition is unavailable. Check microphone permission.',
-            tamil: 'குரல் அறிதல் கிடைக்கவில்லை. மைக்ரோஃபோன் அனுமதியைச் சரிபார்க்கவும்.',
+            tamil: 'à®•à¯à®°à®²à¯ à®…à®±à®¿à®¤à®²à¯ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ. à®®à¯ˆà®•à¯à®°à¯‹à®ƒà®ªà¯‹à®©à¯ à®…à®©à¯à®®à®¤à®¿à®¯à¯ˆà®šà¯ à®šà®°à®¿à®ªà®¾à®°à¯à®•à¯à®•à®µà¯à®®à¯.',
             sinhala:
-                'හඬ හඳුනාගැනීම ලබාගත නොහැක. මයික්‍රෆෝන අවසරය පරීක්ෂා කරන්න.',
+                'à·„à¶¬ à·„à¶³à·”à¶±à·à¶œà·à¶±à·“à¶¸ à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶š. à¶¸à¶ºà·’à¶šà·Šâ€à¶»à·†à·à¶± à¶…à·€à·ƒà¶»à¶º à¶´à¶»à·“à¶šà·Šà·‚à· à¶šà¶»à¶±à·Šà¶±.',
           ),
         );
         return;
@@ -242,8 +242,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
           _text(
             language,
             english: 'Speech recognition is not available in this language.',
-            tamil: 'இந்த மொழியில் குரல் அறிதல் கிடைக்கவில்லை.',
-            sinhala: 'මෙම භාෂාවෙන් හඬ හඳුනාගැනීම ලබාගත නොහැක.',
+            tamil: 'à®‡à®¨à¯à®¤ à®®à¯Šà®´à®¿à®¯à®¿à®²à¯ à®•à¯à®°à®²à¯ à®…à®±à®¿à®¤à®²à¯ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ.',
+            sinhala: 'à¶¸à·™à¶¸ à¶·à·à·‚à·à·€à·™à¶±à·Š à·„à¶¬ à·„à¶³à·”à¶±à·à¶œà·à¶±à·“à¶¸ à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶š.',
           ),
         );
         return;
@@ -271,8 +271,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
           _text(
             language,
             english: 'Could not start voice input: $error',
-            tamil: 'குரல் உள்ளீட்டைத் தொடங்க முடியவில்லை: $error',
-            sinhala: 'හඬ ආදානය ආරම්භ කළ නොහැක: $error',
+            tamil: 'à®•à¯à®°à®²à¯ à®‰à®³à¯à®³à¯€à®Ÿà¯à®Ÿà¯ˆà®¤à¯ à®¤à¯Šà®Ÿà®™à¯à®• à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
+            sinhala: 'à·„à¶¬ à¶†à¶¯à·à¶±à¶º à¶†à¶»à¶¸à·Šà¶· à¶šà·… à¶±à·œà·„à·à¶š: $error',
           ),
         );
       }
@@ -321,7 +321,7 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
             const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Meta AI', style: TextStyle(fontSize: 17)),
+                Text('Airo AI', style: TextStyle(fontSize: 17)),
                 Text('AI Assistant', style: TextStyle(fontSize: 12)),
               ],
             ),
@@ -344,9 +344,9 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                             Text(
                               _text(
                                 language,
-                                english: 'Hi! I’m Meta AI. How can I help you today?',
-                                tamil: 'வணக்கம்! நான் Meta AI. இன்று நான் எப்படி உதவலாம்?',
-                                sinhala: 'ආයුබෝවන්! මම Meta AI. අද ඔබට උදව් කරන්නේ කෙසේද?',
+                                english: 'Hi! Iâ€™m Airo AI. How can I help you today?',
+                                tamil: 'à®µà®£à®•à¯à®•à®®à¯! à®¨à®¾à®©à¯ Airo AI. à®‡à®©à¯à®±à¯ à®¨à®¾à®©à¯ à®Žà®ªà¯à®ªà®Ÿà®¿ à®‰à®¤à®µà®²à®¾à®®à¯?',
+                                sinhala: 'à¶†à¶ºà·”à¶¶à·à·€à¶±à·Š! à¶¸à¶¸ Airo AI. à¶…à¶¯ à¶”à¶¶à¶§ à¶‹à¶¯à·€à·Š à¶šà¶»à¶±à·Šà¶±à·š à¶šà·™à·ƒà·šà¶¯?',
                               ),
                               textAlign: TextAlign.center,
                               style: Theme.of(context).textTheme.titleMedium
@@ -404,8 +404,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                               tooltip: _text(
                                 language,
                                 english: 'Remove attachment',
-                                tamil: 'இணைப்பை அகற்று',
-                                sinhala: 'ඇමුණුම ඉවත් කරන්න',
+                                tamil: 'à®‡à®£à¯ˆà®ªà¯à®ªà¯ˆ à®…à®•à®±à¯à®±à¯',
+                                sinhala: 'à¶‡à¶¸à·”à¶«à·”à¶¸ à¶‰à·€à¶­à·Š à¶šà¶»à¶±à·Šà¶±',
                               ),
                               onPressed: () =>
                                   setState(() => _attachment = null),
@@ -422,8 +422,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                           tooltip: _text(
                             language,
                             english: 'Attach text file',
-                            tamil: 'உரை கோப்பை இணைக்கவும்',
-                            sinhala: 'පෙළ ගොනුවක් අමුණන්න',
+                            tamil: 'à®‰à®°à¯ˆ à®•à¯‹à®ªà¯à®ªà¯ˆ à®‡à®£à¯ˆà®•à¯à®•à®µà¯à®®à¯',
+                            sinhala: 'à¶´à·™à·… à¶œà·œà¶±à·”à·€à¶šà·Š à¶…à¶¸à·”à¶«à¶±à·Šà¶±',
                           ),
                           onPressed:
                               _isSending || _isPickingAttachment || _isListening
@@ -450,8 +450,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                               hintText: _text(
                                 language,
                                 english: 'Ask anything',
-                                tamil: 'எதையும் கேளுங்கள்',
-                                sinhala: 'ඕනෑම දෙයක් අසන්න',
+                                tamil: 'à®Žà®¤à¯ˆà®¯à¯à®®à¯ à®•à¯‡à®³à¯à®™à¯à®•à®³à¯',
+                                sinhala: 'à¶•à¶±à·‘à¶¸ à¶¯à·™à¶ºà¶šà·Š à¶…à·ƒà¶±à·Šà¶±',
                               ),
                               filled: true,
                               fillColor: colors.surfaceContainerHighest,
@@ -474,11 +474,11 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                                 ? 'Stop voice input'
                                 : 'Voice input',
                             tamil: _isListening
-                                ? 'குரல் உள்ளீட்டை நிறுத்து'
-                                : 'குரல் உள்ளீடு',
+                                ? 'à®•à¯à®°à®²à¯ à®‰à®³à¯à®³à¯€à®Ÿà¯à®Ÿà¯ˆ à®¨à®¿à®±à¯à®¤à¯à®¤à¯'
+                                : 'à®•à¯à®°à®²à¯ à®‰à®³à¯à®³à¯€à®Ÿà¯',
                             sinhala: _isListening
-                                ? 'හඬ ආදානය නවත්වන්න'
-                                : 'හඬ ආදානය',
+                                ? 'à·„à¶¬ à¶†à¶¯à·à¶±à¶º à¶±à·€à¶­à·Šà·€à¶±à·Šà¶±'
+                                : 'à·„à¶¬ à¶†à¶¯à·à¶±à¶º',
                           ),
                           onPressed: _isSending || _isPickingAttachment
                               ? null
@@ -491,8 +491,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                           tooltip: _text(
                             language,
                             english: 'Send',
-                            tamil: 'அனுப்பு',
-                            sinhala: 'යවන්න',
+                            tamil: 'à®…à®©à¯à®ªà¯à®ªà¯',
+                            sinhala: 'à¶ºà·€à¶±à·Šà¶±',
                           ),
                           onPressed:
                               _isSending || _isListening || _isStartingVoice
@@ -609,9 +609,9 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
             Text(
               _text(
                 language,
-                english: 'Meta AI is typing…',
-                tamil: 'Meta AI பதிலளிக்கிறது…',
-                sinhala: 'Meta AI ප්‍රතිචාර දක්වයි…',
+                english: 'Airo AI is typingâ€¦',
+                tamil: 'Airo AI à®ªà®¤à®¿à®²à®³à®¿à®•à¯à®•à®¿à®±à®¤à¯â€¦',
+                sinhala: 'Airo AI à¶´à·Šâ€à¶»à¶­à·’à¶ à·à¶» à¶¯à¶šà·Šà·€à¶ºà·’â€¦',
               ),
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
