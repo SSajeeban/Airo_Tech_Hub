@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../mock_data.dart';
 
-enum DemoPhoneRole { admin, member, none }
+enum DemoPhoneRole { superAdmin, admin, member, none }
 
 class DemoPhoneAuthService {
   DemoPhoneAuthService._();
@@ -11,6 +11,7 @@ class DemoPhoneAuthService {
       kDebugMode && bool.fromEnvironment('AIRO_DEMO_LOGIN', defaultValue: true);
 
   static const String adminPhone = '0771111111';
+  static const String superAdminPhone = '0772222222';
   static const String demoOtp = '123456';
 
   static String normalizePhone(String phone) {
@@ -43,6 +44,10 @@ class DemoPhoneAuthService {
     }
 
     final number = normalizePhone(phone);
+
+    if (number == superAdminPhone) {
+      return DemoPhoneRole.superAdmin;
+    }
 
     if (number == adminPhone) {
       return DemoPhoneRole.admin;

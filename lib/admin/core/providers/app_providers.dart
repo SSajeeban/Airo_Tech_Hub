@@ -1,3 +1,4 @@
+import '../../../services/admin_registration_store.dart';
 import '../../../services/demo_phone_auth_service.dart';
 import '../../../app_settings.dart';
 
@@ -143,6 +144,29 @@ class SessionNotifier extends StateNotifier<UserSession?> {
       state = updated;
       return false;
     }
+  }
+
+  void startApprovedAdminSession(String phone, String otp) {
+    final registration = AdminRegistrationStore.instance.findApprovedByPhone(
+      phone,
+    );
+
+    if (!DemoPhoneAuthService.enabled ||
+        otp.trim() != DemoPhoneAuthService.demoOtp ||
+        registration == null ||
+        FirebaseAuth.instance.currentUser != null) {
+      throw StateError('Approved admin access denied');
+    }
+
+    state = UserSession(
+      token: 'demo_phone_session',
+      user: UserProfile(
+        id: registration.id,
+        email: registration.email,
+        displayName: registration.fullName,
+        role: UserRole.subscriber,
+      ),
+    );
   }
 
   void startDemoAdminSession(String phone, String otp) {
@@ -420,3 +444,7 @@ final libraryItemsProvider = StateProvider<List<LibraryItem>>((ref) {
     ),
   ];
 });
+
+final adminNotificationContactProvider = StateProvider.autoDispose<String?>(
+  (ref) => null,
+);

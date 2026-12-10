@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'services/demo_phone_auth_service.dart';
+import 'services/admin_registration_store.dart';
+import 'admin/features/auth/screens/demo_admin_registration_screen.dart';
 
 class DemoPhoneLogin extends StatefulWidget {
   final String language;
@@ -45,7 +47,7 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
     super.dispose();
   }
 
-  void _sendOtp() {
+  Future<void> _sendOtp() async {
     if (!DemoPhoneAuthService.enabled || _busy) return;
 
     final phone = DemoPhoneAuthService.normalizePhone(_phoneController.text);
@@ -55,7 +57,28 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
       return;
     }
 
-    if (DemoPhoneAuthService.roleFor(phone) == DemoPhoneRole.none) {
+    final store = AdminRegistrationStore.instance;
+
+    setState(() => _busy = true);
+
+    try {
+      await store.initialize();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'login_failed';
+        });
+      }
+      return;
+    }
+
+    if (!mounted) return;
+
+    setState(() => _busy = false);
+
+    if (DemoPhoneAuthService.roleFor(phone) == DemoPhoneRole.none &&
+        store.findByPhone(phone) == null) {
       setState(() => _error = 'not_registered');
       return;
     }
@@ -89,7 +112,14 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
     final phone = _verifiedPhone!;
     final otp = _otpController.text.trim();
 
-    if (!DemoPhoneAuthService.verifyOtp(phone, otp)) {
+    final registration = AdminRegistrationStore.instance.findByPhone(phone);
+
+    final validRegistrationOtp =
+        DemoPhoneAuthService.enabled &&
+        registration != null &&
+        otp == DemoPhoneAuthService.demoOtp;
+
+    if (!DemoPhoneAuthService.verifyOtp(phone, otp) && !validRegistrationOtp) {
       setState(() => _error = 'invalid_otp');
       return;
     }
@@ -101,6 +131,10 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
 
     try {
       await widget.onVerified(phone, otp);
+
+      if (mounted) {
+        _changeNumber();
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'login_failed');
@@ -427,6 +461,62 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
                           ),
                         ),
                 ),
+
+                if (!_codeSent) ...[
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        _t(
+                          "Don't have an account?",
+                          'கணக்கு இல்லையா?',
+                          'ගිණුමක් නැද්ද?',
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () {
+                                FocusScope.of(context).unfocus();
+
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => DemoAdminRegistrationScreen(
+                                      language: widget.language,
+                                    ),
+                                  ),
+                                );
+                              },
+                        style: TextButton.styleFrom(
+                          foregroundColor: teal,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 4,
+                          ),
+                        ),
+                        child: Text(
+                          _t(
+                            'Register as Admin',
+                            'நிர்வாகியாகப் பதிவு செய்யவும்',
+                            'පරිපාලකයෙකු ලෙස ලියාපදිංචි වන්න',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
 
                 if (_codeSent) ...[
                   const SizedBox(height: 10),
