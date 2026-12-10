@@ -233,11 +233,6 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final selectedIndex = _calculateSelectedIndex(context);
-    final pathSegments = GoRouterState.of(context).uri.pathSegments;
-    final isGroupActionsPage =
-        pathSegments.length == 3 &&
-        pathSegments[0] == 'app' &&
-        pathSegments[1] == 'groups';
     final session = ref.watch(sessionProvider);
     final currentLang = ref.watch(languageProvider);
     final isTamil = currentLang == 'ta';
@@ -250,8 +245,6 @@ class _MainShellState extends ConsumerState<MainShell> {
     final displayName = session?.user.displayName.trim().isNotEmpty == true
         ? session!.user.displayName.trim()
         : 'Educator';
-    final groupActionsBackground = isDark ? AppColors.inkLight : Colors.white;
-    final groupActionsForeground = isDark ? Colors.white : AppColors.inkLight;
     final initials = displayName
         .split(RegExp(r'\s+'))
         .where((part) => part.isNotEmpty)
@@ -265,18 +258,6 @@ class _MainShellState extends ConsumerState<MainShell> {
         automaticallyImplyLeading: false,
         toolbarHeight: screenWidth >= 1000 ? 72 : null,
         centerTitle: false,
-<<<<<<< HEAD
-        titleSpacing: isGroupActionsPage
-            ? 0
-            : screenWidth < 380
-            ? 4
-            : 16,
-        backgroundColor: isGroupActionsPage ? groupActionsBackground : null,
-        foregroundColor: isGroupActionsPage ? groupActionsForeground : null,
-        surfaceTintColor: isGroupActionsPage ? Colors.transparent : null,
-        title: isGroupActionsPage
-            ? Row(
-=======
         titleSpacing: screenWidth < 380 ? 4 : 16,
         title: Container(
           height: 40,
@@ -542,293 +523,38 @@ class _MainShellState extends ConsumerState<MainShell> {
               ],
               child: Row(
                 mainAxisSize: MainAxisSize.min,
->>>>>>> 49379345f3275399b215ed9775ed817ed5535dbc
                 children: [
-                  IconButton(
-                    key: const ValueKey('group-actions-back'),
-                    tooltip: _adminText(
-                      currentLang,
-                      'Back',
-                      'பின்னால்',
-                      'ආපසු',
-                    ),
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/app/groups');
-                      }
-                    },
-                    icon: Icon(AppIcons.back, color: groupActionsForeground),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _adminText(
-                        currentLang,
-                        'Daily Activities',
-                        'தினசரி செயல்பாடுகள்',
-                        'දෛනික ක්‍රියාකාරකම්',
-                      ),
+                  if (showProfileName) ...[
+                    Text(
+                      displayName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: groupActionsForeground,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.transparent : Colors.white,
-                ),
-                child: Image.asset(
-                  isDark
-                      ? 'assets/images/logo_dark.png'
-                      : 'assets/images/logo.png',
-                  height: 32,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.school_outlined,
-                    color: AppColors.accent,
-                    size: 28,
-                  ),
-                ),
-              ),
-        actions: isGroupActionsPage
-            ? const []
-            : [
-                if (showDateTime) ...[
-                  Center(
-                    child: Text(
-                      isTamil
-                          ? '${_now.day.toString().padLeft(2, '0')} ${_taShortMonths[_now.month - 1]} ${_now.year}  |  ${DateFormat('HH:mm:ss').format(_now)}'
-                          : isSinhala
-                          ? '${_now.day.toString().padLeft(2, '0')} ${_siShortMonths[_now.month - 1]} ${_now.year}  |  ${DateFormat('HH:mm:ss').format(_now)}'
-                          : DateFormat('dd MMM yyyy  |  HH:mm:ss').format(_now),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                ChatUnreadBuilder(
-                  teacher: true,
-                  builder: (context, unread, _) => IconButton(
-                    constraints: BoxConstraints.tightFor(
-                      width: screenWidth < 380 ? 32 : 40,
-                      height: 40,
-                    ),
-                    padding: EdgeInsets.zero,
-                    tooltip: _adminText(
-                      currentLang,
-                      'Notifications',
-                      'அறிவிப்புகள்',
-                      'දැනුම්දීම්',
-                    ),
-                    icon: Badge.count(
-                      count: notices.length + unread.length,
-                      isLabelVisible: notices.length + unread.length > 0,
-                      child: const Icon(AppIcons.notification),
-                    ),
-                    onPressed: () async {
-                      if (unread.isEmpty) {
-                        context.push('/app/notices');
-                        return;
-                      }
-                      final picked = await showUnreadChats(
-                        context,
-                        unread,
-                        _adminText(
-                          currentLang,
-                          'Notifications',
-                          'அறிவிப்புகள்',
-                          'දැනුම්දීම්',
-                        ),
-                        _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
-                        otherLabel: notices.isEmpty
-                            ? null
-                            : _adminText(
-                                currentLang,
-                                'Notices',
-                                'அறிவிப்புகள்',
-                                'දැන්වීම්',
-                              ),
-                      );
-                      if (!context.mounted || picked == null) return;
-                      if (picked == '*') {
-                        context.push('/app/notices');
-                        return;
-                      }
-                      ChatHub.instance.requestOpen(picked);
-                      context.go('/app/chat');
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: screenWidth < 380 ? 2 : 4,
-                  ),
-                  child: Center(
-                    child: _languageSwitch(
-                      currentLanguage: currentLang,
-                      onEnglish: () =>
-                          ref.read(languageProvider.notifier).setLanguage('en'),
-                      onTamil: () =>
-                          ref.read(languageProvider.notifier).setLanguage('ta'),
-                      onSinhala: () =>
-                          ref.read(languageProvider.notifier).setLanguage('si'),
-                      compact: screenWidth < 380,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: _themeButtonKey,
-                  constraints: BoxConstraints.tightFor(
-                    width: screenWidth < 380 ? 32 : 40,
-                    height: 40,
-                  ),
-                  padding: EdgeInsets.zero,
-                  tooltip: isDark
-                      ? _adminText(
-                          currentLang,
-                          'Light theme',
-                          'ஒளி பயன்முறை',
-                          'ආලෝක මාදිලිය',
-                        )
-                      : _adminText(
-                          currentLang,
-                          'Dark theme',
-                          'இருள் பயன்முறை',
-                          'අඳුරු මාදිලිය',
-                        ),
-                  icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                    size: 20,
-                  ),
-                  onPressed: () => themeWipe(
-                    context,
-                    from: _themeButtonKey,
-                    () => ref.read(themeModeProvider.notifier).toggleTheme(),
-                  ),
-                ),
-                if (screenWidth >= 380)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12, horizontal: 2),
-                    child: VerticalDivider(width: 1),
-                  ),
-                Padding(
-                  padding: EdgeInsets.only(
-                    left: 4,
-                    right: screenWidth < 600 ? 4 : 12,
-                  ),
-                  child: PopupMenuButton<String>(
-                    tooltip: _adminText(
-                      currentLang,
-                      'Profile menu',
-                      'சுயவிவர மெனு',
-                      'පැතිකඩ මෙනුව',
-                    ),
-                    onSelected: (value) async {
-                      if (value == 'profile') {
-                        context.go('/app/profile');
-                      } else if (value == 'logout') {
-                        await ref.read(sessionProvider.notifier).logout();
-                        if (context.mounted) context.go('/');
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem<String>(
-                        value: 'profile',
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.person_outline,
-                              size: 18,
-                              color: profileGreen,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _adminText(
-                                  currentLang,
-                                  'Profile',
-                                  'சுயவிவரம்',
-                                  'පැතිකඩ',
-                                ),
-                              ),
-                            ),
-                            const Icon(Icons.chevron_right, size: 16),
-                          ],
-                        ),
-                      ),
-                      const PopupMenuDivider(height: 1),
-                      PopupMenuItem<String>(
-                        value: 'logout',
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.logout_rounded,
-                              size: 18,
-                              color: Colors.redAccent,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _adminText(
-                                  currentLang,
-                                  'Log Out',
-                                  'வெளியேறு',
-                                  'ඉවත් වන්න',
-                                ),
-                                style: const TextStyle(color: Colors.redAccent),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showProfileName) ...[
-                          Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                                  color: isDark
-                                      ? AppColors.headingDark
-                                      : AppColors.headingLight,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
-                        CircleAvatar(
-                          radius: 17,
-                          backgroundColor: profileGreen,
-                          child: Text(
-                            initials.isEmpty ? 'A' : initials,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
+                        color: isDark
+                            ? AppColors.headingDark
+                            : AppColors.headingLight,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: profileGreen,
+                    child: Text(
+                      initials.isEmpty ? 'A' : initials,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
       body: screenWidth >= 1000
           ? Row(
