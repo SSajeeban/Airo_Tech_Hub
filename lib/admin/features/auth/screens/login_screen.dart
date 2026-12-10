@@ -2,6 +2,8 @@ import '../../../../application_screen.dart';
 import '../../../../services/member_service.dart';
 import '../../../../services/auth_service.dart' as auth;
 import '../../../../theme_wipe.dart';
+import '../../../../demo_phone_login.dart';
+import '../../../../services/demo_phone_auth_service.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,6 +81,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  Future<void> _handleDemoLogin(String phone, String otp) async {
+    if (!DemoPhoneAuthService.verifyOtp(phone, otp)) {
+      throw StateError('Invalid demo login');
+    }
+
+    final role = DemoPhoneAuthService.roleFor(phone);
+
+    if (role == DemoPhoneRole.member) {
+      final member = DemoPhoneAuthService.findMember(phone);
+
+      if (member == null) {
+        throw StateError('Member not found');
+      }
+
+      if (!mounted) return;
+
+      Navigator.of(context, rootNavigator: true).pushReplacement(
+        MaterialPageRoute(builder: (_) => ApplicationScreen(member: member)),
+      );
+      return;
+    }
+
+    if (role == DemoPhoneRole.admin) {
+      ref.read(sessionProvider.notifier).startDemoAdminSession(phone, otp);
+
+      if (mounted) {
+        context.go('/app');
+      }
+      return;
+    }
+
+    throw StateError('Demo access denied');
+  }
+
   Widget _languageButton(
     BuildContext context, {
     required String label,
@@ -108,6 +144,112 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final currentLang = ref.watch(languageProvider);
+
+    if (DemoPhoneAuthService.enabled) {
+      final colors = Theme.of(context).colorScheme;
+
+      return Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 420,
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final lang in ['en', 'ta', 'si'])
+                                    _languageButton(
+                                      context,
+                                      label: lang == 'en'
+                                          ? 'EN'
+                                          : lang == 'ta'
+                                          ? 'த'
+                                          : 'සි',
+                                      selected: currentLang == lang,
+                                      onTap: () => ref
+                                          .read(languageProvider.notifier)
+                                          .setLanguage(lang),
+                                    ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    tooltip:
+                                        Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? 'Light mode'
+                                        : 'Dark mode',
+                                    onPressed: () {
+                                      final nextMode =
+                                          Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? ThemeMode.light
+                                          : ThemeMode.dark;
+                                      ref
+                                          .read(themeModeProvider.notifier)
+                                          .setTheme(nextMode);
+                                    },
+                                    icon: Icon(
+                                      Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? Icons.light_mode_outlined
+                                          : Icons.dark_mode_outlined,
+                                      size: 20,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            Image.asset(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? 'assets/images/logo_dark.png'
+                                  : 'assets/images/logo.png',
+                              height: 80,
+                            ),
+                            const SizedBox(height: 24),
+                            DemoPhoneLogin(
+                              language: currentLang,
+                              onVerified: _handleDemoLogin,
+                            ),
+                            const Spacer(),
+                            const SizedBox(height: 20),
+                            Text(
+                              'AIRO TECH HUB',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: colors.onSurfaceVariant,
+                                fontSize: 11,
+                                letterSpacing: 1.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
     final isTamil = currentLang == 'ta';
     final isSinhala = currentLang == 'si';
     final isDark = _isDarkMode;

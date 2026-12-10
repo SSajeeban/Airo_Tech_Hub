@@ -387,13 +387,6 @@ class _HomeShellState extends State<HomeShell> {
             : const Color(0xFFF8FAFB),
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          leading: Builder(
-            builder: (context) => IconButton(
-              tooltip: _tr('Menu'),
-              icon: const Icon(Icons.menu),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            ),
-          ),
           centerTitle: false,
           titleSpacing: 8,
           title: Align(
@@ -743,10 +736,7 @@ class _HomeShellState extends State<HomeShell> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 children: [
                   destination(
                     label: 'Home',
@@ -1041,9 +1031,9 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           languageOption('English', 'EN'),
           const SizedBox(width: 2),
-          languageOption('Tamil', 'த'),
+          languageOption('Tamil', '\u0BA4'),
           const SizedBox(width: 2),
-          languageOption('Sinhala', 'සි'),
+          languageOption('Sinhala', '\u0DC3\u0DD2'),
         ],
       ),
     );
