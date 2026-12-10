@@ -590,6 +590,11 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final selectedIndex = _calculateSelectedIndex(context);
+    final location = GoRouterState.of(context).uri.path;
+    final isGroupActivitiesPage =
+        RegExp(r'^/app/groups/[^/]+$').hasMatch(location) &&
+        location != '/app/groups/new' &&
+        location != '/app/groups/edit';
     final session = ref.watch(sessionProvider);
     final currentLang = ref.watch(languageProvider);
     final isTamil = currentLang == 'ta';
@@ -651,27 +656,66 @@ class _MainShellState extends ConsumerState<MainShell> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        backgroundColor: isGroupActivitiesPage
+            ? (isDark ? AppColors.inkLight : Colors.white)
+            : null,
         toolbarHeight: screenWidth >= 1000 ? 72 : null,
         centerTitle: false,
         titleSpacing: screenWidth < 380 ? 4 : 16,
-        title: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.transparent : Colors.white,
-          ),
-          child: Image.asset(
-            isDark ? 'assets/images/logo_dark.png' : 'assets/images/logo.png',
-            height: 32,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.school_outlined,
-              color: AppColors.accent,
-              size: 28,
-            ),
-          ),
-        ),
-        actions: [
+        leading: isGroupActivitiesPage
+            ? IconButton(
+                key: const ValueKey('group-actions-back'),
+                tooltip: _adminText(
+                  currentLang,
+                  'Back to groups',
+                  'குழுக்களுக்குத் திரும்பு',
+                  'කණ්ඩායම් වෙත ආපසු',
+                ),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/app/groups');
+                  }
+                },
+                icon: Icon(
+                  Icons.arrow_back,
+                  color: isDark ? Colors.white : AppColors.inkLight,
+                ),
+              )
+            : null,
+        title: isGroupActivitiesPage
+            ? Text(
+                _adminText(
+                  currentLang,
+                  'Daily Activities',
+                  'தினசரி செயல்பாடுகள்',
+                  'දෛනික ක්‍රියාකාරකම්',
+                ),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: isDark ? Colors.white : AppColors.inkLight,
+                ),
+              )
+            : Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.transparent : Colors.white,
+                ),
+                child: Image.asset(
+                  isDark
+                      ? 'assets/images/logo_dark.png'
+                      : 'assets/images/logo.png',
+                  height: 32,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.school_outlined,
+                    color: AppColors.accent,
+                    size: 28,
+                  ),
+                ),
+              ),
+        actions: isGroupActivitiesPage ? const [] : [
           if (showDateTime) ...[
             Center(
               child: Text(
@@ -906,7 +950,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                       const Icon(
                         Icons.person_outline,
                         size: 18,
-                        color: profileGreen,
+                        color: AppColors.profileGreen,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -968,7 +1012,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                   ],
                   CircleAvatar(
                     radius: 17,
-                    backgroundColor: profileGreen,
+                    backgroundColor: AppColors.profileGreen,
                     child: Text(
                       initials.isEmpty ? 'A' : initials,
                       style: const TextStyle(

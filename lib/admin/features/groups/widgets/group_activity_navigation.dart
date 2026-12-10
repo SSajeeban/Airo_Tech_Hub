@@ -55,30 +55,39 @@ class GroupActivityNavigation extends StatelessWidget {
     required this.groupId,
     required this.currentAction,
     this.currentContent,
+    this.showOtherActions = true,
   });
 
   final String groupId;
   final GroupActivityAction currentAction;
   final Widget? currentContent;
+  final bool showOtherActions;
 
   @override
   Widget build(BuildContext context) {
+    final children = <Widget>[];
+    for (final action in GroupActivityAction.values) {
+      final Widget? child;
+      if (action == currentAction) {
+        child = currentContent;
+      } else if (showOtherActions) {
+        child = GroupActionTile(
+          label: action.label,
+          icon: action.icon,
+          onTap: () => openGroupActivity(context, groupId, action),
+        );
+      } else {
+        child = null;
+      }
+
+      if (child == null) continue;
+      if (children.isNotEmpty) children.add(const SizedBox(height: 12));
+      children.add(child);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final action in GroupActivityAction.values) ...[
-          if (action != GroupActivityAction.values.first)
-            const SizedBox(height: 12),
-          if (action == currentAction && currentContent != null)
-            currentContent!
-          else if (action != currentAction)
-            GroupActionTile(
-              label: action.label,
-              icon: action.icon,
-              onTap: () => openGroupActivity(context, groupId, action),
-            ),
-        ],
-      ],
+      children: children,
     );
   }
 }

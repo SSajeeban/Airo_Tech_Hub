@@ -7,7 +7,7 @@ import '../../../core/constants/app_icons.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../models/app_models.dart';
-import '../../../../services/group_service.dart';
+import '../../../../services/demo_phone_auth_service.dart';
 
 class GroupFormScreen extends ConsumerStatefulWidget {
   const GroupFormScreen({super.key, this.group});
@@ -102,7 +102,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     );
 
     try {
-      await saveGroup(updatedGroup);
+      if (!DemoPhoneAuthService.enabled) {
+        await ref.read(saveGroupProvider)(updatedGroup);
+      }
     } catch (e) {
       debugPrint("Save group: $e");
       if (mounted) {

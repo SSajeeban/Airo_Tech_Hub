@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:invetory_system/admin/core/constants/app_colors.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
 import 'package:invetory_system/admin/core/services/storage_service.dart';
 import 'package:invetory_system/admin/features/groups/screens/group_meetings_screen.dart';
@@ -125,6 +126,19 @@ void main() {
         'guest@example.com',
       );
       await tester.ensureVisible(find.byTooltip('Add participant'));
+      final addParticipantButton = tester.widget<IconButton>(
+        find.byKey(
+          const ValueKey('group-meeting-add-participant-button'),
+        ),
+      );
+      expect(
+        addParticipantButton.style?.backgroundColor?.resolve({}),
+        AppColors.profileGreen,
+      );
+      expect(
+        addParticipantButton.style?.foregroundColor?.resolve({}),
+        Colors.white,
+      );
       await tester.tap(find.byTooltip('Add participant'));
       await tester.ensureVisible(
         find.byKey(const ValueKey('group-meeting-save')),

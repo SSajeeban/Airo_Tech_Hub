@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
@@ -10,9 +9,14 @@ import '../widgets/group_action_panel.dart';
 import '../widgets/group_activity_navigation.dart';
 
 class GroupQuizScreen extends ConsumerStatefulWidget {
-  const GroupQuizScreen({super.key, required this.groupId});
+  const GroupQuizScreen({
+    super.key,
+    required this.groupId,
+    this.embedded = false,
+  });
 
   final String groupId;
+  final bool embedded;
 
   @override
   ConsumerState<GroupQuizScreen> createState() => _GroupQuizScreenState();
@@ -135,127 +139,132 @@ class _GroupQuizScreenState extends ConsumerState<GroupQuizScreen> {
         .where((item) => item.id == widget.groupId)
         .firstOrNull;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                GroupActivityNavigation(
-                  groupId: widget.groupId,
-                  currentAction: GroupActivityAction.createQuiz,
-                  currentContent: GroupActionPanel(
-                    icon: Icons.quiz_outlined,
-                    label: _text(
-                      language,
-                      'Create Quiz',
-                      'வினாடி வினாவை உருவாக்கு',
-                      'ප්‍රශ්නාවලිය සාදන්න',
-                    ),
-                    closeTooltip: _text(
-                      language,
-                      'Back to group actions',
-                      'குழு செயல்களுக்குத் திரும்பு',
-                      'කණ්ඩායම් ක්‍රියා වෙත ආපසු',
-                    ),
-                    onClose: () => context.pop(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
+    final pageContent = SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: EdgeInsets.all(widget.embedded ? 0 : 20),
+            shrinkWrap: widget.embedded,
+            physics: widget.embedded
+                ? const NeverScrollableScrollPhysics()
+                : null,
+            children: [
+              GroupActivityNavigation(
+                groupId: widget.groupId,
+                currentAction: GroupActivityAction.createQuiz,
+                showOtherActions: !widget.embedded,
+                currentContent: GroupActionPanel(
+                  icon: Icons.quiz_outlined,
+                  label: _text(
+                    language,
+                    'Create Quiz',
+                    'வினாடி வினாவை உருவாக்கு',
+                    'ප්‍රශ්නාවලිය සාදන්න',
+                  ),
+                  toggleTooltip: _text(
+                    language,
+                    'Show or hide details',
+                    'விவரங்களைக் காட்டு அல்லது மறை',
+                    'විස්තර පෙන්වන්න හෝ සඟවන්න',
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _text(
+                                    language,
+                                    'Quiz management',
+                                    'வினாடி வினா மேலாண்மை',
+                                    'ප්‍රශ්නාවලි කළමනාකරණය',
+                                  ),
+                                  style: TextStyle(
+                                    color: titleColor,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (group != null)
                                   Text(
-                                    _text(
-                                      language,
-                                      'Quiz management',
-                                      'வினாடி வினா மேலாண்மை',
-                                      'ප්‍රශ්නාවලි කළමනාකරණය',
-                                    ),
+                                    group.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: titleColor,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
+                                      color: isDark
+                                          ? AppColors.mutedDark
+                                          : AppColors.mutedLight,
                                     ),
                                   ),
-                                  if (group != null)
-                                    Text(
-                                      group.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? AppColors.mutedDark
-                                            : AppColors.mutedLight,
-                                      ),
-                                    ),
-                                ],
-                              ),
+                              ],
                             ),
-                            IconButton.filled(
-                              tooltip: _text(
-                                language,
-                                'Create quiz',
-                                'வினாடி வினாவை உருவாக்கு',
-                                'ප්‍රශ්නාවලිය සාදන්න',
-                              ),
-                              onPressed: () => _editQuiz(language),
-                              icon: const Icon(Icons.add),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        if (quizzes.isEmpty)
-                          _EmptyFeatureCard(
-                            isDark: isDark,
-                            icon: Icons.quiz_outlined,
-                            title: _text(
-                              language,
-                              'No quizzes yet',
-                              'வினாடி வினாக்கள் இல்லை',
-                              'තවම ප්‍රශ්නාවලි නැත',
-                            ),
-                            message: _text(
-                              language,
-                              'Create a quiz with multiple-choice questions for this group.',
-                              'இந்தக் குழுவிற்குப் பல்தேர்வு கேள்விகளுடன் வினாடி வினாவை உருவாக்கவும்.',
-                              'මෙම කණ්ඩායම සඳහා බහුවරණ ප්‍රශ්න සහිත ප්‍රශ්නාවලියක් සාදන්න.',
-                            ),
-                            actionLabel: _text(
+                          ),
+                          IconButton.filled(
+                            tooltip: _text(
                               language,
                               'Create quiz',
                               'வினாடி வினாவை உருவாக்கு',
                               'ප්‍රශ්නාවලිය සාදන්න',
                             ),
-                            onAction: () => _editQuiz(language),
-                          )
-                        else
-                          for (final quiz in quizzes)
-                            _QuizCard(
-                              quiz: quiz,
-                              isDark: isDark,
-                              language: language,
-                              text: _text,
-                              onEdit: () =>
-                                  _editQuiz(language, existing: quiz),
-                              onDelete: () => _deleteQuiz(quiz, language),
-                            ),
-                      ],
-                    ),
+                            onPressed: () => _editQuiz(language),
+                            icon: const Icon(Icons.add),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      if (quizzes.isEmpty)
+                        _EmptyFeatureCard(
+                          isDark: isDark,
+                          icon: Icons.quiz_outlined,
+                          title: _text(
+                            language,
+                            'No quizzes yet',
+                            'வினாடி வினாக்கள் இல்லை',
+                            'තවම ප්‍රශ්නාවලි නැත',
+                          ),
+                          message: _text(
+                            language,
+                            'Create a quiz with multiple-choice questions for this group.',
+                            'இந்தக் குழுவிற்குப் பல்தேர்வு கேள்விகளுடன் வினாடி வினாவை உருவாக்கவும்.',
+                            'මෙම කණ්ඩායම සඳහා බහුවරණ ප්‍රශ්න සහිත ප්‍රශ්නාවලියක් සාදන්න.',
+                          ),
+                          actionLabel: _text(
+                            language,
+                            'Create quiz',
+                            'வினாடி வினாவை உருவாக்கு',
+                            'ප්‍රශ්නාවලිය සාදන්න',
+                          ),
+                          onAction: () => _editQuiz(language),
+                        )
+                      else
+                        for (final quiz in quizzes)
+                          _QuizCard(
+                            quiz: quiz,
+                            isDark: isDark,
+                            language: language,
+                            text: _text,
+                            onEdit: () => _editQuiz(language, existing: quiz),
+                            onDelete: () => _deleteQuiz(quiz, language),
+                          ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+    if (widget.embedded) return pageContent;
+    return Scaffold(
+      backgroundColor: isDark ? AppColors.bgDark : AppColors.bgLight,
+      body: pageContent,
     );
   }
 }

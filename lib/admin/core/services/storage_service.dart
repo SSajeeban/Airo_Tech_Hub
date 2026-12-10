@@ -16,6 +16,7 @@ class StorageService {
   static const String _keyChatStatus = 'airotech_chat_status';
   static const String _keyGroupQuizzes = 'airotech_group_quizzes';
   static const String _keyGroupMeetings = 'airotech_group_meetings';
+  static const String _keyGroupClasses = 'airotech_group_classes';
 
   final SharedPreferences _prefs;
 
@@ -90,6 +91,15 @@ class StorageService {
       _saveModels(
         _keyGroupMeetings,
         meetings.map((meeting) => meeting.toJson()).toList(),
+      );
+
+  List<GroupScheduledClass> getGroupClasses() =>
+      _readModels(_keyGroupClasses, GroupScheduledClass.fromJson);
+
+  Future<void> saveGroupClasses(List<GroupScheduledClass> classes) =>
+      _saveModels(
+        _keyGroupClasses,
+        classes.map((scheduledClass) => scheduledClass.toJson()).toList(),
       );
 
   List<T> _readModels<T>(
