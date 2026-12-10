@@ -1,3 +1,10 @@
+import 'services/demo_phone_auth_service.dart';
+import 'chat_group_store.dart';
+import 'chat_contact_store.dart';
+import 'chat_settings_store.dart';
+import 'services/local_chat_notification_adapter.dart';
+import 'mock_chat_store.dart';
+import 'member_chat_contact.dart';
 import 'chat_bell.dart';
 
 import 'dart:async';
@@ -34,6 +41,9 @@ import 'app_settings.dart';
 import 'theme_wipe.dart';
 import 'teacher_squares.dart';
 import 'services/quiz_notification_service.dart';
+import 'models/app_notification.dart';
+import 'services/app_notification_store.dart';
+import 'widgets/app_notification_panel.dart';
 import 'timetable_board.dart' show AppDateHelper, TimetableBoard;
 import 'attendance_screen.dart';
 
@@ -76,8 +86,351 @@ class _HomeShellState extends State<HomeShell> {
   final _quizNotifications = QuizNotificationService();
   final _noticeStore = MemberNoticeStore();
 
-  void _onQuizNotificationsChanged() {
+  late final AppNotificationStore _notificationStore;
+
+  String _notificationText(String en, String ta, String si) {
+    if (AppSettings.instance.isTamil) return ta;
+    if (AppSettings.instance.isSinhala) return si;
+    return en;
+  }
+
+  void _onLocalNotificationsChanged() {
     if (mounted) setState(() {});
+  }
+
+  int _chatNotificationGeneration = 0;
+
+  String? _pendingNotificationContactId;
+
+  Future<List<MemberChatContact>> _loadNotificationContacts({
+    required int memberId,
+    required Group group,
+  }) async {
+    final contacts = <MemberChatContact>[
+      ...MemberChatContact.forGroup(memberId: memberId, group: group),
+    ];
+
+    try {
+      final savedContacts = await ChatContactStore.load(memberId);
+
+      contacts.addAll(
+        savedContacts.map(
+          (contact) => MemberChatContact(
+            id: 'saved:${contact.phone}',
+            name: contact.name,
+            photoBase64: contact.photoBase64,
+            type: ChatContactType.student,
+          ),
+        ),
+      );
+    } catch (error) {
+      debugPrint('Notification saved contacts: $error');
+    }
+
+    try {
+      final savedGroups = await ChatGroupStore.load(
+        memberId: memberId,
+        classGroupId: group.id,
+      );
+
+      contacts.addAll(
+        savedGroups.map(
+          (savedGroup) => MemberChatContact(
+            id: savedGroup.id,
+            name: savedGroup.name,
+            photoBase64: savedGroup.photoBase64,
+            type: ChatContactType.group,
+          ),
+        ),
+      );
+    } catch (error) {
+      debugPrint('Notification saved groups: $error');
+    }
+
+    final uniqueContacts = <String, MemberChatContact>{
+      for (final contact in contacts) contact.id: contact,
+    };
+
+    return uniqueContacts.values.toList();
+  }
+
+  Future<void> _syncLocalChatNotifications() async {
+    if (!mounted || !_notificationStore.isInitialized) return;
+
+    final memberId = widget.member.id;
+    final group = widget.group;
+
+    final generation = ++_chatNotificationGeneration;
+
+    final contacts = await _loadNotificationContacts(
+      memberId: memberId,
+      group: group,
+    );
+
+    if (!mounted ||
+        generation != _chatNotificationGeneration ||
+        widget.member.id != memberId ||
+        widget.group.id != group.id) {
+      return;
+    }
+    final items = <AppNotification>[];
+
+    for (final contact in contacts) {
+      var isLocked = true;
+
+      try {
+        isLocked = await ChatSettingsStore.getFlag(
+          memberId: memberId,
+          groupId: group.id,
+          contactId: contact.id,
+          setting: 'locked',
+        );
+      } catch (error) {
+        debugPrint('Chat notification lock status: $error');
+      }
+
+      if (!mounted ||
+          generation != _chatNotificationGeneration ||
+          widget.member.id != memberId ||
+          widget.group.id != group.id) {
+        return;
+      }
+
+      final conversationId = MockChatStore.instance.conversationKey(
+        memberId: memberId,
+        contactId: contact.id,
+      );
+
+      items.addAll(
+        LocalChatNotificationAdapter.collect(
+          recipientId: _notificationStore.recipientId,
+          memberId: memberId,
+          groupId: group.id,
+          contactId: contact.id,
+          conversationId: conversationId,
+          contactName: contact.name,
+          isLocked: isLocked,
+          translate: _tr,
+        ),
+      );
+    }
+
+    _notificationStore.addNotifications(items);
+  }
+
+  void _onChatSettingsChanged() {
+    if (!mounted) return;
+
+    _chatNotificationGeneration++;
+    _notificationStore.maskChatPreviews();
+
+    unawaited(_syncLocalChatNotifications());
+  }
+
+  void _onLocalChatChanged() {
+    if (!mounted) return;
+    unawaited(_syncLocalChatNotifications());
+  }
+
+  Future<void> _initializeLocalNotifications() async {
+    await _notificationStore.initialize();
+    if (!mounted) return;
+
+    unawaited(_syncLocalChatNotifications());
+
+    _syncLocalMeetingNotifications();
+    _syncLocalQuizNotifications();
+
+    final notices = MockDb.notices.where(
+      (notice) => notice.groupId == widget.group.id,
+    );
+
+    _notificationStore.addNotifications(
+      notices.map(
+        (notice) => AppNotification(
+          id: 'local_notice:${notice.id}',
+          recipientId: _notificationStore.recipientId,
+          sourceId: '${notice.id}',
+          category: NotificationCategory.notice,
+          event: NotificationEvent.noticePublished,
+          title: notice.title,
+          message: notice.body,
+          targetId: '${notice.id}',
+          createdAt: DateTime.now(),
+        ),
+      ),
+    );
+  }
+
+  void _syncLocalMeetingNotifications() {
+    if (!mounted || !_notificationStore.isInitialized) return;
+
+    final now = DateTime.now();
+
+    final meetings = MockMeetingStore.instance.notificationsForMemberGroup(
+      widget.group.id,
+    );
+
+    final items = <AppNotification>[];
+
+    for (final notification in meetings) {
+      final meeting = notification.meeting;
+      final start = meeting.scheduledTime.toLocal();
+
+      final dateTime = DateFormat('dd MMM yyyy, hh:mm a').format(start);
+
+      final version = notification.deliveredAt.toUtc().millisecondsSinceEpoch;
+
+      items.add(
+        AppNotification(
+          id: 'local_meeting:${meeting.id}:$version',
+          recipientId: _notificationStore.recipientId,
+          sourceId: meeting.id,
+          category: NotificationCategory.meeting,
+          event: NotificationEvent.meetingScheduled,
+          title: meeting.title,
+          message: '${meeting.groupName} - $dateTime',
+          targetId: meeting.id,
+          createdAt: notification.deliveredAt,
+        ),
+      );
+
+      final reminderAt = start.subtract(const Duration(minutes: 15));
+
+      if (!now.isBefore(reminderAt) && now.isBefore(start)) {
+        items.add(
+          AppNotification(
+            id: 'local_meeting_reminder:${meeting.id}:${start.millisecondsSinceEpoch}',
+            recipientId: _notificationStore.recipientId,
+            sourceId: meeting.id,
+            category: NotificationCategory.meeting,
+            event: NotificationEvent.meetingReminder,
+            title: _notificationText(
+              'Meeting reminder',
+              'கூட்ட நினைவூட்டல்',
+              'රැස්වීම් සිහිකැඳවීම',
+            ),
+            message: '${meeting.title} - $dateTime',
+            targetId: meeting.id,
+            createdAt: now,
+            priority: NotificationPriority.important,
+          ),
+        );
+      }
+    }
+
+    _notificationStore.addNotifications(items);
+  }
+
+  Future<void> _openLocalNotificationPanel() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AppNotificationPanel(
+        store: _notificationStore,
+        translate: _notificationText,
+        onOpen: (item) async {
+          if (!mounted) return;
+
+          if (item.category == NotificationCategory.chat) {
+            final contactId = item.targetId;
+
+            final contacts = await _loadNotificationContacts(
+              memberId: widget.member.id,
+              group: widget.group,
+            );
+
+            if (!mounted || !dialogContext.mounted) return;
+
+            if (contactId == null ||
+                !contacts.any((contact) => contact.id == contactId)) {
+              throw StateError('Chat is not available.');
+            }
+
+            Navigator.of(dialogContext).pop();
+
+            setState(() {
+              _pendingNotificationContactId = contactId;
+              _index = 1;
+            });
+          } else if (item.category == NotificationCategory.notice) {
+            _notificationStore.markAsRead(item.id);
+            Navigator.of(dialogContext).pop();
+            setState(() => _index = 2);
+          } else if (item.category == NotificationCategory.meeting) {
+            _notificationStore.markAsRead(item.id);
+            Navigator.of(dialogContext).pop();
+            setState(() => _index = 3);
+          } else if (item.category == NotificationCategory.quiz) {
+            _notificationStore.markAsRead(item.id);
+            Navigator.of(dialogContext).pop();
+            setState(() => _index = 0);
+          }
+        },
+      ),
+    );
+  }
+
+  void _syncLocalQuizNotifications() {
+    if (!mounted || !_notificationStore.isInitialized) return;
+
+    final items = <AppNotification>[];
+
+    for (final notification in _quizNotifications.notifications) {
+      final quiz = notification.quiz;
+
+      final start = quiz.startTime.toLocal();
+
+      final dateTime = DateFormat('dd MMM yyyy, hh:mm a').format(start);
+
+      final reminderAt = DateTime(start.year, start.month, start.day - 1);
+
+      final title = notification.reminder
+          ? _notificationText(
+              'Quiz reminder',
+              'வினாடி வினா நினைவூட்டல்',
+              'ප්‍රශ්නාවලි සිහිකැඳවීම',
+            )
+          : quiz.isSudden
+          ? _notificationText(
+              'Sudden quiz',
+              'திடீர் வினாடி வினா',
+              'හදිසි ප්‍රශ්නාවලිය',
+            )
+          : _notificationText(
+              'New scheduled quiz',
+              'புதிய திட்டமிடப்பட்ட வினாடி வினா',
+              'නව නියමිත ප්‍රශ්නාවලිය',
+            );
+
+      items.add(
+        AppNotification(
+          id: 'quiz:${notification.id}',
+          recipientId: _notificationStore.recipientId,
+          sourceId: quiz.id,
+          category: NotificationCategory.quiz,
+          event: notification.reminder
+              ? NotificationEvent.quizReminder
+              : NotificationEvent.quizPublished,
+          title: title,
+          message:
+              '${quiz.title}\n${quiz.teacherName} - ${quiz.subject}\n$dateTime',
+          senderName: quiz.teacherName,
+          targetId: quiz.id,
+          createdAt: notification.reminder ? reminderAt : quiz.publishedAt,
+          priority: quiz.isSudden || notification.reminder
+              ? NotificationPriority.important
+              : NotificationPriority.normal,
+        ),
+      );
+    }
+
+    _notificationStore.addNotifications(items);
+  }
+
+  void _onQuizNotificationsChanged() {
+    if (!mounted) return;
+    _syncLocalQuizNotifications();
+    setState(() {});
   }
 
   final LocalAuthentication _auth = LocalAuthentication();
@@ -90,6 +443,14 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    _notificationStore = AppNotificationStore(
+      recipientId: 'local_member_${widget.member.id}',
+    );
+    _notificationStore.addListener(_onLocalNotificationsChanged);
+    MockChatStore.instance.addListener(_onLocalChatChanged);
+    ChatSettingsStore.changes.addListener(_onChatSettingsChanged);
+    unawaited(_initializeLocalNotifications());
+
     _memberName = widget.member.name;
     _memberPhone = widget.member.phone;
     _nameController = TextEditingController(text: _memberName);
@@ -108,6 +469,8 @@ class _HomeShellState extends State<HomeShell> {
 
   void _updateClock() {
     if (mounted) {
+      _syncLocalMeetingNotifications();
+      _syncLocalQuizNotifications();
       setState(() {});
     }
   }
@@ -233,13 +596,21 @@ class _HomeShellState extends State<HomeShell> {
     _quizNotifications.removeListener(_onQuizNotificationsChanged);
     _quizNotifications.dispose();
     _noticeStore.dispose();
+    _chatNotificationGeneration++;
+    ChatSettingsStore.changes.removeListener(_onChatSettingsChanged);
+    MockChatStore.instance.removeListener(_onLocalChatChanged);
+    _notificationStore.removeListener(_onLocalNotificationsChanged);
+    _notificationStore.dispose();
     _nameController.dispose();
     _phoneController.dispose();
     super.dispose();
   }
 
   void _onMeetingsChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _syncLocalMeetingNotifications();
+    _syncLocalQuizNotifications();
+    setState(() {});
   }
 
   ThemeData _buildMemberTheme() {
@@ -354,6 +725,14 @@ class _HomeShellState extends State<HomeShell> {
         memberId: widget.member.id,
         group: widget.group,
         onOpenAiTeacher: _openAiTeacher,
+        notificationContactId: _pendingNotificationContactId,
+        onNotificationConsumed: () {
+          if (!mounted) return;
+
+          setState(() {
+            _pendingNotificationContactId = null;
+          });
+        },
         onOpenMetaAiChat: _openMetaAiChat,
       ),
       NoticesTab(notices: notices),
@@ -590,6 +969,32 @@ class _HomeShellState extends State<HomeShell> {
   Widget _buildNotificationButton(List<Notice> notices, {Color? foreground}) {
     final dark = _isDarkMode;
     final iconColor = foreground ?? (dark ? Colors.white : Colors.black87);
+
+    final notificationCount = _notificationStore.unreadCount;
+
+    if (DemoPhoneAuthService.enabled) {
+      return IconButton(
+        tooltip: _tr('Notifications'),
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+        padding: const EdgeInsets.all(4),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: _openLocalNotificationPanel,
+        icon: Badge(
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
+          isLabelVisible: notificationCount > 0,
+          label: Text(notificationCount > 99 ? '99+' : '$notificationCount'),
+          child: Icon(
+            Icons.notifications_none_outlined,
+            size: 18,
+            color: iconColor,
+          ),
+        ),
+      );
+    }
+
     return ChatUnreadBuilder(
       teacher: false,
       builder: (context, unread, markRead) {
@@ -623,6 +1028,7 @@ class _HomeShellState extends State<HomeShell> {
             _showNotifications(shownNotices, meetingNotifications);
             return;
           }
+
           final picked = await showUnreadChats(
             context,
             unread,
@@ -644,6 +1050,8 @@ class _HomeShellState extends State<HomeShell> {
           ChatHub.instance.requestOpen(picked);
         },
         icon: Badge(
+          backgroundColor: Colors.red,
+          textColor: Colors.white,
           isLabelVisible: notificationCount + unread.length > 0,
           label: Text('${notificationCount + unread.length}'),
           child: Icon(

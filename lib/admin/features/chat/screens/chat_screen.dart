@@ -1,7 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../../../../chat_bell.dart';
 import '../../../../services/chat_service.dart';
 import '../../../../services/member_service.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -605,7 +607,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ref.watch(groupsProvider);
     ref.watch(membersProvider);
     ref.watch(languageProvider);
+
+    final notificationContactId = ref.watch(adminNotificationContactProvider);
+
     return ChatTab(
+      notificationContactId: notificationContactId,
+      onNotificationConsumed: () {
+        ref.read(adminNotificationContactProvider.notifier).state = null;
+      },
       memberName: 'Admin',
       memberId: _adminId,
       contactsProvider: _adminContacts,

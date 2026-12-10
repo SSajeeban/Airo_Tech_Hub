@@ -1,3 +1,6 @@
+import '../../../../services/admin_registration_store.dart';
+import '../../../../widgets/admin_registration_status_dialog.dart';
+import 'super_admin_dashboard_screen.dart';
 import '../../../../application_screen.dart';
 import '../../../../services/member_service.dart';
 import '../../../../services/auth_service.dart' as auth;
@@ -290,6 +293,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleDemoLogin(String phone, String otp) async {
+    if (!DemoPhoneAuthService.enabled) {
+      throw StateError('Demo login is disabled');
+    }
+
+    final registrationStore = AdminRegistrationStore.instance;
+
+    await registrationStore.initialize();
+
+    if (!mounted) return;
+
+    final registration = registrationStore.findByPhone(phone);
+
+    if (DemoPhoneAuthService.roleFor(phone) == DemoPhoneRole.none &&
+        registration != null) {
+      if (otp.trim() != DemoPhoneAuthService.demoOtp) {
+        throw StateError('Invalid demo OTP');
+      }
+
+      await showAdminRegistrationStatus(
+        context: context,
+        registration: registration,
+        language: ref.read(languageProvider),
+      );
+
+      if (!mounted || !registration.isApproved) return;
+
+      ref.read(sessionProvider.notifier).startApprovedAdminSession(phone, otp);
+
+      if (mounted) {
+        context.go('/app');
+      }
+
+      return;
+    }
+
     if (!DemoPhoneAuthService.verifyOtp(phone, otp)) {
       throw StateError('Invalid demo login');
     }
@@ -310,6 +348,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       Navigator.of(context, rootNavigator: true).pushReplacement(
         MaterialPageRoute(builder: (_) => ApplicationScreen(member: member)),
       );
+      return;
+    }
+
+    if (role == DemoPhoneRole.superAdmin) {
+      if (!mounted) return;
+
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute(
+          builder: (_) => SuperAdminDashboardScreen(
+            language: ref.read(languageProvider),
+            phone: phone,
+            otp: otp,
+          ),
+        ),
+      );
+
       return;
     }
 

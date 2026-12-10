@@ -15,7 +15,15 @@ class UnreadChat {
   final String text;
   final DateTime sentAt;
 
-  const UnreadChat(this.email, this.name, this.text, this.sentAt);
+  final String? messageId;
+
+  const UnreadChat(
+    this.email,
+    this.name,
+    this.text,
+    this.sentAt, {
+    this.messageId,
+  });
 }
 
 /// Shared chat state for the bells and the chat lists.
@@ -108,7 +116,13 @@ class ChatHub extends ChangeNotifier {
     return [
       for (final m in _chats[other] ?? const <FbChatMessage>[])
         if (m.senderEmail != _me && (read == null || m.sentAt.isAfter(read)))
-          UnreadChat(other, _names[other] ?? other, m.text, m.sentAt),
+          UnreadChat(
+            other,
+            _names[other] ?? other,
+            m.text,
+            m.sentAt,
+            messageId: m.id,
+          ),
     ];
   }
 
@@ -117,6 +131,42 @@ class ChatHub extends ChangeNotifier {
     final out = [for (final email in _chats.keys) ...unreadFor(email)];
     out.sort((a, b) => b.sentAt.compareTo(a.sentAt));
     return out;
+  }
+
+  bool isIncomingMessageRead({
+    required String recipientId,
+    required String senderEmail,
+    required String messageId,
+  }) {
+    if (Firebase.apps.isEmpty) return false;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null ||
+        !user.emailVerified ||
+        user.uid != recipientId ||
+        _user != _me ||
+        _prefs == null) {
+      return false;
+    }
+
+    final other = senderEmail.trim().toLowerCase();
+
+    final readValue = _prefs?.getString(_key(other));
+
+    if (readValue == null) return false;
+
+    final readAt = DateTime.tryParse(readValue);
+
+    if (readAt == null) return false;
+
+    for (final message in _chats[other] ?? const <FbChatMessage>[]) {
+      if (message.id == messageId && message.senderEmail == other) {
+        return !message.sentAt.isAfter(readAt);
+      }
+    }
+
+    return false;
   }
 
   DateTime? lastAt(String email) {

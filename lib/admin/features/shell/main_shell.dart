@@ -1,3 +1,10 @@
+import '../../../services/admin_chat_notification_adapter.dart';
+import '../../../mock_chat_store.dart';
+import '../../../widgets/app_notification_panel.dart';
+import '../../../services/demo_phone_auth_service.dart';
+import '../../../services/app_notification_store.dart';
+import '../../../models/app_notification.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -42,11 +49,324 @@ class _MainShellState extends ConsumerState<MainShell> {
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
 
+  AppNotificationStore? _adminNotifications;
+
+  int? _notificationGroupId(String id) {
+    final digits = RegExp(r'\d+').firstMatch(id)?.group(0);
+    return digits == null ? null : int.tryParse(digits);
+  }
+
+  void _syncAdminChatNotifications() {
+    final store = _adminNotifications;
+
+    if (!mounted || store == null || !store.isInitialized) {
+      return;
+    }
+
+    final session = ref.read(sessionProvider);
+
+    if (session == null ||
+        session.token != 'demo_phone_session' ||
+        store.recipientId != 'local_admin_${session.user.id}') {
+      return;
+    }
+
+    final groups = ref.read(groupsProvider);
+    final members = ref.read(membersProvider);
+    final language = ref.read(languageProvider);
+
+    String translate(String value) {
+      switch (value) {
+        case 'Chat':
+          return _adminText(language, 'Chat', 'உரையாடல்', 'සංවාදය');
+        case 'New message':
+          return _adminText(
+            language,
+            'New message',
+            'புதிய செய்தி',
+            'නව පණිවිඩය',
+          );
+        default:
+          return value;
+      }
+    }
+
+    final items = <AppNotification>[];
+
+    void collect({
+      required int groupId,
+      required String contactId,
+      required String conversationId,
+      required String contactName,
+    }) {
+      items.addAll(
+        AdminChatNotificationAdapter.collect(
+          recipientId: store.recipientId,
+          adminId: 9001,
+          groupId: groupId,
+          contactId: contactId,
+          conversationId: conversationId,
+          contactName: contactName,
+          translate: translate,
+        ),
+      );
+    }
+
+    for (final group in groups) {
+      final groupId = _notificationGroupId(group.id);
+
+      if (groupId == null) continue;
+
+      collect(
+        groupId: groupId,
+        contactId: 'group:$groupId',
+        conversationId: 'group:$groupId',
+        contactName: group.name,
+      );
+    }
+
+    for (final member in members) {
+      final groupIds = <String>{
+        if (member.groupId != null) member.groupId!,
+        ...member.groupIds,
+      };
+
+      int? groupId = 0;
+
+      for (final group in groups) {
+        if (groupIds.contains(group.id) || group.name == member.groupName) {
+          groupId = _notificationGroupId(group.id);
+          break;
+        }
+      }
+
+      if (groupId == null) continue;
+
+      collect(
+        groupId: groupId,
+        contactId: 'student:${member.id}',
+        conversationId: 'admin:$groupId:${member.id}',
+        contactName: member.name,
+      );
+    }
+
+    store.addNotifications(items);
+  }
+
+  void _onAdminNotificationsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _initializeAdminNotifications() async {
+    final session = ref.read(sessionProvider);
+
+    if (session == null || session.token != 'demo_phone_session') {
+      return;
+    }
+
+    final store = AppNotificationStore(
+      recipientId: 'local_admin_${session.user.id}',
+    );
+
+    _adminNotifications = store;
+    store.addListener(_onAdminNotificationsChanged);
+
+    await store.initialize();
+
+    if (!mounted || _adminNotifications != store) return;
+
+    _syncAdminNotifications();
+  }
+
+  void _syncAdminNotifications() {
+    final store = _adminNotifications;
+
+    if (!mounted || store == null || !store.isInitialized) {
+      return;
+    }
+
+    final session = ref.read(sessionProvider);
+
+    if (session == null ||
+        session.token != 'demo_phone_session' ||
+        store.recipientId != 'local_admin_${session.user.id}') {
+      return;
+    }
+
+    final notices = ref.read(noticesProvider);
+    final meetings = ref.read(meetingsProvider);
+    final language = ref.read(languageProvider);
+    final now = DateTime.now();
+
+    final items = <AppNotification>[];
+
+    for (final notice in notices) {
+      final expiresAt = notice.expiresAt;
+
+      if (expiresAt != null && expiresAt.isBefore(now)) {
+        continue;
+      }
+
+      final title = language == 'ta' && notice.titleTa.isNotEmpty
+          ? notice.titleTa
+          : language == 'si' && notice.titleSi.isNotEmpty
+          ? notice.titleSi
+          : notice.title;
+
+      final message = language == 'ta' && notice.contentTa.isNotEmpty
+          ? notice.contentTa
+          : language == 'si' && notice.contentSi.isNotEmpty
+          ? notice.contentSi
+          : notice.content;
+
+      items.add(
+        AppNotification(
+          id: 'admin_notice:${notice.id}',
+          recipientId: store.recipientId,
+          sourceId: notice.id,
+          category: NotificationCategory.notice,
+          event: NotificationEvent.noticePublished,
+          priority: notice.isPinned
+              ? NotificationPriority.important
+              : NotificationPriority.normal,
+          title: title,
+          message: message,
+          senderName: notice.author,
+          targetId: notice.id,
+          createdAt: notice.publishedAt,
+        ),
+      );
+    }
+
+    for (final meeting in meetings) {
+      final start = meeting.scheduledTime.toLocal();
+
+      final end = start.add(Duration(minutes: meeting.durationMinutes));
+
+      if (!end.isAfter(now)) continue;
+
+      final dateTime = DateFormat('dd MMM yyyy, hh:mm a').format(start);
+
+      final version = start.toUtc().millisecondsSinceEpoch;
+
+      items.add(
+        AppNotification(
+          id: 'admin_meeting:${meeting.id}:$version',
+          recipientId: store.recipientId,
+          sourceId: meeting.id,
+          category: NotificationCategory.meeting,
+          event: NotificationEvent.meetingScheduled,
+          title: meeting.title,
+          message: '${meeting.groupName} - $dateTime',
+          targetId: meeting.id,
+          createdAt: now,
+        ),
+      );
+
+      final reminderAt = start.subtract(const Duration(minutes: 15));
+
+      if (!now.isBefore(reminderAt) && now.isBefore(start)) {
+        items.add(
+          AppNotification(
+            id: 'admin_meeting_reminder:${meeting.id}:$version',
+            recipientId: store.recipientId,
+            sourceId: meeting.id,
+            category: NotificationCategory.meeting,
+            event: NotificationEvent.meetingReminder,
+            priority: NotificationPriority.important,
+            title: _adminText(
+              language,
+              'Meeting reminder',
+              'கூட்ட நினைவூட்டல்',
+              'රැස්වීම් සිහිකැඳවීම',
+            ),
+            message: '${meeting.title} - $dateTime',
+            targetId: meeting.id,
+            createdAt: reminderAt,
+          ),
+        );
+      }
+    }
+
+    store.addNotifications(items);
+    _syncAdminChatNotifications();
+  }
+
+  Future<void> _openAdminNotificationPanel() async {
+    final store = _adminNotifications;
+
+    if (!mounted || store == null) return;
+
+    final language = ref.read(languageProvider);
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AppNotificationPanel(
+        store: store,
+        translate: (english, tamil, sinhala) =>
+            _adminText(language, english, tamil, sinhala),
+        onOpen: (item) async {
+          if (!mounted || !dialogContext.mounted) return;
+
+          String? route;
+
+          switch (item.category) {
+            case NotificationCategory.notice:
+              route = '/app/notices';
+              break;
+
+            case NotificationCategory.meeting:
+              route = '/app/meetings';
+              break;
+
+            case NotificationCategory.quiz:
+              route = '/app/quiz';
+              break;
+
+            case NotificationCategory.chat:
+              final contactId = item.targetId;
+
+              if (contactId == null || contactId.isEmpty) {
+                throw StateError('Chat is unavailable.');
+              }
+
+              ref.read(adminNotificationContactProvider.notifier).state =
+                  contactId;
+
+              route = '/app/chat';
+              break;
+          }
+
+          if (item.category != NotificationCategory.chat) {
+            store.markAsRead(item.id);
+          }
+
+          Navigator.of(dialogContext).pop();
+
+          if (mounted) context.go(route);
+        },
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+
+    if (DemoPhoneAuthService.enabled) {
+      MockChatStore.instance.addListener(_syncAdminChatNotifications);
+
+      unawaited(_initializeAdminNotifications());
+    }
+
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (!mounted) return;
+
+      setState(() => _now = DateTime.now());
+
+      if (_now.second == 0) {
+        _syncAdminNotifications();
+      }
     });
   }
 
@@ -82,6 +402,13 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+
+    MockChatStore.instance.removeListener(_syncAdminChatNotifications);
+
+    _adminNotifications?.removeListener(_onAdminNotificationsChanged);
+
+    _adminNotifications?.dispose();
+    _adminNotifications = null;
     super.dispose();
   }
 
@@ -127,9 +454,12 @@ class _MainShellState extends ConsumerState<MainShell> {
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (menuContext, _, _) {
         final screenSize = MediaQuery.sizeOf(menuContext);
-        final menuWidth = (screenSize.width - 24).clamp(200.0, 290.0).toDouble();
-        final maxMenuHeight =
-            (screenSize.height - 110).clamp(160.0, 400.0).toDouble();
+        final menuWidth = (screenSize.width - 24)
+            .clamp(200.0, 290.0)
+            .toDouble();
+        final maxMenuHeight = (screenSize.height - 110)
+            .clamp(160.0, 400.0)
+            .toDouble();
 
         return SafeArea(
           child: Align(
@@ -152,7 +482,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: AppIcons.groups,
                             color: AppColors.brandBlue,
-                            title: _adminText(language, 'Groups', 'குழுக்கள்', 'කණ්ඩායම්'),
+                            title: _adminText(
+                              language,
+                              'Groups',
+                              'குழுக்கள்',
+                              'කණ්ඩායම්',
+                            ),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/groups');
@@ -161,7 +496,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: Icons.campaign_outlined,
                             color: AppColors.warning,
-                            title: _adminText(language, 'Notices', 'அறிவிப்புகள்', 'දැනුම්දීම්'),
+                            title: _adminText(
+                              language,
+                              'Notices',
+                              'அறிவிப்புகள்',
+                              'දැනුම්දීම්',
+                            ),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/notices');
@@ -170,7 +510,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: Icons.credit_card_outlined,
                             color: AppColors.info,
-                            title: _adminText(language, 'Payments', 'கட்டணங்கள்', 'ගෙවීම්'),
+                            title: _adminText(
+                              language,
+                              'Payments',
+                              'கட்டணங்கள்',
+                              'ගෙවීම්',
+                            ),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/payments');
@@ -179,7 +524,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: Icons.quiz_outlined,
                             color: AppColors.brandBlue,
-                            title: _adminText(language, 'Quiz', 'வினாடி வினா', 'ප්‍රශ්නාවලි'),
+                            title: _adminText(
+                              language,
+                              'Quiz',
+                              'வினாடி வினா',
+                              'ප්‍රශ්නාවලි',
+                            ),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/quiz');
@@ -188,7 +538,12 @@ class _MainShellState extends ConsumerState<MainShell> {
                           _moreMenuItem(
                             icon: Icons.radio_button_checked_outlined,
                             color: AppColors.danger,
-                            title: _adminText(language, 'Recording', 'பதிவுகள்', 'පටිගත කිරීම්'),
+                            title: _adminText(
+                              language,
+                              'Recording',
+                              'பதிவுகள்',
+                              'පටිගත කිරීම්',
+                            ),
                             onTap: () {
                               Navigator.pop(menuContext);
                               context.go('/app/recording');
@@ -241,6 +596,26 @@ class _MainShellState extends ConsumerState<MainShell> {
     final isSinhala = currentLang == 'si';
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final notices = ref.watch(noticesProvider);
+
+    ref.listen(adminNotificationContactProvider, (_, _) {});
+
+    ref.listen(noticesProvider, (_, _) {
+      _syncAdminNotifications();
+    });
+
+    ref.listen(meetingsProvider, (_, _) {
+      _syncAdminNotifications();
+    });
+
+    ref.listen(groupsProvider, (_, _) {
+      _syncAdminChatNotifications();
+    });
+
+    ref.listen(membersProvider, (_, _) {
+      _syncAdminChatNotifications();
+    });
+
+    final adminUnreadCount = _adminNotifications?.unreadCount ?? 0;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final showDateTime = screenWidth >= 760;
     final showProfileName = screenWidth >= 600;
@@ -313,13 +688,9 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
             const SizedBox(width: 8),
           ],
-          ChatUnreadBuilder(
-            teacher: true,
-            builder: (context, unread, _) {
-              final visible = notices
-                  .where((n) => !ChatHub.instance.isCleared('notice_${n.id}'))
-                  .toList();
-              return IconButton(
+          if (_adminNotifications != null &&
+              session?.token == 'demo_phone_session')
+            IconButton(
               constraints: BoxConstraints.tightFor(
                 width: screenWidth < 380 ? 32 : 40,
                 height: 40,
@@ -331,113 +702,130 @@ class _MainShellState extends ConsumerState<MainShell> {
                 'அறிவிப்புகள்',
                 'දැනුම්දීම්',
               ),
-              icon: Badge.count(
-                count: visible.length + unread.length,
-                isLabelVisible: visible.length + unread.length > 0,
+              onPressed: _openAdminNotificationPanel,
+              icon: Badge(
+                backgroundColor: Colors.red,
+                textColor: Colors.white,
+                isLabelVisible: adminUnreadCount > 0,
+                label: Text(
+                  adminUnreadCount > 99 ? '99+' : '$adminUnreadCount',
+                ),
                 child: const Icon(AppIcons.notification),
               ),
-              onPressed: () async {
-                final groupedUnread = <String, List<UnreadChat>>{};
-                for (final item in unread) {
-                  groupedUnread.putIfAbsent(item.email, () => []).add(item);
-                }
+            )
+          else
+            ChatUnreadBuilder(
+              teacher: true,
+              builder: (context, unread, _) => IconButton(
+                constraints: BoxConstraints.tightFor(
+                  width: screenWidth < 380 ? 32 : 40,
+                  height: 40,
+                ),
+                padding: EdgeInsets.zero,
+                tooltip: _adminText(
+                  currentLang,
+                  'Notifications',
+                  'அறிவிப்புகள்',
+                  'දැනුම්දීම්',
+                ),
+                icon: Badge.count(
+                  count: notices.length + unread.length,
+                  isLabelVisible: notices.length + unread.length > 0,
+                  child: const Icon(AppIcons.notification),
+                ),
+                onPressed: () async {
+                  final groupedUnread = <String, List<UnreadChat>>{};
+                  for (final item in unread) {
+                    groupedUnread.putIfAbsent(item.email, () => []).add(item);
+                  }
 
-                await showDialog<void>(
-                  context: context,
-                  builder: (dialogContext) => AlertDialog(
-                    title: Text(_adminText(
-                      currentLang,
-                      'Notifications',
-                      'அறிவிப்புகள்',
-                      'දැනුම්දීම්',
-                    )),
-                    content: SizedBox(
-                      width: 380,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 420),
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: [
-                            for (final group in groupedUnread.values)
-                              ListTile(
-                                leading: const Icon(Icons.chat_bubble_outline),
-                                title: Text(group.first.name),
-                                subtitle: Text(
-                                  group.last.text,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                trailing: Badge.count(count: group.length),
-                                onTap: () {
-                                  Navigator.pop(dialogContext);
-                                  ChatHub.instance.requestOpen(group.first.email);
-                                  if (context.mounted) {
-                                    context.go('/app/chat');
-                                  }
-                                },
-                              ),
-                            for (final notice in visible)
-                              ListTile(
-                                leading: const Icon(Icons.campaign_outlined),
-                                title: Text(
-                                  currentLang == 'ta' && notice.titleTa.isNotEmpty
-                                      ? notice.titleTa
-                                      : currentLang == 'si' && notice.titleSi.isNotEmpty
-                                          ? notice.titleSi
-                                          : notice.title,
-                                ),
-                                subtitle: Text(
-                                  '${notice.publishedAt.day.toString().padLeft(2, '0')}/${notice.publishedAt.month.toString().padLeft(2, '0')}/${notice.publishedAt.year}',
-                                ),
-                              ),
-                            if (groupedUnread.isEmpty && visible.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Center(
-                                  child: Text(_adminText(
-                                    currentLang,
-                                    'No notifications yet',
-                                    'அறிவிப்புகள் எதுவும் இல்லை',
-                                    'තවම දැනුම්දීම් නැත',
-                                  )),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    actions: [
-                      if (visible.isNotEmpty || unread.isNotEmpty)
-                        TextButton(
-                          onPressed: () {
-                            Navigator.pop(dialogContext);
-                            ChatHub.instance.clearAll([
-                              for (final n in visible) 'notice_${n.id}',
-                            ]);
-                          },
-                          child: Text(_adminText(
-                            currentLang,
-                            'All clear',
-                            'அனைத்தையும் அழி',
-                            'සියල්ල මකන්න',
-                          )),
-                        ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogContext),
-                        child: Text(_adminText(
+                  await showDialog<void>(
+                    context: context,
+                    builder: (dialogContext) => AlertDialog(
+                      title: Text(
+                        _adminText(
                           currentLang,
-                          'Close',
-                          'மூடு',
-                          'වසන්න',
-                        )),
+                          'Notifications',
+                          'அறிவிப்புகள்',
+                          'දැනුම්දීම්',
+                        ),
                       ),
-                    ],
-                  ),
-                );
-              },
-              );
-            },
-          ),
+                      content: SizedBox(
+                        width: 380,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 420),
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final group in groupedUnread.values)
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.chat_bubble_outline,
+                                  ),
+                                  title: Text(group.first.name),
+                                  subtitle: Text(
+                                    group.last.text,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: Badge.count(count: group.length),
+                                  onTap: () {
+                                    Navigator.pop(dialogContext);
+                                    ChatHub.instance.requestOpen(
+                                      group.first.email,
+                                    );
+                                    if (context.mounted) {
+                                      context.go('/app/chat');
+                                    }
+                                  },
+                                ),
+                              for (final notice in notices)
+                                ListTile(
+                                  leading: const Icon(Icons.campaign_outlined),
+                                  title: Text(
+                                    currentLang == 'ta' &&
+                                            notice.titleTa.isNotEmpty
+                                        ? notice.titleTa
+                                        : currentLang == 'si' &&
+                                              notice.titleSi.isNotEmpty
+                                        ? notice.titleSi
+                                        : notice.title,
+                                  ),
+                                  subtitle: Text(
+                                    '${notice.publishedAt.day.toString().padLeft(2, '0')}/${notice.publishedAt.month.toString().padLeft(2, '0')}/${notice.publishedAt.year}',
+                                  ),
+                                ),
+                              if (groupedUnread.isEmpty && notices.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Center(
+                                    child: Text(
+                                      _adminText(
+                                        currentLang,
+                                        'No notifications yet',
+                                        'அறிவிப்புகள் எதுவும் இல்லை',
+                                        'තවම දැනුම්දීම් නැත',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: Text(
+                            _adminText(currentLang, 'Close', 'மூடு', 'වසන්න'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: screenWidth < 380 ? 2 : 4,

@@ -1,3 +1,4 @@
+import '../../../services/admin_registration_store.dart';
 import '../../../services/demo_phone_auth_service.dart';
 
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
@@ -45,7 +46,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         final isDemoAdmin =
             !signedIn &&
             session?.token == 'demo_phone_session' &&
-            session?.user.id == 'demo_admin';
+            (session?.user.id == 'demo_admin' ||
+                AdminRegistrationStore.instance.approved.any(
+                  (item) =>
+                      item.id == session?.user.id &&
+                      item.email == session?.user.email,
+                ));
 
         return isDemoAdmin ? null : '/';
       }

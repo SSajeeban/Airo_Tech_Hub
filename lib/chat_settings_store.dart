@@ -1,7 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class ChatSettingsChanges extends ChangeNotifier {
+  void publish() {
+    notifyListeners();
+  }
+}
 
 class ChatSettingsStore {
   ChatSettingsStore._();
+
+  static final ChatSettingsChanges changes = ChatSettingsChanges();
 
   static String _key({
     required int memberId,
@@ -52,6 +61,8 @@ class ChatSettingsStore {
     if (!saved) {
       throw StateError('Could not save chat setting');
     }
+
+    changes.publish();
   }
 
   static const languages = ['English', 'Tanglish', 'Tamil', 'Sinhala'];

@@ -39,6 +39,8 @@ class ChatTab extends StatefulWidget {
   final String Function(String value)? translate;
   final String? filterKeyPrefix;
   final bool useSelectionToolbarForChatActions;
+  final String? notificationContactId;
+  final VoidCallback? onNotificationConsumed;
 
   const ChatTab({
     super.key,
@@ -55,6 +57,8 @@ class ChatTab extends StatefulWidget {
     this.translate,
     this.filterKeyPrefix,
     this.useSelectionToolbarForChatActions = false,
+    this.notificationContactId,
+    this.onNotificationConsumed,
   });
 
   @override
@@ -122,6 +126,7 @@ class _ChatTabState extends State<ChatTab> {
   }
 
   bool _aiSelected = false;
+  bool _notificationOpening = false;
 
   String _filter = 'All';
   String _searchQuery = '';
@@ -929,7 +934,40 @@ class _ChatTabState extends State<ChatTab> {
 
               final store = MockChatStore.instance;
               final contacts = _contactsFor(memberId: memberId, group: group);
-              final wantedTeacher = ChatHub.instance.pending;
+              final notificationContactId = widget.notificationContactId;
+
+              if (notificationContactId != null && !_notificationOpening) {
+                for (final contact in contacts) {
+                  if (contact.id != notificationContactId) {
+                    continue;
+                  }
+
+                  _notificationOpening = true;
+
+                  WidgetsBinding.instance.addPostFrameCallback((_) async {
+                    try {
+                      if (!mounted ||
+                          widget.notificationContactId !=
+                              notificationContactId) {
+                        return;
+                      }
+
+                      widget.onNotificationConsumed?.call();
+
+                      await _openConversation(contact);
+                    } finally {
+                      _notificationOpening = false;
+                    }
+                  });
+
+                  break;
+                }
+              }
+
+              final wantedTeacher =
+                  notificationContactId == null && !_notificationOpening
+                  ? ChatHub.instance.pending
+                  : null;
               if (wantedTeacher != null) {
                 for (final contact in contacts) {
                   if (contact.id.toLowerCase() !=
