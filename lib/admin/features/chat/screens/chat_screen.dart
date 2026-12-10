@@ -1013,8 +1013,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Widget _buildGroupTile(GroupModel group) {
     final messages = _messagesForGroup(group);
+    final memberCount = _members
+        .where((member) => memberBelongsToGroup(member, group))
+        .length;
     final preview = messages.isEmpty
-        ? '${group.memberCount} members'
+        ? '$memberCount members'
         : messages.last.content;
     return Material(
       color: Colors.transparent,

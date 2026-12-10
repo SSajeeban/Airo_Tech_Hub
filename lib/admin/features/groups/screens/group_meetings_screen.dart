@@ -240,117 +240,118 @@ class _GroupMeetingsScreenState extends ConsumerState<GroupMeetingsScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                GroupActionPanel(
-                  label: _text(
-                    language,
-                    'Schedule Meeting',
-                    'கூட்டத்தைத் திட்டமிடு',
-                    'රැස්වීම සැලසුම් කරන්න',
-                  ),
-                  closeTooltip: _text(
-                    language,
-                    'Back to group actions',
-                    'குழு செயல்களுக்குத் திரும்பு',
-                    'කණ්ඩායම් ක්‍රියා වෙත ආපසු',
-                  ),
-                  onClose: () => context.pop(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _text(
-                                    language,
-                                    'Meeting management',
-                                    'கூட்ட மேலாண்மை',
-                                    'රැස්වීම් කළමනාකරණය',
-                                  ),
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? AppColors.headingDark
-                                        : AppColors.headingLight,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                if (group != null)
+                GroupActivityNavigation(
+                  groupId: widget.groupId,
+                  currentAction: GroupActivityAction.scheduleMeeting,
+                  currentContent: GroupActionPanel(
+                    icon: Icons.video_call_outlined,
+                    label: _text(
+                      language,
+                      'Schedule Meeting',
+                      'கூட்டத்தைத் திட்டமிடு',
+                      'රැස්වීම සැලසුම් කරන්න',
+                    ),
+                    closeTooltip: _text(
+                      language,
+                      'Back to group actions',
+                      'குழு செயல்களுக்குத் திரும்பு',
+                      'කණ්ඩායම් ක්‍රියා වෙත ආපසු',
+                    ),
+                    onClose: () => context.pop(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    group.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    _text(
+                                      language,
+                                      'Meeting management',
+                                      'கூட்ட மேலாண்மை',
+                                      'රැස්වීම් කළමනාකරණය',
+                                    ),
                                     style: TextStyle(
                                       color: isDark
-                                          ? AppColors.mutedDark
-                                          : AppColors.mutedLight,
+                                          ? AppColors.headingDark
+                                          : AppColors.headingLight,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                              ],
+                                  if (group != null)
+                                    Text(
+                                      group.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.mutedDark
+                                            : AppColors.mutedLight,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                          IconButton.filled(
-                            tooltip: _text(
+                            IconButton.filled(
+                              tooltip: _text(
+                                language,
+                                'Schedule meeting',
+                                'கூட்டத்தைத் திட்டமிடு',
+                                'රැස්වීම සැලසුම් කරන්න',
+                              ),
+                              onPressed: () => _editMeeting(language, members),
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        if (meetings.isEmpty)
+                          _MeetingEmptyCard(
+                            isDark: isDark,
+                            title: _text(
+                              language,
+                              'No scheduled meetings',
+                              'திட்டமிடப்பட்ட கூட்டங்கள் இல்லை',
+                              'සැලසුම් කළ රැස්වීම් නැත',
+                            ),
+                            message: _text(
+                              language,
+                              'Schedule a meeting and invite participants from this group.',
+                              'இந்தக் குழுவிலிருந்து பங்கேற்பாளர்களை அழைத்து கூட்டத்தைத் திட்டமிடுங்கள்.',
+                              'මෙම කණ්ඩායමේ සහභාගිවන්නන්ට ආරාධනා කර රැස්වීමක් සැලසුම් කරන්න.',
+                            ),
+                            actionLabel: _text(
                               language,
                               'Schedule meeting',
                               'கூட்டத்தைத் திட்டமிடு',
                               'රැස්වීම සැලසුම් කරන්න',
                             ),
-                            onPressed: () => _editMeeting(language, members),
-                            icon: const Icon(Icons.add),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      if (meetings.isEmpty)
-                        _MeetingEmptyCard(
-                          isDark: isDark,
-                          title: _text(
-                            language,
-                            'No scheduled meetings',
-                            'திட்டமிடப்பட்ட கூட்டங்கள் இல்லை',
-                            'සැලසුම් කළ රැස්වීම් නැත',
-                          ),
-                          message: _text(
-                            language,
-                            'Schedule a meeting and invite participants from this group.',
-                            'இந்தக் குழுவிலிருந்து பங்கேற்பாளர்களை அழைத்து கூட்டத்தைத் திட்டமிடுங்கள்.',
-                            'මෙම කණ්ඩායමේ සහභාගිවන්නන්ට ආරාධනා කර රැස්වීමක් සැලසුම් කරන්න.',
-                          ),
-                          actionLabel: _text(
-                            language,
-                            'Schedule meeting',
-                            'கூட்டத்தைத் திட்டமிடு',
-                            'රැස්වීම සැලසුම් කරන්න',
-                          ),
-                          onAction: () => _editMeeting(language, members),
-                        )
-                      else
-                        for (final meeting in meetings)
-                          _MeetingCard(
-                            meeting: meeting,
-                            language: language,
-                            isDark: isDark,
-                            text: _text,
-                            onEdit: () => _editMeeting(
-                              language,
-                              members,
-                              existing: meeting,
+                            onAction: () => _editMeeting(language, members),
+                          )
+                        else
+                          for (final meeting in meetings)
+                            _MeetingCard(
+                              meeting: meeting,
+                              language: language,
+                              isDark: isDark,
+                              text: _text,
+                              onEdit: () => _editMeeting(
+                                language,
+                                members,
+                                existing: meeting,
+                              ),
+                              onDelete: () =>
+                                  _deleteMeeting(meeting, language),
+                              onOpenLink: () =>
+                                  _openMeetingLink(meeting, language),
                             ),
-                            onDelete: () => _deleteMeeting(meeting, language),
-                            onOpenLink: () =>
-                                _openMeetingLink(meeting, language),
-                          ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                GroupActivityNavigation(
-                  groupId: widget.groupId,
-                  currentAction: GroupActivityAction.scheduleMeeting,
                 ),
               ],
             ),

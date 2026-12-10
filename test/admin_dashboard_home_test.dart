@@ -16,8 +16,10 @@ import 'package:invetory_system/admin/features/groups/screens/group_detail_scree
 import 'package:invetory_system/admin/features/groups/screens/group_form_screen.dart';
 import 'package:invetory_system/admin/features/groups/screens/group_meetings_screen.dart';
 import 'package:invetory_system/admin/features/groups/screens/group_quiz_screen.dart';
+import 'package:invetory_system/admin/features/groups/screens/groups_screen.dart';
 import 'package:invetory_system/admin/features/library/screens/library_screen.dart';
 import 'package:invetory_system/admin/features/groups/widgets/group_action_panel.dart';
+import 'package:invetory_system/admin/features/groups/widgets/group_activity_navigation.dart';
 import 'package:invetory_system/admin/models/app_models.dart';
 
 void main() {
@@ -38,7 +40,7 @@ void main() {
       name: 'Mathematics',
       code: 'MATH10',
       description: '',
-      memberCount: 12,
+      memberCount: 42,
       schedule: 'Monday',
       createdAt: now,
       customFields: const {'grade': 'Grade 10', 'SUBJECT': 'Algebra'},
@@ -49,7 +51,7 @@ void main() {
         name: 'Science',
         code: 'SCI10',
         description: '',
-        memberCount: 8,
+        memberCount: 68,
         schedule: 'Tuesday',
         createdAt: now,
       ),
@@ -58,7 +60,7 @@ void main() {
         name: 'Computing',
         code: 'COMP10',
         description: '',
-        memberCount: 5,
+        memberCount: 35,
         schedule: 'Wednesday',
         createdAt: now,
       ),
@@ -69,6 +71,49 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storage),
           groupsProvider.overrideWith((ref) => [group, ...otherGroups]),
+          membersProvider.overrideWith(
+            (ref) => const [
+              MemberModel(
+                id: 'math-one',
+                name: 'Math One',
+                initial: 'M',
+                email: '',
+                phone: '',
+                groupName: 'Mathematics',
+                status: 'Active',
+                groupId: 'dashboard-group',
+              ),
+              MemberModel(
+                id: 'math-two',
+                name: 'Math Two',
+                initial: 'M',
+                email: '',
+                phone: '',
+                groupName: 'Mathematics',
+                status: 'Active',
+                groupIds: ['dashboard-group'],
+              ),
+              MemberModel(
+                id: 'science-one',
+                name: 'Science One',
+                initial: 'S',
+                email: '',
+                phone: '',
+                groupName: 'Science',
+                status: 'Active',
+              ),
+              MemberModel(
+                id: 'computing-one',
+                name: 'Computing One',
+                initial: 'C',
+                email: '',
+                phone: '',
+                groupName: 'Computing',
+                status: 'Active',
+                groupId: 'dashboard-computing',
+              ),
+            ],
+          ),
         ],
         child: const MaterialApp(home: Scaffold(body: DashboardScreen())),
       ),
@@ -127,7 +172,7 @@ void main() {
     expect(find.textContaining('Member portal slug:'), findsNothing);
     expect(find.text('Grade 10'), findsOneWidget);
     expect(find.text('Algebra'), findsOneWidget);
-    expect(find.text('12 members'), findsOneWidget);
+    expect(find.text('2 members'), findsOneWidget);
     final groupActionIcon = tester.widget<Icon>(
       find.byKey(const ValueKey('dashboard-group-action-icon-dashboard-group')),
     );
@@ -141,8 +186,7 @@ void main() {
     );
     expect(groupImageButton.onPressed, isNotNull);
     expect(find.text('Science'), findsOneWidget);
-    expect(find.text('8 members'), findsOneWidget);
-    expect(find.text('5 members'), findsOneWidget);
+    expect(find.text('1 members'), findsNWidgets(2));
     expect(find.text('Add group'), findsOneWidget);
     final firstGroup = tester.getRect(
       find.byKey(const ValueKey('dashboard-group-card-dashboard-group')),
@@ -209,7 +253,7 @@ void main() {
   });
 
   testWidgets('group subject text is white in dark mode', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'airotech_theme': 'dark'});
     final storage = await StorageService.init();
     final group = GroupModel(
       id: 'dark-dashboard-group',
@@ -238,6 +282,40 @@ void main() {
 
     final subjectText = tester.widget<Text>(find.text('Algebra'));
     expect(subjectText.style?.color, ThemeData.dark().colorScheme.onSurface);
+    final pinIcon = tester.widget<Icon>(find.byIcon(Icons.push_pin));
+    expect(pinIcon.color, Colors.white);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('group list uses actual member count instead of stored count', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final group = GroupModel(
+      id: 'grp_01',
+      name: 'Advanced Mathematics Cohort 2026',
+      code: 'MATH10',
+      description: '',
+      memberCount: 42,
+      schedule: 'Monday',
+      createdAt: DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          groupsProvider.overrideWith((ref) => [group]),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: GroupsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 Members'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -416,16 +494,29 @@ void main() {
     final background = tester.widget<ColoredBox>(
       find.byKey(const ValueKey('group-actions-background')),
     );
-    final actionTile = tester.widget<ExpansionTile>(
-      find.byType(ExpansionTile).first,
+    final actionTile = tester.widget<Material>(
+      find.byKey(const ValueKey('group-action-tile-uploadFile')),
     );
-    final title = tester.widget<Text>(find.text('Activities'));
     final actionLabel = tester.widget<Text>(find.text('Upload file'));
 
     expect(background.color, AppColors.bgDark);
-    expect(actionTile.backgroundColor, AppColors.surfaceDark);
-    expect(title.style?.color, ThemeData.dark().colorScheme.onSurface);
+    expect(actionTile.color, AppColors.surfaceDark);
     expect(actionLabel.style?.color, ThemeData.dark().colorScheme.onSurface);
+    final expectedIcons = {
+      'uploadFile': Icons.folder_outlined,
+      'addMembers': Icons.person_add_alt_1_outlined,
+      'createQuiz': Icons.quiz_outlined,
+      'scheduleMeeting': Icons.video_call_outlined,
+      'classSchedule': Icons.schedule_outlined,
+    };
+    for (final entry in expectedIcons.entries) {
+      final tile = find.byKey(ValueKey('group-action-tile-${entry.key}'));
+      final leadingIcon = tester.widget<Icon>(
+        find.descendant(of: tile, matching: find.byType(Icon)).first,
+      );
+      expect(leadingIcon.icon, entry.value);
+    }
+    expect(find.byType(ExpansionTile), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -437,6 +528,7 @@ void main() {
         theme: ThemeData.dark(),
         home: Scaffold(
           body: GroupActionPanel(
+            icon: Icons.person_add_alt_1_outlined,
             label: 'Add members',
             closeTooltip: 'Back',
             onClose: () {},
@@ -450,9 +542,152 @@ void main() {
       find.byKey(const ValueKey('group-action-panel-surface-Add members')),
     );
     final label = tester.widget<Text>(find.text('Add members'));
+    final panelIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(
+          const ValueKey('group-action-panel-surface-Add members'),
+        ),
+        matching: find.byType(Icon),
+      ).first,
+    );
 
     expect(panel.color, AppColors.surfaceDark);
     expect(label.style?.color, AppColors.inkDark);
+    expect(panelIcon.icon, Icons.person_add_alt_1_outlined);
+  });
+
+  testWidgets('group activity navigation preserves the action order', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GroupActivityNavigation(
+            groupId: 'group-1',
+            currentAction: GroupActivityAction.classSchedule,
+            currentContent: const SizedBox(
+              key: ValueKey('active-group-action-content'),
+              height: 40,
+              child: Text('Class Schedule content'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final expectedIcons = {
+      'Upload file': Icons.folder_outlined,
+      'Schedule Meeting': Icons.video_call_outlined,
+      'Create Quiz': Icons.quiz_outlined,
+      'Add members': Icons.person_add_alt_1_outlined,
+    };
+    for (final entry in expectedIcons.entries) {
+      final tileFinder = find.byKey(
+        ValueKey('group-action-tile-${entry.key}'),
+      );
+      final tile = tester.widget<Material>(tileFinder);
+      expect(tile.color, const Color(0xFFF1F5F9));
+      expect(
+        tile.shape,
+        isA<RoundedRectangleBorder>().having(
+          (shape) => shape.side.color,
+          'border color',
+          const Color(0xFFE2E8F0),
+        ),
+      );
+      final icons = find.descendant(
+        of: tileFinder,
+        matching: find.byType(Icon),
+      );
+      expect(tester.widget<Icon>(icons.first).icon, entry.value);
+      expect(
+        tester.widget<Icon>(icons.last).icon,
+        Icons.chevron_right_rounded,
+      );
+    }
+
+    final uploadTileTop = tester
+        .getTopLeft(find.byKey(const ValueKey('group-action-tile-Upload file')))
+        .dy;
+    final activeContentTop = tester
+        .getTopLeft(find.byKey(const ValueKey('active-group-action-content')))
+        .dy;
+    final quizTileTop = tester
+        .getTopLeft(find.byKey(const ValueKey('group-action-tile-Create Quiz')))
+        .dy;
+    final meetingTileTop = tester
+        .getTopLeft(
+          find.byKey(const ValueKey('group-action-tile-Schedule Meeting')),
+        )
+        .dy;
+    final addMemberTileTop = tester
+        .getTopLeft(find.byKey(const ValueKey('group-action-tile-Add members')))
+        .dy;
+    expect(uploadTileTop, lessThan(activeContentTop));
+    expect(activeContentTop, lessThan(meetingTileTop));
+    expect(meetingTileTop, lessThan(quizTileTop));
+    expect(quizTileTop, lessThan(addMemberTileTop));
+  });
+
+  testWidgets('class schedule can be created from its screen', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final group = GroupModel(
+      id: 'schedule-group',
+      name: 'Mathematics',
+      code: 'MATH10',
+      description: '',
+      memberCount: 0,
+      schedule: '',
+      createdAt: DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          groupsProvider.overrideWith((ref) => [group]),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: GroupClassScheduleScreen(groupId: 'schedule-group'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final createButton = find.byKey(const ValueKey('class-schedule-edit'));
+    expect(find.text('No classes scheduled yet'), findsOneWidget);
+    expect(find.text('Schedule class'), findsOneWidget);
+    await tester.ensureVisible(createButton);
+    await tester.tap(createButton);
+    await tester.pumpAndSettle();
+
+    final dateButton = find.byKey(const ValueKey('class-schedule-date'));
+    final timeButton = find.byKey(const ValueKey('class-schedule-time'));
+    expect(dateButton, findsOneWidget);
+    expect(timeButton, findsOneWidget);
+    await tester.tap(dateButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(CalendarDatePicker), findsOneWidget);
+    Navigator.of(tester.element(find.byType(CalendarDatePicker))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(timeButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    Navigator.of(tester.element(find.byType(TimePickerDialog))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final savedSchedule = ProviderScope.containerOf(
+      tester.element(find.byType(GroupClassScheduleScreen)),
+    ).read(groupsProvider).single.schedule;
+    expect(DateTime.tryParse(savedSchedule), isNotNull);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('library upload toolbar uses dark surfaces in dark mode', (
@@ -484,310 +719,314 @@ void main() {
     final viewToggle = tester.widget<ToggleButtons>(
       find.byType(ToggleButtons).first,
     );
+    final uploadButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('library-upload-file')),
+    );
 
     expect(toolbar.color, AppColors.surfaceDark);
     expect(uploadLabel.style?.color, AppColors.inkDark);
     expect(viewToggle.fillColor, AppColors.cardDark);
+    expect(
+      uploadButton.style?.foregroundColor?.resolve({}),
+      Colors.white,
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'admin group activities expand inline and open management pages',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      tester.view.physicalSize = const Size(329, 755);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('admin group activities open their management pages', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(329, 755);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      final preferences = await SharedPreferences.getInstance();
-      final storage = StorageService(preferences);
-      final router = GoRouter(
-        initialLocation: '/app',
-        routes: [
-          ShellRoute(
-            builder: (context, state, child) => Scaffold(body: child),
-            routes: [
-              GoRoute(
-                path: '/app',
-                builder: (context, state) => const DashboardScreen(),
+    final preferences = await SharedPreferences.getInstance();
+    final storage = StorageService(preferences);
+    final router = GoRouter(
+      initialLocation: '/app',
+      routes: [
+        ShellRoute(
+          builder: (context, state, child) => Scaffold(body: child),
+          routes: [
+            GoRoute(
+              path: '/app',
+              builder: (context, state) => const DashboardScreen(),
+            ),
+            GoRoute(
+              path: '/app/members',
+              builder: (context, state) => const Scaffold(
+                body: Center(child: Text('Members directory')),
               ),
-              GoRoute(
-                path: '/app/members',
-                builder: (context, state) => const Scaffold(
-                  body: Center(child: Text('Members directory')),
+            ),
+            GoRoute(
+              path: '/app/groups/:groupId',
+              builder: (context, state) =>
+                  GroupActionsScreen(groupId: state.pathParameters['groupId']!),
+              routes: [
+                GoRoute(
+                  path: 'manage',
+                  builder: (context, state) => GroupDetailScreen(
+                    groupId: state.pathParameters['groupId']!,
+                  ),
                 ),
+                GoRoute(
+                  path: 'quizzes',
+                  builder: (context, state) => GroupQuizScreen(
+                    groupId: state.pathParameters['groupId']!,
+                  ),
+                ),
+                GoRoute(
+                  path: 'meetings',
+                  builder: (context, state) => GroupMeetingsScreen(
+                    groupId: state.pathParameters['groupId']!,
+                  ),
+                ),
+                GoRoute(
+                  path: 'schedule',
+                  builder: (context, state) => GroupClassScheduleScreen(
+                    groupId: state.pathParameters['groupId']!,
+                  ),
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/app/library',
+              builder: (context, state) => LibraryScreen(
+                returnToGroupActionsOnClose:
+                    state.extra == LibraryScreen.groupActionsSource,
+                groupId: state.uri.queryParameters['groupId'],
               ),
-              GoRoute(
-                path: '/app/groups/:groupId',
-                builder: (context, state) => GroupActionsScreen(
-                  groupId: state.pathParameters['groupId']!,
-                ),
-                routes: [
-                  GoRoute(
-                    path: 'manage',
-                    builder: (context, state) => GroupDetailScreen(
-                      groupId: state.pathParameters['groupId']!,
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'quizzes',
-                    builder: (context, state) => GroupQuizScreen(
-                      groupId: state.pathParameters['groupId']!,
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'meetings',
-                    builder: (context, state) => GroupMeetingsScreen(
-                      groupId: state.pathParameters['groupId']!,
-                    ),
-                  ),
-                  GoRoute(
-                    path: 'schedule',
-                    builder: (context, state) => GroupClassScheduleScreen(
-                      groupId: state.pathParameters['groupId']!,
-                    ),
-                  ),
-                ],
-              ),
-              GoRoute(
-                path: '/app/library',
-                builder: (context, state) => LibraryScreen(
-                  returnToGroupActionsOnClose:
-                      state.extra == LibraryScreen.groupActionsSource,
-                  groupId: state.uri.queryParameters['groupId'],
-                ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          groupsProvider.overrideWith(
+            (ref) => [
+              GroupModel(
+                id: 'grp_01',
+                name: 'Maths class',
+                code: 'MATH10',
+                description: '',
+                memberCount: 0,
+                schedule: 'Monday',
+                createdAt: DateTime.now(),
+                customFields: const {'SUBJECT': 'Algebra', 'grade': 'Grade 10'},
               ),
             ],
           ),
         ],
-      );
-      addTearDown(router.dispose);
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            storageServiceProvider.overrideWithValue(storage),
-            groupsProvider.overrideWith(
-              (ref) => [
-                GroupModel(
-                  id: 'grp_01',
-                  name: 'Maths class',
-                  code: 'MATH10',
-                  description: '',
-                  memberCount: 0,
-                  schedule: 'Monday',
-                  createdAt: DateTime.now(),
-                  customFields: const {
-                    'SUBJECT': 'Algebra',
-                    'grade': 'Grade 10',
-                  },
-                ),
-              ],
-            ),
-          ],
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('dashboard-add-group-card')));
+    await tester.pumpAndSettle();
+    expect(find.text('Create group'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-close')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-name')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-grade')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('dashboard-create-group-description')),
+      findsOneWidget,
+    );
 
-      await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('dashboard-add-group-card')));
-      await tester.pumpAndSettle();
-      expect(find.text('Create group'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('dashboard-create-group-close')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('dashboard-create-group-name')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('dashboard-create-group-grade')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('dashboard-create-group-description')),
-        findsOneWidget,
-      );
+    await tester.enterText(
+      find.byKey(const ValueKey('dashboard-create-group-name')),
+      'Robotics Lab',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('dashboard-create-group-grade')),
+      'Grade 8',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('dashboard-create-group-description')),
+      'Weekly robotics practice',
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('dashboard-create-group-submit')),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.enterText(
-        find.byKey(const ValueKey('dashboard-create-group-name')),
-        'Robotics Lab',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('dashboard-create-group-grade')),
-        'Grade 8',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('dashboard-create-group-description')),
-        'Weekly robotics practice',
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('dashboard-create-group-submit')),
-      );
-      await tester.pumpAndSettle();
+    expect(find.text('Robotics Lab'), findsOneWidget);
+    expect(find.text('Grade 8'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboard-add-group-card')),
+      findsOneWidget,
+    );
+    final groups = ProviderScope.containerOf(
+      tester.element(find.text('Robotics Lab')),
+      listen: false,
+    ).read(groupsProvider);
+    final createdGroup = groups.singleWhere(
+      (group) => group.name == 'Robotics Lab',
+    );
+    expect(createdGroup.description, 'Weekly robotics practice');
+    expect(createdGroup.customFields['Grade'], 'Grade 8');
 
-      expect(find.text('Robotics Lab'), findsOneWidget);
-      expect(find.text('Grade 8'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('dashboard-add-group-card')),
-        findsOneWidget,
-      );
-      final groups = ProviderScope.containerOf(
-        tester.element(find.text('Robotics Lab')),
-        listen: false,
-      ).read(groupsProvider);
-      final createdGroup = groups.singleWhere(
-        (group) => group.name == 'Robotics Lab',
-      );
-      expect(createdGroup.description, 'Weekly robotics practice');
-      expect(createdGroup.customFields['Grade'], 'Grade 8');
+    router.go('/app');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('dashboard-group-card-grp_01')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('group-activities-summary')),
+      findsOneWidget,
+    );
+    expect(find.text('Algebra'), findsOneWidget);
+    expect(find.text('Grade: Grade 10'), findsOneWidget);
+    expect(find.text('Maths class'), findsNothing);
+    expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+    expect(find.text('Upload file'), findsOneWidget);
+    expect(find.text('Add members'), findsOneWidget);
+    expect(find.text('Create Quiz'), findsOneWidget);
+    expect(find.text('Schedule Meeting'), findsOneWidget);
+    expect(find.text('Class Schedule'), findsOneWidget);
+    expect(find.text('Join link'), findsNothing);
+    expect(find.byType(ExpansionTile), findsNothing);
 
-      router.go('/app');
-      await tester.pumpAndSettle();
-      await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('dashboard-group-card-grp_01')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Activities'), findsOneWidget);
-      expect(find.text('Algebra'), findsOneWidget);
-      expect(find.text('Grade: Grade 10'), findsOneWidget);
-      expect(find.text('Maths class'), findsNothing);
-      expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
-      expect(find.text('Upload file'), findsOneWidget);
-      expect(find.text('Add members'), findsOneWidget);
-      expect(find.text('Create Quiz'), findsOneWidget);
-      expect(find.text('Schedule Meeting'), findsOneWidget);
-      expect(find.text('Class Schedule'), findsOneWidget);
-      expect(find.text('Join link'), findsNothing);
+    await tester.tap(find.text('Class Schedule'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupClassScheduleScreen), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('group-class-schedule-card')),
+      findsOneWidget,
+    );
+    expect(find.text('Monday'), findsOneWidget);
 
-      await tester.tap(find.text('Class Schedule'));
-      await tester.pumpAndSettle();
-      expect(find.text('Monday'), findsOneWidget);
-      expect(find.text('Class Schedule'), findsOneWidget);
-      await tester.ensureVisible(find.text('Add members'));
-      await tester.tap(find.text('Add members'));
-      await tester.pumpAndSettle();
-      expect(find.text('Kavindu Perera'), findsOneWidget);
-      expect(find.text('Manage members'), findsOneWidget);
-      expect(find.text('Add member'), findsNothing);
-      expect(find.text('Upload file'), findsOneWidget);
-      expect(find.text('Create Quiz'), findsOneWidget);
-      expect(find.text('Schedule Meeting'), findsOneWidget);
-      expect(find.text('Class Schedule'), findsOneWidget);
-      expect(find.text('Monday'), findsOneWidget);
+    router.go('/app/groups/grp_01');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add members'));
+    await tester.tap(find.text('Add members'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupDetailScreen), findsOneWidget);
+    expect(find.text('Join link'), findsOneWidget);
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Add member'), findsOneWidget);
+    expect(find.text('Manage members'), findsNothing);
 
-      await tester.tap(find.text('Manage members'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add member'), findsOneWidget);
+    router.go('/app/groups/grp_01');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create Quiz'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupQuizScreen), findsOneWidget);
+    expect(find.text('Quiz management'), findsOneWidget);
+    expect(find.text('Manage quizzes'), findsNothing);
 
-      router.go('/app/groups/grp_01');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Create Quiz'));
-      await tester.pumpAndSettle();
-      expect(find.text('No quizzes yet.'), findsOneWidget);
-      expect(find.text('Manage quizzes'), findsOneWidget);
-      expect(find.text('Create Quiz'), findsOneWidget);
-      await tester.tap(find.text('Manage quizzes'));
-      await tester.pumpAndSettle();
-      expect(find.text('Quiz management'), findsOneWidget);
+    router.go('/app/groups/grp_01');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Schedule Meeting'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupMeetingsScreen), findsOneWidget);
+    expect(find.text('Meeting management'), findsOneWidget);
+    expect(find.text('Manage meetings'), findsNothing);
 
-      router.go('/app/groups/grp_01');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Schedule Meeting'));
-      await tester.pumpAndSettle();
-      expect(find.text('No scheduled meetings.'), findsOneWidget);
-      expect(find.text('Manage meetings'), findsOneWidget);
-      expect(find.text('Schedule Meeting'), findsOneWidget);
+    router.go('/app');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('dashboard-group-card-grp_01')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload file'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    expect(find.text('Open file manager'), findsNothing);
+    expect(find.text('From'), findsOneWidget);
+    expect(find.text('To'), findsOneWidget);
+    final uploadToolbarFinder = find.byKey(
+      const ValueKey('library-upload-toolbar'),
+    );
+    final uploadToolbar = tester.widget<Material>(uploadToolbarFinder);
+    final uploadToolbarIcon = tester.widget<Icon>(
+      find.descendant(
+        of: uploadToolbarFinder,
+        matching: find.byType(Icon),
+      ).first,
+    );
+    expect(uploadToolbar.color, const Color(0xFFF1F5F9));
+    expect(uploadToolbarIcon.icon, Icons.folder_outlined);
+    final descriptionFinder = find.byKey(const ValueKey('library-description'));
+    final descriptionField = tester.widget<TextField>(descriptionFinder);
+    final descriptionTheme = Theme.of(tester.element(descriptionFinder));
+    expect(
+      descriptionField.decoration?.fillColor,
+      descriptionTheme.colorScheme.surface,
+    );
+    expect(
+      descriptionField.decoration?.enabledBorder,
+      isA<OutlineInputBorder>().having(
+        (border) => border.borderRadius,
+        'border radius',
+        BorderRadius.circular(16),
+      ),
+    );
+    expect(find.byKey(const ValueKey('library-upload-file')), findsOneWidget);
+    expect(find.byTooltip('New folder'), findsOneWidget);
+    expect(find.text('Upload file'), findsNWidgets(2));
+    expect(find.text('AI Prompt Engineering Cheat Sheet.pdf'), findsOneWidget);
+    expect(find.byKey(const ValueKey('library-item-lib_01')), findsOneWidget);
+    expect(find.text('Add members'), findsOneWidget);
+    expect(find.text('Create Quiz'), findsOneWidget);
+    expect(find.text('Schedule Meeting'), findsOneWidget);
+    expect(find.text('Class Schedule'), findsOneWidget);
 
-      router.go('/app');
-      await tester.pumpAndSettle();
-      await tester.drag(find.byType(DashboardScreen), const Offset(0, -500));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('dashboard-group-card-grp_01')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Upload file'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open file manager'));
-      await tester.pumpAndSettle();
-      expect(find.text('From'), findsOneWidget);
-      expect(find.text('To'), findsOneWidget);
-      final descriptionFinder = find.byKey(
-        const ValueKey('library-description'),
-      );
-      final descriptionField = tester.widget<TextField>(descriptionFinder);
-      final descriptionTheme = Theme.of(tester.element(descriptionFinder));
-      expect(
-        descriptionField.decoration?.fillColor,
-        descriptionTheme.colorScheme.surface,
-      );
-      expect(
-        descriptionField.decoration?.enabledBorder,
-        isA<OutlineInputBorder>().having(
-          (border) => border.borderRadius,
-          'border radius',
-          BorderRadius.circular(16),
-        ),
-      );
-      expect(find.byKey(const ValueKey('library-upload-file')), findsOneWidget);
-      expect(find.byTooltip('New folder'), findsOneWidget);
-      expect(find.text('Upload file'), findsNWidgets(2));
-      expect(
-        find.text('AI Prompt Engineering Cheat Sheet.pdf'),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('library-item-lib_01')), findsOneWidget);
-      expect(find.text('Add members'), findsOneWidget);
-      expect(find.text('Create Quiz'), findsOneWidget);
-      expect(find.text('Schedule Meeting'), findsOneWidget);
-      expect(find.text('Class Schedule'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('library-upload-panel-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('library-description')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('group-activities-summary')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Upload file'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('library-description')), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('library-upload-panel-toggle')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('library-description')), findsNothing);
-      expect(find.text('Activities'), findsOneWidget);
-      if (find.text('Open file manager').evaluate().isEmpty) {
-        await tester.tap(find.text('Upload file'));
-        await tester.pumpAndSettle();
-      }
-      await tester.tap(find.text('Open file manager'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('library-description')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('library-description')),
+      'Revision notes',
+    );
+    await tester.tap(find.byKey(const ValueKey('library-upload-file')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('library-upload-filename')),
+      'Revision.pdf',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    final uploadedItem = ProviderScope.containerOf(
+      tester.element(find.byType(LibraryScreen)),
+      listen: false,
+    ).read(libraryItemsProvider).first;
+    expect(uploadedItem.description, 'Revision notes');
 
-      await tester.enterText(
-        find.byKey(const ValueKey('library-description')),
-        'Revision notes',
-      );
-      await tester.tap(find.byKey(const ValueKey('library-upload-file')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('library-upload-filename')),
-        'Revision.pdf',
-      );
-      await tester.tap(find.text('Add'));
-      await tester.pumpAndSettle();
-      final uploadedItem = ProviderScope.containerOf(
-        tester.element(find.byType(LibraryScreen)),
-        listen: false,
-      ).read(libraryItemsProvider).first;
-      expect(uploadedItem.description, 'Revision notes');
+    var viewMode = tester.widget<ToggleButtons>(find.byType(ToggleButtons));
+    expect(viewMode.isSelected, [false, true]);
+    await tester.tap(find.byIcon(AppIcons.grid));
+    await tester.pumpAndSettle();
+    viewMode = tester.widget<ToggleButtons>(find.byType(ToggleButtons));
+    expect(viewMode.isSelected, [true, false]);
 
-      var viewMode = tester.widget<ToggleButtons>(find.byType(ToggleButtons));
-      expect(viewMode.isSelected, [false, true]);
-      await tester.tap(find.byIcon(AppIcons.grid));
-      await tester.pumpAndSettle();
-      viewMode = tester.widget<ToggleButtons>(find.byType(ToggleButtons));
-      expect(viewMode.isSelected, [true, false]);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(tester.takeException(), isNull);
+  });
 }

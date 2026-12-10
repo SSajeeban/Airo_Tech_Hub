@@ -7,14 +7,24 @@ const groupActivityLibrarySource = 'group-actions';
 
 enum GroupActivityAction {
   uploadFile('Upload file'),
-  addMembers('Add members'),
-  createQuiz('Create Quiz'),
+  classSchedule('Class Schedule'),
   scheduleMeeting('Schedule Meeting'),
-  classSchedule('Class Schedule');
+  createQuiz('Create Quiz'),
+  addMembers('Add members');
 
   const GroupActivityAction(this.label);
 
   final String label;
+}
+
+extension GroupActivityActionIcon on GroupActivityAction {
+  IconData get icon => switch (this) {
+    GroupActivityAction.uploadFile => Icons.folder_outlined,
+    GroupActivityAction.addMembers => Icons.person_add_alt_1_outlined,
+    GroupActivityAction.createQuiz => Icons.quiz_outlined,
+    GroupActivityAction.scheduleMeeting => Icons.video_call_outlined,
+    GroupActivityAction.classSchedule => Icons.schedule_outlined,
+  };
 }
 
 void openGroupActivity(
@@ -44,27 +54,29 @@ class GroupActivityNavigation extends StatelessWidget {
     super.key,
     required this.groupId,
     required this.currentAction,
+    this.currentContent,
   });
 
   final String groupId;
   final GroupActivityAction currentAction;
+  final Widget? currentContent;
 
   @override
   Widget build(BuildContext context) {
-    final otherActions = GroupActivityAction.values
-        .where((action) => action != currentAction)
-        .toList();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var index = 0; index < otherActions.length; index++) ...[
-          if (index > 0) const SizedBox(height: 12),
-          GroupActionTile(
-            label: otherActions[index].label,
-            onTap: () =>
-                openGroupActivity(context, groupId, otherActions[index]),
-          ),
+        for (final action in GroupActivityAction.values) ...[
+          if (action != GroupActivityAction.values.first)
+            const SizedBox(height: 12),
+          if (action == currentAction && currentContent != null)
+            currentContent!
+          else if (action != currentAction)
+            GroupActionTile(
+              label: action.label,
+              icon: action.icon,
+              onTap: () => openGroupActivity(context, groupId, action),
+            ),
         ],
       ],
     );

@@ -33,12 +33,7 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
 
   List<MemberModel> _membersFor(GroupModel group, List<MemberModel> members) {
     return members
-        .where(
-          (member) =>
-              member.groupIds.contains(group.id) ||
-              member.groupId == group.id ||
-              (member.groupId == null && member.groupName == group.name),
-        )
+        .where((member) => memberBelongsToGroup(member, group))
         .toList();
   }
 
@@ -412,83 +407,84 @@ class _GroupDetailScreenState extends ConsumerState<GroupDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              GroupActionPanel(
-                label: adminUiText(
-                  currentLang,
-                  english: 'Add members',
-                  tamil: 'உறுப்பினர்களைச் சேர்',
-                  sinhala: 'සාමාජිකයින් එක් කරන්න',
-                ),
-                closeTooltip: adminUiText(
-                  currentLang,
-                  english: 'Back to group actions',
-                  tamil: 'குழு செயல்களுக்குத் திரும்பு',
-                  sinhala: 'කණ්ඩායම් ක්‍රියා වෙත ආපසු',
-                ),
-                onClose: () => context.pop(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _breadcrumb(group, currentLang, colors),
-                    const SizedBox(height: 12),
-                    _joinLinkCard(group, joinLink, currentLang, colors),
-                    const SizedBox(height: 16),
-                    Text(
-                      adminUiText(
-                        currentLang,
-                        english: 'Waiting for approval',
-                        tamil: 'ஒப்புதலுக்காக காத்திருக்கிறது',
-                        sinhala: 'අනුමැතිය සඳහා රැඳී සිටී',
+              GroupActivityNavigation(
+                groupId: widget.groupId,
+                currentAction: GroupActivityAction.addMembers,
+                currentContent: GroupActionPanel(
+                  icon: Icons.person_add_alt_1_outlined,
+                  label: adminUiText(
+                    currentLang,
+                    english: 'Add members',
+                    tamil: 'உறுப்பினர்களைச் சேர்',
+                    sinhala: 'සාමාජිකයින් එක් කරන්න',
+                  ),
+                  closeTooltip: adminUiText(
+                    currentLang,
+                    english: 'Back to group actions',
+                    tamil: 'குழு செயல்களுக்குத் திரும்பு',
+                    sinhala: 'කණ්ඩායම් ක්‍රියා වෙත ආපසු',
+                  ),
+                  onClose: () => context.pop(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _breadcrumb(group, currentLang, colors),
+                      const SizedBox(height: 12),
+                      _joinLinkCard(group, joinLink, currentLang, colors),
+                      const SizedBox(height: 16),
+                      Text(
+                        adminUiText(
+                          currentLang,
+                          english: 'Waiting for approval',
+                          tamil: 'ஒப்புதலுக்காக காத்திருக்கிறது',
+                          sinhala: 'අනුමැතිය සඳහා රැඳී සිටී',
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
                       ),
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 8),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            adminUiText(
+                              currentLang,
+                              english: 'No one is waiting.',
+                              tamil: 'யாரும் காத்திருக்கவில்லை.',
+                              sinhala: 'කිසිවෙකු රැඳී නොසිටී.',
+                            ),
+                            style: TextStyle(color: colors.onSurfaceVariant),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
+                      const SizedBox(height: 12),
+                      _addMemberForm(group, currentLang, colors),
+                      const SizedBox(height: 12),
+                      _membersSection(group, members, currentLang, colors),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => _deleteGroup(group, currentLang),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.danger,
+                          minimumSize: const Size.fromHeight(42),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                        ),
                         child: Text(
                           adminUiText(
                             currentLang,
-                            english: 'No one is waiting.',
-                            tamil: 'யாரும் காத்திருக்கவில்லை.',
-                            sinhala: 'කිසිවෙකු රැඳී නොසිටී.',
+                            english: 'Delete group',
+                            tamil: 'குழுவை நீக்கு',
+                            sinhala: 'කණ්ඩායම මකන්න',
                           ),
-                          style: TextStyle(color: colors.onSurfaceVariant),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    _addMemberForm(group, currentLang, colors),
-                    const SizedBox(height: 12),
-                    _membersSection(group, members, currentLang, colors),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => _deleteGroup(group, currentLang),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.danger,
-                        minimumSize: const Size.fromHeight(42),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                      ),
-                      child: Text(
-                        adminUiText(
-                          currentLang,
-                          english: 'Delete group',
-                          tamil: 'குழுவை நீக்கு',
-                          sinhala: 'කණ්ඩායම මකන්න',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    GroupActivityNavigation(
-                      groupId: widget.groupId,
-                      currentAction: GroupActivityAction.addMembers,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
