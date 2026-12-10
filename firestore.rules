@@ -139,6 +139,10 @@ service cloud.firestore {
     }
     // A teacher manages own notices; only accepted students can read them.
     match /notices/{id} {
+      // notices update: the teacher may pin/edit own notices
+      allow update: if isAdmin()
+          && resource.data.teacherEmail == myEmail()
+          && request.resource.data.teacherEmail == myEmail();
       allow read: if signedIn()
           && (resource.data.teacherEmail == myEmail() || acceptedBy(resource.data.teacherEmail));
       allow create: if isAdmin() && request.resource.data.teacherEmail == myEmail();

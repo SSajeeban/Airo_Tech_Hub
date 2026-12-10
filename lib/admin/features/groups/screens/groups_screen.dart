@@ -101,6 +101,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
   @override
   Widget build(BuildContext context) {
     final groups = ref.watch(groupsProvider);
+    final members = ref.watch(membersProvider);
     final language = ref.watch(languageProvider);
     final colors = Theme.of(context).colorScheme;
     final filtered = groups.where((group) {
@@ -219,7 +220,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                       ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) =>
-                          _groupCard(filtered[index], language, colors),
+                          _groupCard(filtered[index], language, colors, members),
                     );
                   },
                 ),
@@ -228,10 +229,18 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
     );
   }
 
-  Widget _groupCard(GroupModel group, String language, ColorScheme colors) {
+  Widget _groupCard(
+    GroupModel group,
+    String language,
+    ColorScheme colors,
+    List<MemberModel> members,
+  ) {
     final initial = group.name.trim().isEmpty
         ? '?'
         : group.name.trim()[0].toUpperCase();
+    final memberCount = members
+        .where((member) => memberBelongsToGroup(member, group))
+        .length;
     return Card(
       margin: EdgeInsets.zero,
       elevation: 1,
@@ -327,7 +336,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
             ),
             const Spacer(),
             Text(
-              '${group.memberCount} ${adminUiText(language, english: 'Members', tamil: 'உறுப்பினர்கள்', sinhala: 'සාමාජිකයින්')}',
+              '$memberCount ${adminUiText(language, english: 'Members', tamil: 'உறுப்பினர்கள்', sinhala: 'සාමාජිකයින්')}',
               style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
             ),
           ],

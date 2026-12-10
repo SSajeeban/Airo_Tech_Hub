@@ -245,6 +245,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final groups = ref.watch(groupsProvider);
+    final members = ref.watch(membersProvider);
     final meetings = ref.watch(meetingsProvider);
     final notices = ref.watch(noticesProvider);
     final language = ref.watch(languageProvider);
@@ -320,6 +321,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: 18),
             _GroupCards(
               groups: groups,
+              members: members,
               isTamil: isTamil,
               isSinhala: isSinhala,
               onGroupSelected: (group) =>
@@ -403,9 +405,13 @@ class _NoticeBoard extends StatelessWidget {
                     child: Row(
                       children: [
                         if (notice.isPinned)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(right: 6),
-                            child: Icon(Icons.push_pin, size: 14),
+                            child: Icon(
+                              Icons.push_pin,
+                              size: 14,
+                              color: isDark ? Colors.white : null,
+                            ),
                           ),
                         Expanded(
                           child: Text(
@@ -1394,6 +1400,7 @@ class _EventCard extends StatelessWidget {
 class _GroupCards extends StatelessWidget {
   const _GroupCards({
     required this.groups,
+    required this.members,
     required this.isTamil,
     required this.isSinhala,
     required this.onGroupSelected,
@@ -1403,6 +1410,7 @@ class _GroupCards extends StatelessWidget {
   });
 
   final List<GroupModel> groups;
+  final List<MemberModel> members;
   final bool isTamil;
   final bool isSinhala;
   final ValueChanged<GroupModel> onGroupSelected;
@@ -1440,6 +1448,9 @@ class _GroupCards extends StatelessWidget {
                 final group = groups[index];
                 return _GroupCard(
                   group: group,
+                  memberCount: members
+                      .where((member) => memberBelongsToGroup(member, group))
+                      .length,
                   isTamil: isTamil,
                   isSinhala: isSinhala,
                   onTap: () => onGroupSelected(group),
@@ -1688,6 +1699,7 @@ class _AddGroupCard extends StatelessWidget {
 class _GroupCard extends StatefulWidget {
   const _GroupCard({
     required this.group,
+    required this.memberCount,
     required this.isTamil,
     required this.isSinhala,
     required this.onTap,
@@ -1696,6 +1708,7 @@ class _GroupCard extends StatefulWidget {
   });
 
   final GroupModel group;
+  final int memberCount;
   final bool isTamil;
   final bool isSinhala;
   final VoidCallback onTap;
@@ -1995,10 +2008,10 @@ class _GroupCardState extends State<_GroupCard> {
                         const SizedBox(width: 5),
                         Text(
                           widget.isTamil
-                              ? '${group.memberCount} உறுப்பினர்கள்'
+                              ? '${widget.memberCount} உறுப்பினர்கள்'
                               : widget.isSinhala
-                              ? 'සාමාජිකයින් ${group.memberCount}'
-                              : '${group.memberCount} members',
+                              ? 'සාමාජිකයින් ${widget.memberCount}'
+                              : '${widget.memberCount} members',
                           style: TextStyle(
                             color: colors.onSurfaceVariant,
                             fontSize: 10,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
@@ -22,6 +23,7 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
   late DateTime _expiresAt;
   String _selectedAudience = 'All groups';
   String _composeLanguage = 'en';
+  String? _editingNoticeId;
 
   @override
   void initState() {
@@ -90,17 +92,27 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
     final author = session?.user.displayName.trim().isNotEmpty == true
         ? session!.user.displayName
         : 'Administrator';
+    NoticeModel? existingNotice;
+    if (_editingNoticeId != null) {
+      for (final item in ref.read(noticesProvider)) {
+        if (item.id == _editingNoticeId) {
+          existingNotice = item;
+          break;
+        }
+      }
+    }
+
     final notice = NoticeModel(
-      id: 'not_${DateTime.now().millisecondsSinceEpoch}',
+      id: existingNotice?.id ?? 'not_${DateTime.now().millisecondsSinceEpoch}',
       title: _titleFrom(englishText),
       titleTa: _titleFrom(tamilText),
       titleSi: _titleFrom(sinhalaText),
       content: englishText,
       contentTa: tamilText,
       contentSi: sinhalaText,
-      isPinned: false,
-      publishedAt: DateTime.now(),
-      author: author,
+      isPinned: existingNotice?.isPinned ?? false,
+      publishedAt: existingNotice?.publishedAt ?? DateTime.now(),
+      author: existingNotice?.author ?? author,
       audience: _selectedAudience,
       expiresAt: _expiresAt,
     );
@@ -145,32 +157,83 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _confirmDelete(NoticeModel notice, String language) async {
-    final yes = await showDialog<bool>(
+  void _editNotice(NoticeModel notice) {
+    setState(() {
+      _editingNoticeId = notice.id;
+      _englishController.text = notice.content;
+      _tamilController.text = notice.contentTa;
+      _sinhalaController.text = notice.contentSi;
+      _selectedAudience = notice.audience;
+      _expiresAt =
+          notice.expiresAt ?? DateTime.now().add(const Duration(days: 1));
+      _composeLanguage = 'en';
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          adminUiText(
+            ref.read(languageProvider),
+            english: 'Notice loaded for editing.',
+            tamil: 'அறிவிப்பு திருத்துவதற்காக திறக்கப்பட்டது.',
+            sinhala: 'නිවේදනය සංස්කරණය සඳහා විවෘත කරන ලදී.',
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleNoticePin(NoticeModel notice) async {
+    try {
+      await setNoticePinned(notice.id, !notice.isPinned);
+    } catch (e) {
+      debugPrint('Pin notice: $e');
+      if (!mounted) return;
+      _showMessage(
+        adminUiText(
+          ref.read(languageProvider),
+          english: 'Could not update the notice.',
+          tamil: 'அறிவிப்பைப் புதுப்பிக்க முடியவில்லை.',
+          sinhala: 'නිවේදනය යාවත්කාලීන කළ නොහැකි විය.',
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteNotice(NoticeModel notice) async {
+    final language = ref.read(languageProvider);
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
           adminUiText(
             language,
-            english: 'Delete this notice?',
-            tamil: 'இந்த அறிவிப்பை நீக்கவா?',
-            sinhala: 'මෙම නිවේදනය මකන්නද?',
+            english: 'Delete notice?',
+            tamil: 'அறிவிப்பை நீக்கவா?',
+            sinhala: 'නිවේදනය මකා දමන්නද?',
+          ),
+        ),
+        content: Text(
+          adminUiText(
+            language,
+            english: 'This notice will be permanently removed.',
+            tamil: 'இந்த அறிவிப்பு நீக்கப்படும்.',
+            sinhala: 'මෙම නිවේදනය ඉවත් කරනු ලැබේ.',
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
               adminUiText(
                 language,
                 english: 'Cancel',
-                tamil: 'ரத்து செய்',
+                tamil: 'ரத்துசெய்',
                 sinhala: 'අවලංගු කරන්න',
               ),
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(
               adminUiText(
                 language,
@@ -183,7 +246,8 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
         ],
       ),
     );
-    if (yes != true) return;
+    if (confirmed != true || !mounted) return;
+
     try {
       await deleteNotice(notice.id);
     } catch (e) {
@@ -197,6 +261,17 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
           sinhala: 'නිවේදනය මැකිය නොහැකි විය.',
         ),
       );
+      return;
+    }
+    if (!mounted) return;
+
+    if (_editingNoticeId == notice.id) {
+      setState(() {
+        _editingNoticeId = null;
+        _englishController.clear();
+        _tamilController.clear();
+        _sinhalaController.clear();
+      });
     }
   }
 
@@ -225,16 +300,6 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          adminUiText(
-            language,
-            english: 'Notices',
-            tamil: 'அறிவிப்புகள்',
-            sinhala: 'දැනුම්දීම්',
-          ),
-        ),
-      ),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final horizontalPadding = constraints.maxWidth < 420 ? 16.0 : 24.0;
@@ -251,20 +316,31 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      adminUiText(
-                        language,
-                        english: 'Notice board',
-                        tamil: 'அறிவிப்பு பலகை',
-                        sinhala: 'නිවේදන පුවරුව',
-                      ),
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: isDark
-                                ? AppColors.headingDark
-                                : AppColors.headingLight,
-                            fontWeight: FontWeight.w700,
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => context.go('/app'),
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: 'Back',
+                        ),
+                        Expanded(
+                          child: Text(
+                            adminUiText(
+                              language,
+                              english: 'Notice board',
+                              tamil: 'அறிவிப்பு பலகை',
+                              sinhala: 'නිවේදන පුවරුව',
+                            ),
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  color: isDark
+                                      ? AppColors.headingDark
+                                      : AppColors.headingLight,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     _buildComposer(
@@ -352,26 +428,6 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                ),
-                _buildLanguageButton(
-                  label: 'EN',
-                  selected: _composeLanguage == 'en',
-                  isDark: isDark,
-                  onPressed: () => setState(() => _composeLanguage = 'en'),
-                ),
-                const SizedBox(width: 6),
-                _buildLanguageButton(
-                  label: 'த',
-                  selected: _composeLanguage == 'ta',
-                  isDark: isDark,
-                  onPressed: () => setState(() => _composeLanguage = 'ta'),
-                ),
-                const SizedBox(width: 6),
-                _buildLanguageButton(
-                  label: 'සි',
-                  selected: _composeLanguage == 'si',
-                  isDark: isDark,
-                  onPressed: () => setState(() => _composeLanguage = 'si'),
                 ),
               ],
             ),
@@ -497,32 +553,6 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
     );
   }
 
-  Widget _buildLanguageButton({
-    required String label,
-    required bool selected,
-    required bool isDark,
-    required VoidCallback onPressed,
-  }) {
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(0, 38),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        backgroundColor: selected ? AppColors.accent : Colors.transparent,
-        foregroundColor: selected
-            ? Colors.white
-            : (isDark ? AppColors.inkDark : AppColors.inkLight),
-        side: BorderSide(
-          color: selected
-              ? AppColors.accent
-              : (isDark ? AppColors.lineDark : AppColors.lineLight),
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      child: Text(label, style: const TextStyle(fontSize: 13)),
-    );
-  }
-
   Widget _buildFieldLabel(String label, bool isDark) {
     return Text(
       label,
@@ -601,16 +631,60 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
                   DateFormat('dd MMM').format(notice.publishedAt),
                   style: TextStyle(color: muted, fontSize: 12),
                 ),
-                IconButton(
-                  tooltip: adminUiText(
-                    language,
-                    english: 'Delete',
-                    tamil: 'நீக்கு',
-                    sinhala: 'මකන්න',
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.delete_outline, size: 18, color: muted),
-                  onPressed: () => _confirmDelete(notice, language),
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.more_vert, size: 20),
+                  onSelected: (action) {
+                    if (action == 'pin') {
+                      _toggleNoticePin(notice);
+                    } else if (action == 'edit') {
+                      _editNotice(notice);
+                    } else if (action == 'delete') {
+                      _deleteNotice(notice);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'pin',
+                      child: Text(
+                        notice.isPinned
+                            ? adminUiText(
+                                language,
+                                english: 'Unpin',
+                                tamil: 'முன்னிலையை நீக்கு',
+                                sinhala: 'ඉහළින් තැබීම ඉවත් කරන්න',
+                              )
+                            : adminUiText(
+                                language,
+                                english: 'Pin',
+                                tamil: 'முன்னிலைப்படுத்து',
+                                sinhala: 'ඉහළින් තබන්න',
+                              ),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Edit',
+                          tamil: 'திருத்து',
+                          sinhala: 'සංස්කරණය',
+                        ),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Delete',
+                          tamil: 'நீக்கு',
+                          sinhala: 'මකන්න',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

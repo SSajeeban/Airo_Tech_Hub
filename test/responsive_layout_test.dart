@@ -6,7 +6,9 @@ import 'package:invetory_system/admin/core/constants/app_colors.dart';
 import 'package:invetory_system/admin/core/constants/app_icons.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
 import 'package:invetory_system/admin/core/services/storage_service.dart';
+import 'package:invetory_system/admin/features/groups/screens/group_actions_screen.dart';
 import 'package:invetory_system/admin/features/shell/main_shell.dart';
+import 'package:invetory_system/admin/models/app_models.dart';
 import 'package:invetory_system/attendance_screen.dart';
 import 'package:invetory_system/home_shell.dart';
 import 'package:invetory_system/mock_data.dart';
@@ -207,6 +209,118 @@ void main() {
     expect(find.byIcon(Icons.radio_button_checked_outlined), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'group activities replace the admin toolbar and provide back navigation',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final storage = StorageService(preferences);
+      final group = GroupModel(
+        id: 'toolbar-group',
+        name: 'Toolbar group',
+        code: 'TOOLBAR',
+        description: '',
+        memberCount: 0,
+        schedule: '',
+        createdAt: DateTime.now(),
+      );
+      final router = GoRouter(
+        initialLocation: '/app',
+        routes: [
+          ShellRoute(
+            builder: (context, state, child) => MainShell(child: child),
+            routes: [
+              GoRoute(
+                path: '/app',
+                builder: (context, state) => Scaffold(
+                  body: Center(
+                    child: TextButton(
+                      onPressed: () =>
+                          context.push('/app/groups/toolbar-group'),
+                      child: const Text('Open group'),
+                    ),
+                  ),
+                ),
+              ),
+              GoRoute(
+                path: '/app/groups/:groupId',
+                builder: (context, state) => GroupActionsScreen(
+                  groupId: state.pathParameters['groupId']!,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      _setViewport(tester, const Size(393, 851));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            groupsProvider.overrideWith((ref) => [group]),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open group'));
+      await tester.pumpAndSettle();
+
+      final appBar = tester.widget<AppBar>(find.byType(AppBar));
+      expect(appBar.backgroundColor, Colors.white);
+      expect(find.text('Daily Activities'), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-actions-back')), findsOneWidget);
+      final title = tester.widget<Text>(find.text('Daily Activities'));
+      expect(title.style?.color, AppColors.inkLight);
+      final backIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const ValueKey('group-actions-back')),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(backIcon.color, AppColors.inkLight);
+      expect(find.byTooltip('Notifications'), findsNothing);
+      expect(find.byTooltip('Profile menu'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            groupsProvider.overrideWith((ref) => [group]),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: ThemeData.dark(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final darkAppBar = tester.widget<AppBar>(find.byType(AppBar));
+      final darkTitle = tester.widget<Text>(find.text('Daily Activities'));
+      final darkBackIcon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const ValueKey('group-actions-back')),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(darkAppBar.backgroundColor, AppColors.inkLight);
+      expect(darkTitle.style?.color, Colors.white);
+      expect(darkBackIcon.color, Colors.white);
+
+      await tester.tap(find.byKey(const ValueKey('group-actions-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('Open group'), findsOneWidget);
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('member navigation and toolbar fit common viewport sizes', (
     tester,

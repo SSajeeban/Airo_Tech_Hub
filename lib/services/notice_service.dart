@@ -41,6 +41,10 @@ Future<void> saveNotice(NoticeModel n) async {
 
 Future<void> deleteNotice(String id) => _notices.doc(id).delete();
 
+/// Pins or unpins one notice.
+Future<void> setNoticePinned(String id, bool pinned) =>
+    _notices.doc(id).update({'isPinned': pinned});
+
 /// Live notices of one teacher that have not expired.
 Stream<List<NoticeModel>> watchTeacherNotices(String teacherEmail) {
   return _notices
@@ -52,7 +56,10 @@ Stream<List<NoticeModel>> watchTeacherNotices(String teacherEmail) {
             for (final d in snap.docs)
               NoticeModel.fromJson({...d.data(), 'id': d.id}),
           ].where((n) => n.expiresAt?.isAfter(now) ?? true).toList()
-          ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+          ..sort((a, b) {
+            if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+            return b.publishedAt.compareTo(a.publishedAt);
+          });
       });
 }
 
