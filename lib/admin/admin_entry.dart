@@ -8,6 +8,8 @@ import 'core/services/storage_service.dart';
 import 'core/theme/app_theme.dart';
 import 'models/user_session.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/demo_phone_auth_service.dart';
 
 void main() {
   runApp(const AdminEntry());
@@ -34,7 +36,10 @@ class _AdminEntryState extends State<AdminEntry> {
         // Role could not be checked, so no admin session.
       }
     }
-    if (!isAdmin) await storage.clearSession();
+    final demoPrefs = await SharedPreferences.getInstance();
+    final demoPhone = demoPrefs.getString('signed_in_admin_phone');
+    final demoAdmin = user == null && DemoPhoneAuthService.enabled && demoPhone != null && DemoPhoneAuthService.roleFor(demoPhone) == DemoPhoneRole.admin;
+    if (!isAdmin && !demoAdmin) await storage.clearSession();
     if (user != null && isAdmin) {
       final email = user.email ?? "";
       await storage.saveSession(
@@ -48,6 +53,9 @@ class _AdminEntryState extends State<AdminEntry> {
           ),
         ),
       );
+    }
+    if (demoAdmin) {
+      await storage.saveSession(const UserSession(token: 'demo_phone_session', user: UserProfile(id: 'demo_admin', email: 'demo-admin@example.invalid', displayName: 'Demo Admin', role: UserRole.subscriber)));
     }
     return storage;
   }

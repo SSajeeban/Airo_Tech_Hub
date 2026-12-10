@@ -2,6 +2,7 @@ import '../../../services/demo_phone_auth_service.dart';
 import '../../../app_settings.dart';
 import '../../../services/notice_service.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -180,6 +181,8 @@ class SessionNotifier extends StateNotifier<UserSession?> {
 
   Future<void> logout() async {
     if (DemoPhoneAuthService.enabled && state?.token == 'demo_phone_session') {
+      await _storage.clearSession();
+      await (await SharedPreferences.getInstance()).remove('signed_in_admin_phone');
       state = null;
       return;
     }

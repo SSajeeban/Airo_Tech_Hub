@@ -8,6 +8,7 @@ import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'services/auth_service.dart' as auth;
+import 'services/demo_phone_auth_service.dart';
 import 'services/member_service.dart';
 
 import 'app_settings.dart';
@@ -33,6 +34,13 @@ Future<void> main() async {
           auth.UserRole.member) {
         member = await loadMember(email);
       }
+    } catch (_) {}
+  }
+  if (email == null && DemoPhoneAuthService.enabled) {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedPhone = prefs.getString('signed_in_phone');
+      if (savedPhone != null) member = DemoPhoneAuthService.findMember(savedPhone);
     } catch (_) {}
   }
   var showOnboarding = false;

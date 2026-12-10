@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/localization/admin_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -302,6 +303,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         throw StateError('Member not found');
       }
 
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('signed_in_phone', DemoPhoneAuthService.normalizePhone(phone));
       if (!mounted) return;
 
       Navigator.of(context, rootNavigator: true).pushReplacement(
@@ -312,6 +315,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     if (role == DemoPhoneRole.admin) {
       ref.read(sessionProvider.notifier).startDemoAdminSession(phone, otp);
+      final adminPrefs = await SharedPreferences.getInstance();
+      await adminPrefs.setString('signed_in_admin_phone', DemoPhoneAuthService.normalizePhone(phone));
 
       if (mounted) {
         context.go('/app');
