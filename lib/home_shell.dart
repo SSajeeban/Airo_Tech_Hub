@@ -6,6 +6,7 @@ import 'services/local_chat_notification_adapter.dart';
 import 'mock_chat_store.dart';
 import 'member_chat_contact.dart';
 import 'chat_bell.dart';
+import 'glass_nav_bar.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -785,64 +786,30 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        bottomNavigationBar: NavigationBarTheme(
-          data: NavigationBarTheme.of(context).copyWith(
-            labelTextStyle: MediaQuery.sizeOf(context).width < 600
-                ? WidgetStateProperty.resolveWith<TextStyle?>(
-                    (states) => TextStyle(
-                      fontSize: MediaQuery.sizeOf(context).width < 360 ? 9 : 11,
-                      fontWeight: states.contains(WidgetState.selected)
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                    ),
-                  )
-                : NavigationBarTheme.of(context).labelTextStyle,
-          ),
-          child: NavigationBar(
-            selectedIndex: _index,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (i) {
-              if (i == 4) {
-                _showMoreOptions();
-              } else {
-                setState(() => _index = i);
-              }
-            },
-            destinations: [
-              NavigationDestination(
-                icon: Icon(AppIcons.home),
-                selectedIcon: Icon(AppIcons.homeActive),
-                label: _tr('Home'),
-              ),
-              NavigationDestination(
-                icon: Icon(AppIcons.chat),
-                selectedIcon: Icon(AppIcons.chatActive),
-                label: _tr('Chat'),
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.campaign_outlined),
-                selectedIcon: Icon(Icons.campaign),
-                label:
-                    MediaQuery.sizeOf(context).width < 600 &&
-                        AppSettings.instance.isTamil
-                    ? 'அறிவிப்பு'
-                    : _tr('Notices'),
-              ),
-              NavigationDestination(
-                icon: Icon(AppIcons.meetings),
-                selectedIcon: Icon(AppIcons.meetingsActive),
-                label:
-                    MediaQuery.sizeOf(context).width < 600 &&
-                        AppSettings.instance.isTamil
-                    ? 'கூட்டம்'
-                    : _tr('Meetings'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.more_horiz),
-                label: _tr('More'),
-              ),
-            ],
-          ),
+        bottomNavigationBar: GlassNavBar(
+          selectedIndex: _index,
+          onTap: (i) {
+            if (i == 4) {
+              _showMoreOptions();
+            } else {
+              setState(() => _index = i);
+            }
+          },
+          items: [
+            GlassNavItem(icon: AppIcons.home, activeIcon: AppIcons.homeActive, label: _tr('Home')),
+            GlassNavItem(icon: AppIcons.chat, activeIcon: AppIcons.chatActive, label: _tr('Chat')),
+            GlassNavItem(
+              icon: Icons.campaign_outlined,
+              activeIcon: Icons.campaign,
+              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'அறிவிப்பு' : _tr('Notices'),
+            ),
+            GlassNavItem(
+              icon: AppIcons.meetings,
+              activeIcon: AppIcons.meetingsActive,
+              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'கூட்டம்' : _tr('Meetings'),
+            ),
+            GlassNavItem(icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: _tr('More')),
+          ],
         ),
       ),
     );

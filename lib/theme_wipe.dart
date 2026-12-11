@@ -43,20 +43,27 @@ Future<void> themeWipe(
   } catch (e) {
     debugPrint('themeWipe failed: $e');
   }
-  change();
-  if (imageFuture == null) return;
+  if (imageFuture == null) {
+    change();
+    return;
+  }
 
   final ui.Image image;
   try {
     image = await imageFuture;
   } catch (e) {
     debugPrint('themeWipe failed: $e');
+    change();
     return;
   }
   if (!overlay.mounted) {
     image.dispose();
+    change();
     return;
   }
+  // Apply the new theme only now, in the same frame the overlay is inserted,
+  // so the new theme is never visible without the old picture on top of it.
+  change();
 
   late OverlayEntry entry;
   entry = OverlayEntry(
