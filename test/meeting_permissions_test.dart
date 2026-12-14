@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:invetory_system/admin/core/providers/app_providers.dart';
 import 'package:invetory_system/admin/core/constants/app_colors.dart';
+import 'package:invetory_system/admin/core/constants/app_icons.dart';
 import 'package:invetory_system/admin/core/services/storage_service.dart';
 import 'package:invetory_system/admin/core/theme/app_theme.dart';
 import 'package:invetory_system/admin/features/dashboard/screens/dashboard_screen.dart';
@@ -87,6 +88,47 @@ void main() {
 
     expect(find.text('Create instant meeting'), findsOneWidget);
   });
+
+  testWidgets(
+    'mobile meeting copy icon is visible and session text truncates',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final storage = await _storageForRole(UserRole.subscriber);
+      final meeting = MeetingModel(
+        id: 'group-scheduled-meeting_${List.filled(80, 'x').join()}',
+        title: 'Maths class',
+        groupName: 'Advanced Mathematics Cohort 2026',
+        scheduledTime: DateTime(2026, 12, 14, 15),
+        durationMinutes: 60,
+        meetingUrl: 'https://meet.jit.si/meeting-test',
+        isLive: false,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            storageServiceProvider.overrideWithValue(storage),
+            meetingsProvider.overrideWith((ref) => [meeting]),
+          ],
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: const MeetingsScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Icon>(find.byIcon(AppIcons.copy)).color,
+        Colors.white,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('dashboard calendar follows dark theme and uses 16px title', (
     tester,

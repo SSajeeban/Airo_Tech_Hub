@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
@@ -38,6 +39,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   _CalendarView _calendarView = _CalendarView.weekly;
   DateTime _currentDate = DateTime.now();
   DateTime _selectedDate = DateTime.now();
+  DateTime _meetingClock = DateTime.now();
+  Timer? _meetingExpiryTimer;
+  DateTime? _scheduledMeetingExpiry;
+
+  @override
+  void dispose() {
+    _meetingExpiryTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleMeetingExpiry(DateTime? expiry, DateTime now) {
+    if (_scheduledMeetingExpiry == expiry &&
+        (_meetingExpiryTimer?.isActive ?? false)) {
+      return;
+    }
+
+    _meetingExpiryTimer?.cancel();
+    _scheduledMeetingExpiry = expiry;
+    if (expiry == null) return;
+
+    final delay = expiry.difference(now) + const Duration(milliseconds: 10);
+    _meetingExpiryTimer = Timer(delay, () {
+      _scheduledMeetingExpiry = null;
+      if (!mounted) return;
+      if (expiry.isAfter(_meetingClock)) _meetingClock = expiry;
+      setState(() {});
+    });
+  }
 
   DateTime _startOfWeek(DateTime date) {
     return DateTime(date.year, date.month, date.day - date.weekday % 7);
@@ -160,15 +189,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _showCreateGroupSheet() async {
+    final themeMode = ref.read(themeModeProvider);
+    final isDark =
+        themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
     final details = await showModalBottomSheet<_NewGroupDetails>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: isDark ? AppColors.cardDark : Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => const _CreateGroupSheet(),
+      builder: (_) => _CreateGroupSheet(isDark: isDark),
     );
     if (details == null || !mounted) return;
 
@@ -256,14 +290,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-    final selectedMeeting = meetings
-        .where(
-          (meeting) =>
-              meeting.scheduledTime.year == _selectedDate.year &&
-              meeting.scheduledTime.month == _selectedDate.month &&
-              meeting.scheduledTime.day == _selectedDate.day,
-        )
-        .firstOrNull;
+    final actualNow = DateTime.now();
+    if (actualNow.isAfter(_meetingClock)) _meetingClock = actualNow;
+    final now = _meetingClock;
+    final meetingsForSelectedDate =
+        meetings
+            .where(
+              (meeting) =>
+                  DateUtils.isSameDay(meeting.scheduledTime, _selectedDate),
+            )
+            .where(
+              (meeting) =>
+                  !DateUtils.isSameDay(_selectedDate, now) ||
+                  meeting.scheduledTime
+                      .add(Duration(minutes: meeting.durationMinutes))
+                      .isAfter(now),
+            )
+            .toList()
+          ..sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
+    final nextMeetingExpiry = DateUtils.isSameDay(_selectedDate, now)
+        ? meetingsForSelectedDate
+              .map(
+                (meeting) => meeting.scheduledTime.add(
+                  Duration(minutes: meeting.durationMinutes),
+                ),
+              )
+              .where((expiry) => expiry.isAfter(now))
+              .fold<DateTime?>(null, (earliest, expiry) {
+                if (earliest == null || expiry.isBefore(earliest)) {
+                  return expiry;
+                }
+                return earliest;
+              })
+        : null;
+    _scheduleMeetingExpiry(nextMeetingExpiry, now);
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 720;
@@ -286,7 +346,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           onToday: _onToday,
         );
         final eventPanel = _EventCard(
-          meeting: selectedMeeting,
+          meetings: meetingsForSelectedDate,
           groups: groups,
           selectedDate: _selectedDate,
           isTamil: isTamil,
@@ -641,7 +701,10 @@ class _CalendarCard extends StatelessWidget {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
-              children: [FittedBox(fit: BoxFit.scaleDown, child: viewSwitches), periodControls],
+              children: [
+                FittedBox(fit: BoxFit.scaleDown, child: viewSwitches),
+                periodControls,
+              ],
             ),
           SizedBox(height: compact ? 8 : 20),
 
@@ -1218,7 +1281,7 @@ class _YearView extends StatelessWidget {
 
 class _EventCard extends StatelessWidget {
   const _EventCard({
-    required this.meeting,
+    required this.meetings,
     required this.groups,
     required this.selectedDate,
     required this.isTamil,
@@ -1226,17 +1289,18 @@ class _EventCard extends StatelessWidget {
     required this.isDark,
   });
 
-  final MeetingModel? meeting;
+  final List<MeetingModel> meetings;
   final List<GroupModel> groups;
   final DateTime selectedDate;
   final bool isTamil;
   final bool isSinhala;
   final bool isDark;
 
-  Future<void> _launchMeeting(BuildContext context) async {
-    final selectedMeeting = meeting;
-    if (selectedMeeting == null) return;
-    final uri = Uri.tryParse(selectedMeeting.meetingUrl);
+  Future<void> _launchMeeting(
+    BuildContext context,
+    MeetingModel meeting,
+  ) async {
+    final uri = Uri.tryParse(meeting.meetingUrl);
     if (uri == null || !await canLaunchUrl(uri)) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1256,6 +1320,85 @@ class _EventCard extends StatelessWidget {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  Widget _meetingCard(
+    BuildContext context,
+    MeetingModel meeting,
+    ColorScheme colors,
+  ) {
+    final meetingGroup = groups
+        .where(
+          (group) =>
+              group.name.trim().toLowerCase() ==
+              meeting.groupName.trim().toLowerCase(),
+        )
+        .firstOrNull;
+    final subject = _groupCustomField(meetingGroup, 'Subject');
+    final grade = _groupCustomField(meetingGroup, 'Grade');
+    final meetingSubject = subject.isEmpty ? meeting.title : subject;
+    final meetingLabel = grade.isEmpty
+        ? meetingSubject
+        : '$meetingSubject - $grade';
+    final meetingEndTime = meeting.scheduledTime.add(
+      Duration(minutes: meeting.durationMinutes),
+    );
+
+    return Container(
+      key: ValueKey('dashboard-meeting-item-card-${meeting.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? AppColors.lineDark : AppColors.lineLight,
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(AppIcons.meetings, color: AppColors.accent, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  meetingLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${DateFormat('h.mm a').format(meeting.scheduledTime)} - ${DateFormat('h.mm a').format(meetingEndTime)}',
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: () => _launchMeeting(context, meeting),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              minimumSize: Size.zero,
+            ),
+            child: Text(
+              isTamil
+                  ? 'இணையவும்'
+                  : isSinhala
+                  ? 'එක්වන්න'
+                  : 'Join meet',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now();
@@ -1264,24 +1407,6 @@ class _EventCard extends StatelessWidget {
         selectedDate.month == today.month &&
         selectedDate.day == today.day;
     final colors = Theme.of(context).colorScheme;
-    final meetingGroup = meeting == null
-        ? null
-        : groups
-              .where(
-                (group) =>
-                    group.name.trim().toLowerCase() ==
-                    meeting!.groupName.trim().toLowerCase(),
-              )
-              .firstOrNull;
-    final subject = _groupCustomField(meetingGroup, 'Subject');
-    final grade = _groupCustomField(meetingGroup, 'Grade');
-    final meetingSubject = subject.isEmpty ? meeting?.title ?? '' : subject;
-    final meetingLabel = grade.isEmpty
-        ? meetingSubject
-        : '$meetingSubject - $grade';
-    final meetingEndTime = meeting?.scheduledTime.add(
-      Duration(minutes: meeting!.durationMinutes),
-    );
 
     return Container(
       key: const ValueKey('dashboard-today-meeting-card'),
@@ -1319,7 +1444,7 @@ class _EventCard extends StatelessWidget {
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          if (meeting == null)
+          if (meetings.isEmpty)
             Text(
               isTamil
                   ? 'இந்த நாளுக்கு கூட்டங்கள் இல்லை.'
@@ -1329,68 +1454,10 @@ class _EventCard extends StatelessWidget {
               style: TextStyle(color: colors.onSurfaceVariant),
             )
           else
-            Container(
-              key: const ValueKey('dashboard-meeting-item-card'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isDark ? AppColors.lineDark : AppColors.lineLight,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    AppIcons.meetings,
-                    color: AppColors.accent,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          meetingLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${DateFormat('h.mm a').format(meeting!.scheduledTime)} - ${DateFormat('h.mm a').format(meetingEndTime!)}',
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => _launchMeeting(context),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      minimumSize: Size.zero,
-                    ),
-                    child: Text(
-                      isTamil
-                          ? 'இணையவும்'
-                          : isSinhala
-                          ? 'එක්වவும்'
-                          : 'Join meet',
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            for (var index = 0; index < meetings.length; index++) ...[
+              _meetingCard(context, meetings[index], colors),
+              if (index < meetings.length - 1) const SizedBox(height: 8),
+            ],
         ],
       ),
     );
@@ -1479,7 +1546,9 @@ class _NewGroupDetails {
 }
 
 class _CreateGroupSheet extends StatefulWidget {
-  const _CreateGroupSheet();
+  const _CreateGroupSheet({required this.isDark});
+
+  final bool isDark;
 
   @override
   State<_CreateGroupSheet> createState() => _CreateGroupSheetState();
@@ -1524,14 +1593,18 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
       labelText: label,
       hintText: hint,
       errorText: error,
-      labelStyle: const TextStyle(color: _navy),
-      hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
+      labelStyle: TextStyle(color: widget.isDark ? AppColors.inkDark : _navy),
+      hintStyle: TextStyle(
+        color: widget.isDark ? AppColors.mutedDark : const Color(0xFF94A3B8),
+      ),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: widget.isDark ? AppColors.surfaceDark : Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _border),
+        borderSide: BorderSide(
+          color: widget.isDark ? AppColors.lineDark : _border,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -1560,11 +1633,11 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
           children: [
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Create group',
                     style: TextStyle(
-                      color: _navy,
+                      color: widget.isDark ? AppColors.headingDark : _navy,
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1574,7 +1647,10 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
                   key: const ValueKey('dashboard-create-group-close'),
                   tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close, color: _navy),
+                  icon: Icon(
+                    Icons.close,
+                    color: widget.isDark ? AppColors.headingDark : _navy,
+                  ),
                 ),
               ],
             ),
@@ -1585,7 +1661,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               onChanged: (_) {
                 if (_nameError != null) setState(() => _nameError = null);
               },
-              style: const TextStyle(color: _navy),
+              style: TextStyle(
+                color: widget.isDark ? AppColors.headingDark : _navy,
+              ),
               textCapitalization: TextCapitalization.words,
               decoration: _decoration(
                 'Name',
@@ -1597,7 +1675,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
             TextField(
               key: const ValueKey('dashboard-create-group-grade'),
               controller: _gradeController,
-              style: const TextStyle(color: _navy),
+              style: TextStyle(
+                color: widget.isDark ? AppColors.headingDark : _navy,
+              ),
               textCapitalization: TextCapitalization.words,
               decoration: _decoration('Grade', hint: 'e.g. Grade 10'),
             ),
@@ -1605,7 +1685,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
             TextField(
               key: const ValueKey('dashboard-create-group-description'),
               controller: _descriptionController,
-              style: const TextStyle(color: _navy),
+              style: TextStyle(
+                color: widget.isDark ? AppColors.headingDark : _navy,
+              ),
               minLines: 3,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,

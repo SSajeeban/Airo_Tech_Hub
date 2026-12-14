@@ -35,7 +35,31 @@ void main() {
 
     final storage = await StorageService.init();
     final now = DateTime.now();
-    final meetingTime = DateTime(now.year, now.month, now.day, 10);
+    final meetingTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    );
+    final todayMeeting = MeetingModel(
+      id: 'demo-today-meeting',
+      title: 'Demo Maths Class',
+      groupName: 'All Students',
+      scheduledTime: meetingTime,
+      durationMinutes: 120,
+      meetingUrl: 'https://meet.jit.si/airo-demo-today-class',
+      isLive: false,
+    );
+    final decemberMeeting = MeetingModel(
+      id: 'demo-december-12-meeting',
+      title: 'Demo Maths Class',
+      groupName: 'All Students',
+      scheduledTime: DateTime(now.year, 12, 12, 10),
+      durationMinutes: 120,
+      meetingUrl: 'https://meet.jit.si/airo-demo-december-12-class',
+      isLive: false,
+    );
     final group = GroupModel(
       id: 'dashboard-group',
       name: 'Mathematics',
@@ -72,6 +96,9 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storage),
           groupsProvider.overrideWith((ref) => [group, ...otherGroups]),
+          meetingsProvider.overrideWith(
+            (ref) => [todayMeeting, decemberMeeting],
+          ),
           membersProvider.overrideWith(
             (ref) => const [
               MemberModel(
@@ -154,7 +181,9 @@ void main() {
     expect(
       tester
           .widget<Container>(
-            find.byKey(const ValueKey('dashboard-meeting-item-card')),
+            find.byKey(
+              const ValueKey('dashboard-meeting-item-card-demo-today-meeting'),
+            ),
           )
           .decoration,
       isA<BoxDecoration>().having(
@@ -165,7 +194,9 @@ void main() {
     );
     expect(find.text('Demo Maths Class'), findsOneWidget);
     expect(
-      find.text('${DateFormat('h.mm a').format(meetingTime)} - 12.00 PM'),
+      find.text(
+        '${DateFormat('h.mm a').format(meetingTime)} - ${DateFormat('h.mm a').format(meetingTime.add(const Duration(minutes: 120)))}',
+      ),
       findsOneWidget,
     );
     expect(find.text('Join meet'), findsOneWidget);
@@ -285,6 +316,149 @@ void main() {
     expect(subjectText.style?.color, ThemeData.dark().colorScheme.onSurface);
     final pinIcon = tester.widget<Icon>(find.byIcon(Icons.push_pin));
     expect(pinIcon.color, Colors.white);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('admin home shows active meetings and hides finished ones', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final now = DateTime.now();
+    final demoMeeting = MeetingModel(
+      id: 'demo-today-meeting',
+      title: 'Demo Maths Class',
+      groupName: 'All Students',
+      scheduledTime: now,
+      durationMinutes: 120,
+      meetingUrl: 'https://meet.jit.si/demo',
+      isLive: false,
+    );
+    final scheduledMeeting = MeetingModel(
+      id: 'group-scheduled-tamil',
+      title: 'tamil',
+      groupName: 'Tamil group',
+      scheduledTime: now,
+      durationMinutes: 60,
+      meetingUrl: 'https://meet.jit.si/tamil',
+      isLive: false,
+    );
+    final finishedMeeting = MeetingModel(
+      id: 'finished-class',
+      title: 'Finished class',
+      groupName: 'Tamil group',
+      scheduledTime: DateTime(now.year, now.month, now.day),
+      durationMinutes: 0,
+      meetingUrl: 'https://meet.jit.si/finished',
+      isLive: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          meetingsProvider.overrideWith(
+            (ref) => [demoMeeting, scheduledMeeting, finishedMeeting],
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: DashboardScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('tamil'), findsOneWidget);
+    expect(find.text('Demo Maths Class'), findsOneWidget);
+    expect(find.text('Finished class'), findsNothing);
+    expect(
+      find.byKey(
+        const ValueKey('dashboard-meeting-item-card-demo-today-meeting'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(
+        const ValueKey('dashboard-meeting-item-card-group-scheduled-tamil'),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('admin home removes a meeting when its duration ends', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final now = DateTime.now();
+    final meeting = MeetingModel(
+      id: 'short-meeting',
+      title: 'Short class',
+      groupName: 'General',
+      scheduledTime: now,
+      durationMinutes: 1,
+      meetingUrl: 'https://meet.jit.si/short',
+      isLive: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          meetingsProvider.overrideWith((ref) => [meeting]),
+        ],
+        child: const MaterialApp(home: Scaffold(body: DashboardScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Short class'), findsOneWidget);
+
+    await tester.pump(const Duration(minutes: 1, seconds: 1));
+
+    expect(find.text('Short class'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('create group sheet uses dark surfaces in dark mode', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'airotech_theme': 'dark'});
+    tester.view.physicalSize = const Size(329, 755);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final storage = await StorageService.init();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          groupsProvider.overrideWith((ref) => []),
+        ],
+        child: MaterialApp(
+          theme: ThemeData.dark(),
+          home: const Scaffold(body: DashboardScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final addGroupCard = find.byKey(const ValueKey('dashboard-add-group-card'));
+    await tester.ensureVisible(addGroupCard);
+    await tester.tap(addGroupCard);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
+      AppColors.cardDark,
+    );
+    final nameField = find.byKey(const ValueKey('dashboard-create-group-name'));
+    final nameInput = tester.widget<InputDecorator>(
+      find.descendant(of: nameField, matching: find.byType(InputDecorator)),
+    );
+    expect(nameInput.decoration.fillColor, AppColors.surfaceDark);
+    expect(
+      tester.widget<Text>(find.text('Create group')).style?.color,
+      AppColors.headingDark,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -434,7 +608,7 @@ void main() {
       id: 'arts-lesson',
       title: 'Lesson',
       groupName: group.name,
-      scheduledTime: DateTime(now.year, now.month, now.day, 8),
+      scheduledTime: now,
       durationMinutes: 270,
       meetingUrl: 'https://meet.jit.si/arts-lesson',
       isLive: false,
@@ -453,7 +627,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Arts - Grade 11'), findsOneWidget);
-    expect(find.text('8.00 AM - 12.30 PM'), findsOneWidget);
+    expect(
+      find.text(
+        '${DateFormat('h.mm a').format(now)} - ${DateFormat('h.mm a').format(now.add(const Duration(minutes: 270)))}',
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
