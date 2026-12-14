@@ -451,19 +451,22 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
       ),
       padding: const EdgeInsets.all(3),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          _modeButton(
-            _text('Schedule meeting', 'திட்டமிடு', 'රැස්වීම සැලසුම් කරන්න'),
-            selected: !_isInstantMeeting,
-            onPressed: () => setState(() => _isInstantMeeting = false),
-            isDark: isDark,
+          Expanded(
+            child: _modeButton(
+              _text('Schedule meeting', 'திட்டமிடு', 'රැස්වීම සැලසුම් කරන්න'),
+              selected: !_isInstantMeeting,
+              onPressed: () => setState(() => _isInstantMeeting = false),
+              isDark: isDark,
+            ),
           ),
-          _modeButton(
-            _text('Instant meeting', 'உடனடி கூட்டம்', 'ක්ෂණික රැස්වීම'),
-            selected: _isInstantMeeting,
-            onPressed: () => setState(() => _isInstantMeeting = true),
-            isDark: isDark,
+          Expanded(
+            child: _modeButton(
+              _text('Instant meeting', 'உடனடி கூட்டம்', 'ක්ෂණික රැස්වීම'),
+              selected: _isInstantMeeting,
+              onPressed: () => setState(() => _isInstantMeeting = true),
+              isDark: isDark,
+            ),
           ),
         ],
       ),
@@ -483,10 +486,15 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
         foregroundColor: selected
             ? Colors.white
             : (isDark ? AppColors.mutedDark : AppColors.mutedLight),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
       ),
-      child: Text(label),
+      child: Text(
+        label,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
     );
   }
 
@@ -649,7 +657,11 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
                     'සබැඳිය පිටපත් කරන්න',
                   ),
                   onPressed: () => _copyMeetingLink(meeting),
-                  icon: const Icon(AppIcons.copy, size: 18),
+                  icon: Icon(
+                    AppIcons.copy,
+                    size: 18,
+                    color: isDark ? Colors.white : AppColors.inkLight,
+                  ),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
@@ -720,14 +732,17 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text(
-                '${_text('Session', 'அமர்வு', 'සැසිය')} ${meeting.id}',
-                style: TextStyle(
-                  color: isDark ? AppColors.mutedDark : AppColors.mutedLight,
-                  fontSize: 12,
+              Expanded(
+                child: Text(
+                  '${_text('Session', 'அமர்வு', 'සැසිය')} ${meeting.id}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark ? AppColors.mutedDark : AppColors.mutedLight,
+                    fontSize: 12,
+                  ),
                 ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: _text(
                   'Copy link',
@@ -735,7 +750,11 @@ class _MeetingsScreenState extends ConsumerState<MeetingsScreen> {
                   'සබැඳිය පිටපත් කරන්න',
                 ),
                 onPressed: () => _copyMeetingLink(meeting),
-                icon: const Icon(AppIcons.copy, size: 18),
+                icon: Icon(
+                  AppIcons.copy,
+                  size: 18,
+                  color: isDark ? Colors.white : AppColors.inkLight,
+                ),
                 visualDensity: VisualDensity.compact,
               ),
               TextButton(

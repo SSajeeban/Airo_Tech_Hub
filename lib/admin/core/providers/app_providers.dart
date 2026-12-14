@@ -15,10 +15,15 @@ import '../../models/user_session.dart';
 import '../../models/app_models.dart';
 import '../../models/group_learning_models.dart';
 import '../localization/admin_localizations.dart';
+import '../../../services/group_service.dart';
 
 // Storage Provider
 final storageServiceProvider = Provider<StorageService>((ref) {
   throw UnimplementedError('StorageService must be overridden in main()');
+});
+
+final saveGroupProvider = Provider<Future<void> Function(GroupModel)>((ref) {
+  return saveGroup;
 });
 
 // ApiClient Provider
@@ -320,6 +325,11 @@ final groupQuizzesProvider = StateProvider<List<GroupQuiz>>((ref) {
 final groupScheduledMeetingsProvider =
     StateProvider<List<GroupScheduledMeeting>>((ref) {
       return ref.watch(storageServiceProvider).getGroupMeetings();
+    });
+
+final groupScheduledClassesProvider =
+    StateProvider<List<GroupScheduledClass>>((ref) {
+      return ref.watch(storageServiceProvider).getGroupClasses();
     });
 
 final meetingsProvider = StateProvider<List<MeetingModel>>((ref) {

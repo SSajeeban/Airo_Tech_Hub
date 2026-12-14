@@ -8,6 +8,7 @@ class AppColors {
   static const Color accentHover = Color(0xFF147A70);  // Darker Teal
   static const Color accentLight = Color(0xFFE0F2F1);  // Very light teal
   static const Color accentInk = Color(0xFFFFFFFF);
+  static const Color profileGreen = Color(0xFF1B9A85);
 
   static const Color brandBlue = Color(0xFF116B9E);
   static const Color brandGreen = Color(0xFF36AC6C);

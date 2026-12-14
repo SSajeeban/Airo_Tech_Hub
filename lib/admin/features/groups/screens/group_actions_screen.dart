@@ -6,18 +6,65 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../models/app_models.dart';
+import '../../library/screens/library_screen.dart';
+import 'group_class_schedule_screen.dart';
+import 'group_detail_screen.dart';
+import 'group_meetings_screen.dart';
+import 'group_quiz_screen.dart';
 import '../widgets/group_activity_navigation.dart';
 
-class GroupActionsScreen extends ConsumerWidget {
+class GroupActionsScreen extends ConsumerStatefulWidget {
   const GroupActionsScreen({super.key, required this.groupId});
 
   final String groupId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GroupActionsScreen> createState() => _GroupActionsScreenState();
+}
+
+class _GroupActionsScreenState extends ConsumerState<GroupActionsScreen> {
+  GroupActivityAction? _selectedAction;
+
+  Widget _buildInlineActivity(GroupModel group, GroupActivityAction action) {
+    switch (action) {
+      case GroupActivityAction.uploadFile:
+        return LibraryScreen(
+          key: ValueKey('inline-group-action-${action.name}'),
+          embedded: true,
+          groupId: group.id,
+        );
+      case GroupActivityAction.classSchedule:
+        return GroupClassScheduleScreen(
+          key: ValueKey('inline-group-action-${action.name}'),
+          groupId: group.id,
+          embedded: true,
+        );
+      case GroupActivityAction.scheduleMeeting:
+        return GroupMeetingsScreen(
+          key: ValueKey('inline-group-action-${action.name}'),
+          groupId: group.id,
+          embedded: true,
+        );
+      case GroupActivityAction.createQuiz:
+        return GroupQuizScreen(
+          key: ValueKey('inline-group-action-${action.name}'),
+          groupId: group.id,
+          embedded: true,
+        );
+      case GroupActivityAction.addMembers:
+        return GroupDetailScreen(
+          key: ValueKey('inline-group-action-${action.name}'),
+          groupId: group.id,
+          embedded: true,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final group = ref
         .watch(groupsProvider)
-        .where((group) => group.id == groupId)
+        .where((group) => group.id == widget.groupId)
         .firstOrNull;
     final language = ref.watch(languageProvider);
 
@@ -112,7 +159,16 @@ class GroupActionsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
                     for (final action in GroupActivityAction.values)
-                      _GroupActivityTile(group: group, action: action),
+                      if (_selectedAction == action)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildInlineActivity(group, action),
+                        )
+                      else
+                        _GroupActivityTile(
+                          action: action,
+                          onTap: () => setState(() => _selectedAction = action),
+                        ),
                   ],
                 ),
               ),
@@ -125,10 +181,10 @@ class GroupActionsScreen extends ConsumerWidget {
 }
 
 class _GroupActivityTile extends StatelessWidget {
-  const _GroupActivityTile({required this.group, required this.action});
+  const _GroupActivityTile({required this.action, required this.onTap});
 
-  final GroupModel group;
   final GroupActivityAction action;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +210,7 @@ class _GroupActivityTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          onTap: () => openGroupActivity(context, group.id, action),
+          onTap: onTap,
           leading: Icon(action.icon, color: AppColors.accent, size: 22),
           title: Text(
             action.label,

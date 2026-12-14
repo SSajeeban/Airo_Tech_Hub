@@ -126,3 +126,35 @@ class GroupScheduledMeeting {
     'meetingLink': meetingLink,
   };
 }
+
+class GroupScheduledClass {
+  final String id;
+  final String groupId;
+  final String title;
+  final DateTime scheduledAt;
+
+  const GroupScheduledClass({
+    required this.id,
+    required this.groupId,
+    required this.title,
+    required this.scheduledAt,
+  });
+
+  factory GroupScheduledClass.fromJson(Map<String, dynamic> json) {
+    return GroupScheduledClass(
+      id: json['id'] as String? ?? '',
+      groupId: json['groupId'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      scheduledAt:
+          DateTime.tryParse(json['scheduledAt'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'groupId': groupId,
+    'title': title,
+    'scheduledAt': scheduledAt.toIso8601String(),
+  };
+}
