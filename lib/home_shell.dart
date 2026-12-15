@@ -61,6 +61,7 @@ class _HomeShellState extends State<HomeShell> {
   final _themeButtonKey = GlobalKey();
   String _tr(String value) => AppSettings.instance.tr(value);
   int _index = 0;
+  int _previousMoreIndex = 0;
   String get _language => AppSettings.instance.language;
   bool get _isTamil => AppSettings.instance.isTamil;
 
@@ -754,6 +755,13 @@ class _HomeShellState extends State<HomeShell> {
             : const Color(0xFFF8FAFB),
         appBar: AppBar(
           automaticallyImplyLeading: false,
+          leading: _index == 4
+              ? BackButton(
+                  onPressed: () {
+                    setState(() => _index = _previousMoreIndex);
+                  },
+                )
+              : null,
           centerTitle: false,
           titleSpacing: 8,
           title: Align(
@@ -929,7 +937,12 @@ class _HomeShellState extends State<HomeShell> {
 
     switch (action) {
       case 'library':
-        setState(() => _index = 4);
+        setState(() {
+          if (_index != 4) {
+            _previousMoreIndex = _index;
+          }
+          _index = 4;
+        });
         break;
       case 'attendance':
         Navigator.of(context).push(
@@ -1017,49 +1030,49 @@ class _HomeShellState extends State<HomeShell> {
                 )
                 .length;
         return IconButton(
-        tooltip: _tr('Notifications'),
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
-        padding: const EdgeInsets.all(4),
-        style: IconButton.styleFrom(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        onPressed: () async {
-          if (unread.isEmpty) {
-            _showNotifications(shownNotices, meetingNotifications);
-            return;
-          }
-
-          final picked = await showUnreadChats(
-            context,
-            unread,
-            _tr('Notifications'),
-            _tr('Close'),
-            otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
-            clearLabel: _tr('All clear'),
-          );
-          if (!mounted || picked == null) return;
-          if (picked == '!') {
-            await _clearNotifications(shownNotices, meetingNotifications);
-            return;
-          }
-          if (picked == '*') {
-            _showNotifications(shownNotices, meetingNotifications);
-            return;
-          }
-          setState(() => _index = 1);
-          ChatHub.instance.requestOpen(picked);
-        },
-        icon: Badge(
-          backgroundColor: Colors.red,
-          textColor: Colors.white,
-          isLabelVisible: notificationCount + unread.length > 0,
-          label: Text('${notificationCount + unread.length}'),
-          child: Icon(
-            Icons.notifications_none_outlined,
-            size: 18,
-            color: iconColor,
+          tooltip: _tr('Notifications'),
+          constraints: const BoxConstraints(minWidth: 28, minHeight: 36),
+          padding: const EdgeInsets.all(4),
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-        ),
+          onPressed: () async {
+            if (unread.isEmpty) {
+              _showNotifications(shownNotices, meetingNotifications);
+              return;
+            }
+
+            final picked = await showUnreadChats(
+              context,
+              unread,
+              _tr('Notifications'),
+              _tr('Close'),
+              otherLabel: notificationCount > 0 ? _tr('Notice board') : null,
+              clearLabel: _tr('All clear'),
+            );
+            if (!mounted || picked == null) return;
+            if (picked == '!') {
+              await _clearNotifications(shownNotices, meetingNotifications);
+              return;
+            }
+            if (picked == '*') {
+              _showNotifications(shownNotices, meetingNotifications);
+              return;
+            }
+            setState(() => _index = 1);
+            ChatHub.instance.requestOpen(picked);
+          },
+          icon: Badge(
+            backgroundColor: Colors.red,
+            textColor: Colors.white,
+            isLabelVisible: notificationCount + unread.length > 0,
+            label: Text('${notificationCount + unread.length}'),
+            child: Icon(
+              Icons.notifications_none_outlined,
+              size: 18,
+              color: iconColor,
+            ),
+          ),
         );
       },
     );
@@ -1375,7 +1388,12 @@ class _HomeShellState extends State<HomeShell> {
       context: context,
       builder: (dialogContext) => _memberThemedDialog(
         AlertDialog(
-          title: Text(_tr('Monthly fee reminder')),
+          title: Row(
+            children: [
+              BackButton(onPressed: () => Navigator.pop(dialogContext)),
+              Expanded(child: Text(_tr('Monthly fee reminder'))),
+            ],
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2116,7 +2134,12 @@ class _HomeShellState extends State<HomeShell> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_tr('Settings')),
+        title: Row(
+          children: [
+            BackButton(onPressed: () => Navigator.pop(dialogContext)),
+            Expanded(child: Text(_tr('Settings'))),
+          ],
+        ),
         content: SingleChildScrollView(
           child: StatefulBuilder(
             builder: (context, setLocal) => Column(

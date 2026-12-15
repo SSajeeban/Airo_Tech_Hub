@@ -320,7 +320,15 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
   void _bottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        final target = _scroll.position.maxScrollExtent;
+
+        if ((_scroll.position.pixels - target).abs() > 1.0) {
+          _scroll.animateTo(
+            target,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          );
+        }
       }
     });
   }
