@@ -839,16 +839,15 @@ class _ChatTabState extends State<ChatTab> {
               key: ValueKey('${widget.memberId}_${widget.group!.id}'),
               future: AiroHistory.load(widget.memberId!, widget.group!.id),
               builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done ||
-                    !snapshot.hasData ||
-                    snapshot.data!.isEmpty) {
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                  _aiVisible = false;
                   return const SizedBox.shrink();
                 }
                 return FutureBuilder<Set<String>>(
                   future: _loadAiFlags(widget.memberId!, widget.group!.id),
                   builder: (context, flagSnapshot) {
-                    if (flagSnapshot.connectionState != ConnectionState.done ||
-                        !flagSnapshot.hasData) {
+                    if (!flagSnapshot.hasData) {
+                      _aiVisible = false;
                       return const SizedBox.shrink();
                     }
 

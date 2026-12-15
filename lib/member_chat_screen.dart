@@ -5345,6 +5345,12 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
 
       final locales = await widget.speech.locales();
 
+      debugPrint('VOICE TARGET: ${widget.language}');
+
+      for (final locale in locales) {
+        debugPrint('VOICE LOCALE: ${locale.localeId} - ${locale.name}');
+      }
+
       if (!mounted || _closing) return;
 
       String? localeId;
@@ -5378,6 +5384,7 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
 
       setState(() => _listening = true);
 
+      debugPrint('VOICE SELECTED LOCALE: $localeId');
       await widget.speech.listen(
         listenOptions: stt.SpeechListenOptions(localeId: localeId),
         onResult: (result) {

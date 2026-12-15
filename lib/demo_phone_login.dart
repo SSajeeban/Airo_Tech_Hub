@@ -132,7 +132,8 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
     try {
       await widget.onVerified(phone, otp);
 
-      if (mounted) {
+      if (mounted &&
+          DemoPhoneAuthService.roleFor(phone) != DemoPhoneRole.member) {
         _changeNumber();
       }
     } catch (_) {

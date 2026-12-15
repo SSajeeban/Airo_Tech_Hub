@@ -81,7 +81,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         DateTime(_selectedMonth.year, _selectedMonth.month, 1).weekday % 7;
 
     return Scaffold(
-      appBar: AppBar(title: Text(_tr('My Attendance'))),
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => Navigator.maybePop(context)),
+        title: Text(_tr('My Attendance')),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
