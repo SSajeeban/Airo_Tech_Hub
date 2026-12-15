@@ -51,9 +51,9 @@ class GlassNavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         child: SizedBox(
-          height: _barHeight,
+          height: _barHeight + 28,
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(end: target),
             duration: const Duration(milliseconds: 560),
@@ -85,7 +85,7 @@ class GlassNavBar extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       // 1) கண்ணாடி (blur + மெல்லிய நிறம்)
-                      Positioned.fill(
+                      Positioned(top: 28, left: 0, right: 0, bottom: 0,
                         child: ClipPath(
                           clipper: _BarClipper(cx: cx, dip: hasSel),
                           child: BackdropFilter(
@@ -111,7 +111,7 @@ class GlassNavBar extends StatelessWidget {
                         ),
                       ),
                       // 2) விளிம்புக் கோடு + மெல்லிய ஒளி
-                      Positioned.fill(
+                      Positioned(top: 28, left: 0, right: 0, bottom: 0,
                         child: IgnorePointer(
                           child: CustomPaint(
                             painter: _OutlinePainter(
@@ -124,7 +124,7 @@ class GlassNavBar extends StatelessWidget {
                         ),
                       ),
                       // 3) icon-கள் (தேர்ந்ததன் மேல் குமிழி வரும்போது மறையும்)
-                      Positioned.fill(
+                      Positioned(top: 28, left: 0, right: 0, bottom: 0,
                         child: Row(
                           children: [
                             for (var i = 0; i < n; i++)
@@ -171,8 +171,8 @@ class GlassNavBar extends StatelessWidget {
                       if (hasSel)
                         Positioned(
                           left: cx - _bubbleSize / 2,
-                          top: -28,
-                          child: IgnorePointer(
+                          top: 0,
+                          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onTap(selectedIndex),
                             child: Container(
                               width: _bubbleSize,
                               height: _bubbleSize,

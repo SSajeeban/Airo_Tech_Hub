@@ -59,6 +59,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  bool _moreOpen = false;
   final _themeButtonKey = GlobalKey();
   String _tr(String value) => AppSettings.instance.tr(value);
   int _index = 0;
@@ -787,10 +788,14 @@ class _HomeShellState extends State<HomeShell> {
         ),
         body: pages[_index],
         bottomNavigationBar: GlassNavBar(
-          selectedIndex: _index,
-          onTap: (i) {
+          selectedIndex: _moreOpen ? 4 : _index,
+          onTap: (i) async {
             if (i == 4) {
-              _showMoreOptions();
+              setState(() => _moreOpen = true);
+              await Future<void>.delayed(const Duration(milliseconds: 380));
+              if (!mounted) return;
+              await _showMoreOptions();
+              if (mounted) setState(() => _moreOpen = false);
             } else {
               setState(() => _index = i);
             }
@@ -828,7 +833,7 @@ class _HomeShellState extends State<HomeShell> {
         final screenWidth = MediaQuery.sizeOf(menuContext).width;
         final menuWidth = (screenWidth * 0.60).clamp(190.0, 260.0).toDouble();
 
-        return Theme(
+        final menu = Theme(
           data: theme,
           child: SafeArea(
             child: Align(
@@ -888,6 +893,21 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ),
           ),
+        );
+        return Stack(
+          children: [
+            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(behavior: HitTestBehavior.opaque,
+                onTapUp: (d) {
+                  final tabW = (screenWidth - 32) / 5;
+                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  Navigator.pop(menuContext);
+                  if (i != 4) setState(() => _index = i);
+                },
+              ),
+            ),
+            menu,
+          ],
         );
       },
     );

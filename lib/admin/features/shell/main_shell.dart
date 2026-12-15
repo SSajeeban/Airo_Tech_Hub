@@ -46,6 +46,7 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  bool _moreOpen = false;
   final _themeButtonKey = GlobalKey();
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
@@ -446,8 +447,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
-  void _showMoreMenu(BuildContext context, String language) {
-    showGeneralDialog<void>(
+  Future<void> _showMoreMenu(BuildContext context, String language) {
+    return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: _adminText(language, 'More', 'மேலும்', 'තවත්'),
@@ -462,7 +463,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             .clamp(160.0, 400.0)
             .toDouble();
 
-        return SafeArea(
+        final menu = SafeArea(
           child: Align(
             alignment: Alignment.bottomRight,
             child: Padding(
@@ -559,6 +560,21 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
           ),
         );
+        return Stack(
+          children: [
+            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(behavior: HitTestBehavior.opaque,
+                onTapUp: (d) {
+                  final tabW = (screenSize.width - 32) / 5;
+                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  Navigator.pop(menuContext);
+                  if (i != 4) _onItemTapped(i, context);
+                },
+              ),
+            ),
+            menu,
+          ],
+        );
       },
     );
   }
@@ -581,7 +597,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = _calculateSelectedIndex(context);
+    final selectedIndex = _moreOpen ? 4 : _calculateSelectedIndex(context);
     final location = GoRouterState.of(context).uri.path;
     final isGroupActivitiesPage =
         RegExp(r'^/app/groups/[^/]+$').hasMatch(location) &&
@@ -1036,9 +1052,13 @@ class _MainShellState extends ConsumerState<MainShell> {
       bottomNavigationBar: screenWidth < 1000
           ? GlassNavBar(
               selectedIndex: selectedIndex,
-              onTap: (index) {
+              onTap: (index) async {
                 if (index == 4) {
-                  _showMoreMenu(context, currentLang);
+                  setState(() => _moreOpen = true);
+                  await Future<void>.delayed(const Duration(milliseconds: 380));
+                  if (!mounted) return;
+                  await _showMoreMenu(this.context, currentLang);
+                  if (mounted) setState(() => _moreOpen = false);
                 } else {
                   _onItemTapped(index, context);
                 }
