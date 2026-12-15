@@ -84,7 +84,7 @@ class AdminLockNotifier extends StateNotifier<AdminLockState> {
         localizedReason: reason,
         biometricOnly: true,
       );
-    } catch (_) {
+    } catch (e) {
       return false;
     }
   }

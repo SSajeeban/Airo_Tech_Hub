@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../quiz_model.dart';
 import '../../../../services/quiz_service.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/constants/app_colors.dart';
 
 class QuizScreen extends ConsumerStatefulWidget {
   const QuizScreen({super.key});
@@ -50,7 +51,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           runSpacing: 8,
           children: [
             ChoiceChip(
-              avatar: const Icon(Icons.calendar_today_outlined),
+              avatar: Icon(Icons.calendar_today_outlined, color: !_isSudden ? AppColors.accentInk : null),
               label: Text(
                 _t(
                   'Scheduled Quiz',
@@ -58,16 +59,22 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                   'නියමිත ප්‍රශ්නාවලිය',
                 ),
               ),
+              selectedColor: AppColors.accent,
+              showCheckmark: false,
+              labelStyle: TextStyle(color: !_isSudden ? AppColors.accentInk : null),
               selected: !_isSudden,
               onSelected: _publishing
                   ? null
                   : (_) => setState(() => _quizType = 'scheduled'),
             ),
             ChoiceChip(
-              avatar: const Icon(Icons.bolt_outlined),
+              avatar: Icon(Icons.bolt_outlined, color: _isSudden ? AppColors.accentInk : null),
               label: Text(
                 _t('Sudden Quiz', 'திடீர் வினாடி வினா', 'හදිසි ප්‍රශ්නාවලිය'),
               ),
+              selectedColor: AppColors.accent,
+              showCheckmark: false,
+              labelStyle: TextStyle(color: _isSudden ? AppColors.accentInk : null),
               selected: _isSudden,
               onSelected: _publishing
                   ? null

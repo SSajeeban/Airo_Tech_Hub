@@ -655,10 +655,9 @@ class _HomeShellState extends State<HomeShell> {
         surfaceTintColor: Colors.transparent,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? colorScheme.surface : null,
-        contentTextStyle: isDark
-            ? TextStyle(color: colorScheme.onSurface)
-            : null,
+        backgroundColor: isDark ? colorScheme.surface : Colors.white,
+        contentTextStyle: TextStyle(color: colorScheme.onSurface),
+        actionTextColor: const Color(0xFF1A9688),
       ),
       useMaterial3: true,
     );

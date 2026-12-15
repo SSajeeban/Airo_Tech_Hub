@@ -543,13 +543,30 @@ class MockChatStore extends ChangeNotifier {
         .toList();
   }
 
-  void clearChat({
+  int? clearChat({
     required int memberId,
     required int groupId,
     required String conversationId,
   }) {
-    _clearedBefore[(memberId, groupId, conversationId)] = _nextId - 1;
+    final key = (memberId, groupId, conversationId);
+    final previous = _clearedBefore[key];
+    _clearedBefore[key] = _nextId - 1;
+    notifyListeners();
+    return previous;
+  }
 
+  void restoreClearedBefore({
+    required int memberId,
+    required int groupId,
+    required String conversationId,
+    required int? previous,
+  }) {
+    final key = (memberId, groupId, conversationId);
+    if (previous == null) {
+      _clearedBefore.remove(key);
+    } else {
+      _clearedBefore[key] = previous;
+    }
     notifyListeners();
   }
 

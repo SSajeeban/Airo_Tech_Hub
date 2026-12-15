@@ -106,7 +106,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF0B1220),
+          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0B1220) : const Color(0xFFE8EDF3),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -119,30 +119,14 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            Positioned(
-              top: 16,
-              left: 16,
-              child: Image.asset(
-                Theme.of(context).brightness == Brightness.dark
-                    ? 'assets/images/logo_dark.png'
-                    : 'assets/images/logo.png',
-                height: 30,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
-                  Icons.school_outlined,
-                  color: AppColors.accent,
-                  size: 30,
-                ),
-              ),
-            ),
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFADB5C2),
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFADB5C2) : const Color(0xFF4B5563),
                     fontSize: 14,
                   ),
                 ),

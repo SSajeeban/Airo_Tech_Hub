@@ -295,6 +295,7 @@ class _MemberCard extends StatelessWidget {
                   ),
                 ),
                 PopupMenuButton<String>(
+                  iconColor: Theme.of(context).colorScheme.onSurface,
                   tooltip: adminUiText(
                     language,
                     english: 'Member actions',

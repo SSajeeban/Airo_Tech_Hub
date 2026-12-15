@@ -500,7 +500,7 @@ class _ChatTabState extends State<ChatTab> {
   Widget _buildChatOverflowMenu() {
     return PopupMenuButton<String>(
       tooltip: _tr('Chat list options'),
-      icon: const Icon(Icons.more_vert),
+      icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onSurface),
       onSelected: (action) {
         switch (action) {
           case 'all':
@@ -1938,7 +1938,7 @@ class _ChatTabState extends State<ChatTab> {
         value: true,
       );
 
-      MockChatStore.instance.clearChat(
+      final previous = MockChatStore.instance.clearChat(
         memberId: memberId,
         groupId: groupId,
         conversationId: _conversationIdFor(contact),
@@ -1952,8 +1952,30 @@ class _ChatTabState extends State<ChatTab> {
 
       setState(() {});
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_tr('Chat deleted'))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_tr('Chat deleted')),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await ChatSettingsStore.setFlag(
+                memberId: memberId,
+                groupId: groupId,
+                contactId: contact.id,
+                setting: 'deleted',
+                value: false,
+              );
+              MockChatStore.instance.restoreClearedBefore(
+                memberId: memberId,
+                groupId: groupId,
+                conversationId: _conversationIdFor(contact),
+                previous: previous,
+              );
+              if (mounted) setState(() {});
+            },
+          ),
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
 
