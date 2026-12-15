@@ -34,11 +34,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   void _startRecording(String language) {
     final message = adminUiText(
       language,
-      english:
-          'Recording capture is not set up yet. Camera and screen capture support must be connected first.',
+      english: 'Recording capture is not set up yet. Camera and screen capture support must be connected first.',
       tamil: 'பதிவைப் தொடங்குவதற்கு கேமரா மற்றும் திரைப் பதிவு ஆதரவு தேவை.',
-      sinhala:
-          'පටිගත කිරීම ආරම්භ කිරීමට කැමරා සහ තිර පටිගත කිරීමේ සහාය සම්බන්ධ කළ යුතුය.',
+      sinhala: 'පටිගත කිරීම ආරම්භ කිරීමට කැමරා සහ තිර පටිගත කිරීමේ සහාය සම්බන්ධ කළ යුතුය.',
     );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -82,6 +80,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   }
 
   Widget _buildPreview(BuildContext context, String language) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final selected = _selectedSources.isNotEmpty;
     final message = selected
         ? adminUiText(
@@ -89,24 +89,22 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
             english:
                 'Your selected content will appear in the recording preview.',
             tamil: 'தேர்ந்தெடுத்த உள்ளடக்கம் பதிவு முன்னோட்டத்தில் தோன்றும்.',
-            sinhala:
-                'ඔබ තෝරාගත් අන්තර්ගතය පටිගත කිරීමේ පෙරදසුනේ දිස්වනු ඇත.',
+            sinhala: 'ඔබ තෝරාගත් අන්තර්ගතය පටිගත කිරීමේ පෙරදසුනේ දිස්වනු ඇත.',
           )
         : adminUiText(
             language,
-            english:
-                'Turn on the camera, share your screen, or open the whiteboard.',
-            tamil:
-                'கேமராவை இயக்கவும், திரையைப் பகிரவும் அல்லது வெள்ளைப்பலகையைத் திறக்கவும்.',
-            sinhala:
-                'කැමරාව ක්‍රියාත්මක කරන්න, තිරය බෙදාගන්න, නැතහොත් සුදු පුවරුව විවෘත කරන්න.',
+            english: 'Turn on the camera, share your screen, or open the whiteboard.',
+            tamil: 'கேமராவை இயக்கவும், திரையைப் பகிரவும் அல்லது வெள்ளைப்பலகையைத் திறக்கவும்.',
+            sinhala: 'කැමරාව ක්‍රියාත්මක කරන්න, තිරය බෙදාගන්න, නැතහොත් සුදු පුවරුව විවෘත කරන්න.',
           );
 
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF0B1220),
+          color: isDark
+              ? const Color(0xFF0B1220)
+              : theme.colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -141,8 +139,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
                 child: Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFADB5C2),
+                  style: TextStyle(
+                    color: isDark
+                        ? const Color(0xFFADB5C2)
+                        : theme.colorScheme.onSurfaceVariant,
                     fontSize: 14,
                   ),
                 ),
@@ -183,12 +183,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
             Text(
               adminUiText(
                 language,
-                english:
-                    'Record on your own with the camera, your screen, the whiteboard, or all of them together.',
-                tamil:
-                    'கேமரா, திரை, வெள்ளைப்பலகை அல்லது அனைத்தையும் ஒன்றாகப் பதிவு செய்யுங்கள்.',
-                sinhala:
-                    'කැමරාව, තිරය, සුදු පුවරුව හෝ ඒ සියල්ල එකට භාවිතා කර පටිගත කරන්න.',
+                english: 'Record on your own with the camera, your screen, the whiteboard, or all of them together.',
+                tamil: 'கேமரா, திரை, வெள்ளைப்பலகை அல்லது அனைத்தையும் ஒன்றாகப் பதிவு செய்யுங்கள்.',
+                sinhala: 'කැමරාව, තිරය, සුදු පුවරුව හෝ ඒ සියල්ල එකට භාවිතා කර පටිගත කරන්න.',
               ),
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: colorScheme.onSurfaceVariant),
@@ -337,7 +334,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
               adminUiText(
                 language,
                 english: 'Screen sharing depends on the phone or browser.',
-                tamil: 'திரைப் பகிர்வு உங்கள் சாதனம் அல்லது உலாவியைப் பொறுத்தது.',
+                tamil:
+                    'திரைப் பகிர்வு உங்கள் சாதனம் அல்லது உலாவியைப் பொறுத்தது.',
                 sinhala:
                     'තිරය බෙදාගැනීම ඔබගේ දුරකථනය හෝ බ්‍රවුසරය මත රඳා පවතී.',
               ),

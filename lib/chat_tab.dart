@@ -564,10 +564,17 @@ class _ChatTabState extends State<ChatTab> {
     final onOpenMetaAiChat = widget.onOpenMetaAiChat;
     if (onOpenMetaAiChat == null) return const SizedBox.shrink();
 
+    final theme = Theme.of(context);
+    final buttonColor =
+        widget.filterKeyPrefix == 'admin-chat-filter' &&
+            theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainerHighest
+        : Colors.white;
+
     return FloatingActionButton(
       heroTag: 'chat-meta-ai',
       tooltip: 'Airo AI',
-      backgroundColor: Colors.white,
+      backgroundColor: buttonColor,
       elevation: 5,
       onPressed: onOpenMetaAiChat,
       child: Container(
@@ -587,11 +594,8 @@ class _ChatTabState extends State<ChatTab> {
             ],
           ),
         ),
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white,
-          ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(shape: BoxShape.circle, color: buttonColor),
         ),
       ),
     );
