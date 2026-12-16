@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../chat_bell.dart';
+import '../../../glass_nav_bar.dart';
 import '../../../theme_wipe.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_icons.dart';
@@ -45,6 +46,7 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  bool _moreOpen = false;
   final _themeButtonKey = GlobalKey();
   DateTime _now = DateTime.now();
   Timer? _clockTimer;
@@ -445,8 +447,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
-  void _showMoreMenu(BuildContext context, String language) {
-    showGeneralDialog<void>(
+  Future<void> _showMoreMenu(BuildContext context, String language) {
+    return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: _adminText(language, 'More', 'மேலும்', 'තවත්'),
@@ -461,7 +463,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             .clamp(160.0, 400.0)
             .toDouble();
 
-        return SafeArea(
+        final menu = SafeArea(
           child: Align(
             alignment: Alignment.bottomRight,
             child: Padding(
@@ -558,6 +560,21 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
           ),
         );
+        return Stack(
+          children: [
+            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(behavior: HitTestBehavior.opaque,
+                onTapUp: (d) {
+                  final tabW = (screenSize.width - 32) / 5;
+                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  Navigator.pop(menuContext);
+                  if (i != 4) _onItemTapped(i, context);
+                },
+              ),
+            ),
+            menu,
+          ],
+        );
       },
     );
   }
@@ -578,18 +595,9 @@ class _MainShellState extends ConsumerState<MainShell> {
     );
   }
 
-  Widget _navIcon(IconData icon, int index, int selectedIndex) {
-    return AnimatedScale(
-      scale: selectedIndex == index ? 1.12 : 1,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      child: Icon(icon),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = _calculateSelectedIndex(context);
+    final selectedIndex = _moreOpen ? 4 : _calculateSelectedIndex(context);
     final location = GoRouterState.of(context).uri.path;
     final isGroupActivitiesPage =
         RegExp(r'^/app/groups/[^/]+$').hasMatch(location) &&
@@ -1061,60 +1069,43 @@ class _MainShellState extends ConsumerState<MainShell> {
             )
           : widget.child,
       bottomNavigationBar: screenWidth < 1000
-          ? BottomNavigationBar(
-              currentIndex: selectedIndex,
-              showSelectedLabels: true,
-              showUnselectedLabels: true,
-              onTap: (index) {
+          ? GlassNavBar(
+              selectedIndex: selectedIndex,
+              onTap: (index) async {
                 if (index == 4) {
-                  _showMoreMenu(context, currentLang);
+                  setState(() => _moreOpen = true);
+                  await Future<void>.delayed(const Duration(milliseconds: 380));
+                  if (!mounted) return;
+                  await _showMoreMenu(this.context, currentLang);
+                  if (mounted) setState(() => _moreOpen = false);
                 } else {
                   _onItemTapped(index, context);
                 }
               },
               items: [
-                BottomNavigationBarItem(
-                  icon: _navIcon(AppIcons.home, 0, selectedIndex),
-                  activeIcon: _navIcon(AppIcons.homeActive, 0, selectedIndex),
-                  label: _adminText(
-                    currentLang,
-                    'Home',
-                    'முகப்பு',
-                    'මුල් පිටුව',
-                  ),
+                GlassNavItem(
+                  icon: AppIcons.home,
+                  activeIcon: AppIcons.homeActive,
+                  label: _adminText(currentLang, 'Home', 'முகப்பு', 'මුල් පිටුව'),
                 ),
-                BottomNavigationBarItem(
-                  icon: _navIcon(AppIcons.chat, 1, selectedIndex),
-                  activeIcon: _navIcon(AppIcons.chatActive, 1, selectedIndex),
+                GlassNavItem(
+                  icon: AppIcons.chat,
+                  activeIcon: AppIcons.chatActive,
                   label: _adminText(currentLang, 'Chat', 'அரட்டை', 'කතාබස්'),
                 ),
-                BottomNavigationBarItem(
-                  icon: _navIcon(AppIcons.meetings, 2, selectedIndex),
-                  activeIcon: _navIcon(
-                    AppIcons.meetingsActive,
-                    2,
-                    selectedIndex,
-                  ),
-                  label: _adminText(
-                    currentLang,
-                    'Meetings',
-                    'கூட்டம்',
-                    'රැස්වීම්',
-                  ),
+                GlassNavItem(
+                  icon: AppIcons.meetings,
+                  activeIcon: AppIcons.meetingsActive,
+                  label: _adminText(currentLang, 'Meetings', 'கூட்டம்', 'රැස්වීම්'),
                 ),
-                BottomNavigationBarItem(
-                  icon: _navIcon(Icons.people_outline, 3, selectedIndex),
-                  activeIcon: _navIcon(Icons.people, 3, selectedIndex),
-                  label: _adminText(
-                    currentLang,
-                    'Members',
-                    'உறுப்பினர்கள்',
-                    'සාමාජිකයින්',
-                  ),
+                GlassNavItem(
+                  icon: Icons.people_outline,
+                  activeIcon: Icons.people,
+                  label: _adminText(currentLang, 'Members', 'உறுப்பினர்கள்', 'සාමාජිකයින්'),
                 ),
-                BottomNavigationBarItem(
-                  icon: _navIcon(Icons.more_vert, 4, selectedIndex),
-                  activeIcon: _navIcon(Icons.more_vert, 4, selectedIndex),
+                GlassNavItem(
+                  icon: Icons.more_vert,
+                  activeIcon: Icons.more_vert,
                   label: _adminText(currentLang, 'More', 'மேலும்', 'තවත්'),
                 ),
               ],

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_icons.dart';
 import '../../../core/localization/admin_localizations.dart';
@@ -73,11 +74,35 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final previous = ref.read(groupsProvider);
     ref
         .read(groupsProvider.notifier)
         .update(
           (groups) => groups.where((item) => item.id != group.id).toList(),
         );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          adminUiText(
+            language,
+            english: 'Group deleted',
+            tamil: 'குழு நீக்கப்பட்டது',
+            sinhala: 'කණ්ඩායම මකා දමන ලදී',
+          ),
+        ),
+        action: SnackBarAction(
+          label: adminUiText(
+            language,
+            english: 'Undo',
+            tamil: 'செயல்தவிர்',
+            sinhala: 'පසුගමනය',
+          ),
+          onPressed: () {
+            ref.read(groupsProvider.notifier).update((_) => previous);
+          },
+        ),
+      ),
+    );
   }
 
   void _copyJoinLink(GroupModel group, String language) {
@@ -125,9 +150,8 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                   tamil: 'குழுக்கள்',
                   sinhala: 'කණ්ඩායම්',
                 ),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               Row(
@@ -219,8 +243,12 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
                         mainAxisExtent: 142,
                       ),
                       itemCount: filtered.length,
-                      itemBuilder: (context, index) =>
-                          _groupCard(filtered[index], language, colors, members),
+                      itemBuilder: (context, index) => _groupCard(
+                        filtered[index],
+                        language,
+                        colors,
+                        members,
+                      ),
                     );
                   },
                 ),
@@ -358,7 +386,7 @@ class _GroupsScreenState extends ConsumerState<GroupsScreen> {
       constraints: const BoxConstraints.tightFor(width: 34, height: 34),
       padding: EdgeInsets.zero,
       iconSize: 18,
-      color: color,
+      color: color ?? Theme.of(context).colorScheme.onSurface,
       icon: Icon(icon),
     );
   }

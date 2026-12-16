@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+﻿import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -117,22 +117,6 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
-            Positioned(
-              top: 16,
-              left: 16,
-              child: Image.asset(
-                Theme.of(context).brightness == Brightness.dark
-                    ? 'assets/images/logo_dark.png'
-                    : 'assets/images/logo.png',
-                height: 30,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
-                  Icons.school_outlined,
-                  color: AppColors.accent,
-                  size: 30,
-                ),
-              ),
-            ),
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),

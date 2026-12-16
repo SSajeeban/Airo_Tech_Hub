@@ -6,6 +6,7 @@ import 'services/local_chat_notification_adapter.dart';
 import 'mock_chat_store.dart';
 import 'member_chat_contact.dart';
 import 'chat_bell.dart';
+import 'glass_nav_bar.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -58,6 +59,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  bool _moreOpen = false;
   final _themeButtonKey = GlobalKey();
   String _tr(String value) => AppSettings.instance.tr(value);
   int _index = 0;
@@ -653,10 +655,9 @@ class _HomeShellState extends State<HomeShell> {
         surfaceTintColor: Colors.transparent,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? colorScheme.surface : null,
-        contentTextStyle: isDark
-            ? TextStyle(color: colorScheme.onSurface)
-            : null,
+        backgroundColor: isDark ? colorScheme.surface : Colors.white,
+        contentTextStyle: TextStyle(color: colorScheme.onSurface),
+        actionTextColor: const Color(0xFF1A9688),
       ),
       useMaterial3: true,
     );
@@ -795,64 +796,34 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        bottomNavigationBar: NavigationBarTheme(
-          data: NavigationBarTheme.of(context).copyWith(
-            labelTextStyle: MediaQuery.sizeOf(context).width < 600
-                ? WidgetStateProperty.resolveWith<TextStyle?>(
-                    (states) => TextStyle(
-                      fontSize: MediaQuery.sizeOf(context).width < 360 ? 9 : 11,
-                      fontWeight: states.contains(WidgetState.selected)
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                    ),
-                  )
-                : NavigationBarTheme.of(context).labelTextStyle,
-          ),
-          child: NavigationBar(
-            selectedIndex: _index,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (i) {
-              if (i == 4) {
-                _showMoreOptions();
-              } else {
-                setState(() => _index = i);
-              }
-            },
-            destinations: [
-              NavigationDestination(
-                icon: Icon(AppIcons.home),
-                selectedIcon: Icon(AppIcons.homeActive),
-                label: _tr('Home'),
-              ),
-              NavigationDestination(
-                icon: Icon(AppIcons.chat),
-                selectedIcon: Icon(AppIcons.chatActive),
-                label: _tr('Chat'),
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.campaign_outlined),
-                selectedIcon: Icon(Icons.campaign),
-                label:
-                    MediaQuery.sizeOf(context).width < 600 &&
-                        AppSettings.instance.isTamil
-                    ? 'அறிவிப்பு'
-                    : _tr('Notices'),
-              ),
-              NavigationDestination(
-                icon: Icon(AppIcons.meetings),
-                selectedIcon: Icon(AppIcons.meetingsActive),
-                label:
-                    MediaQuery.sizeOf(context).width < 600 &&
-                        AppSettings.instance.isTamil
-                    ? 'கூட்டம்'
-                    : _tr('Meetings'),
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.more_horiz),
-                label: _tr('More'),
-              ),
-            ],
-          ),
+        bottomNavigationBar: GlassNavBar(
+          selectedIndex: _moreOpen ? 4 : _index,
+          onTap: (i) async {
+            if (i == 4) {
+              setState(() => _moreOpen = true);
+              await Future<void>.delayed(const Duration(milliseconds: 380));
+              if (!mounted) return;
+              await _showMoreOptions();
+              if (mounted) setState(() => _moreOpen = false);
+            } else {
+              setState(() => _index = i);
+            }
+          },
+          items: [
+            GlassNavItem(icon: AppIcons.home, activeIcon: AppIcons.homeActive, label: _tr('Home')),
+            GlassNavItem(icon: AppIcons.chat, activeIcon: AppIcons.chatActive, label: _tr('Chat')),
+            GlassNavItem(
+              icon: Icons.campaign_outlined,
+              activeIcon: Icons.campaign,
+              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'அறிவிப்பு' : _tr('Notices'),
+            ),
+            GlassNavItem(
+              icon: AppIcons.meetings,
+              activeIcon: AppIcons.meetingsActive,
+              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'கூட்டம்' : _tr('Meetings'),
+            ),
+            GlassNavItem(icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: _tr('More')),
+          ],
         ),
       ),
     );
@@ -871,7 +842,7 @@ class _HomeShellState extends State<HomeShell> {
         final screenWidth = MediaQuery.sizeOf(menuContext).width;
         final menuWidth = (screenWidth * 0.60).clamp(190.0, 260.0).toDouble();
 
-        return Theme(
+        final menu = Theme(
           data: theme,
           child: SafeArea(
             child: Align(
@@ -931,6 +902,21 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ),
           ),
+        );
+        return Stack(
+          children: [
+            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(behavior: HitTestBehavior.opaque,
+                onTapUp: (d) {
+                  final tabW = (screenWidth - 32) / 5;
+                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  Navigator.pop(menuContext);
+                  if (i != 4) setState(() => _index = i);
+                },
+              ),
+            ),
+            menu,
+          ],
         );
       },
     );
