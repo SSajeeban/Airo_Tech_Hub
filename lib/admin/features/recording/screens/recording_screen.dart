@@ -16,6 +16,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   final _titleController = TextEditingController();
   final Set<_RecordingSource> _selectedSources = {};
   _RecordingDestination _destination = _RecordingDestination.cloud;
+  _RecordArea _area = _RecordArea.full;
+  _RecordAudio _audio = _RecordAudio.media;
+  bool _showTouches = false;
 
   @override
   void dispose() {
@@ -34,15 +37,128 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   void _startRecording(String language) {
     final message = adminUiText(
       language,
-      english:
-          'Recording capture is not set up yet. Camera and screen capture support must be connected first.',
+      english: 'Recording capture is not set up yet. Camera and screen capture support must be connected first.',
       tamil: 'பதிவைப் தொடங்குவதற்கு கேமரா மற்றும் திரைப் பதிவு ஆதரவு தேவை.',
-      sinhala:
-          'පටිගත කිරීම ආරම්භ කිරීමට කැමරා සහ තිර පටිගත කිරීමේ සහාය සම්බන්ධ කළ යුතුය.',
+      sinhala: 'පටිගත කිරීම ආරම්භ කිරීමට කැමරා සහ තිර පටිගත කිරීමේ සහාය සම්බන්ධ කළ යුතුය.',
     );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showRecordOptions(String language) async {
+    String t(String en, String ta, String si) =>
+        adminUiText(language, english: en, tamil: ta, sinhala: si);
+    var area = _area;
+    var audio = _audio;
+    var touches = _showTouches;
+    final start = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text(
+            t(
+              'Start recording?',
+              'பதிவைத் தொடங்கவா?',
+              'පටිගත කිරීම ආරම්භ කරමුද?',
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t('Area to record', 'பதிவு செய்யும் பகுதி', 'පටිගත කරන කොටස'),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<_RecordArea>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: _RecordArea.full,
+                      label: Text(
+                        t('Full screen', 'முழுத் திரை', 'සම්පූර්ණ තිරය'),
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: _RecordArea.partial,
+                      label: Text(
+                        t('Partial screen', 'பகுதித் திரை', 'අර්ධ තිරය'),
+                      ),
+                    ),
+                  ],
+                  selected: {area},
+                  onSelectionChanged: (s) => setLocal(() => area = s.first),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  t('Audio to record', 'பதிவு செய்யும் ஒலி', 'පටිගත කරන ශබ්දය'),
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<_RecordAudio>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: _RecordAudio.none,
+                      label: Text(t('None', 'இல்லை', 'නැත')),
+                    ),
+                    ButtonSegment(
+                      value: _RecordAudio.media,
+                      label: Text(t('Media', 'மீடியா', 'මාධ්‍ය')),
+                    ),
+                    ButtonSegment(
+                      value: _RecordAudio.mediaAndMic,
+                      label: Text(
+                        t('Media and mic', 'மீடியா + மைக்', 'මාධ්‍ය සහ මයික්'),
+                      ),
+                    ),
+                  ],
+                  selected: {audio},
+                  onSelectionChanged: (s) => setLocal(() => audio = s.first),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    t(
+                      'Show taps and touches',
+                      'தொடுதல்களைக் காட்டு',
+                      'ස්පර්ශ පෙන්වන්න',
+                    ),
+                  ),
+                  value: touches,
+                  onChanged: (v) => setLocal(() => touches = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(t('Cancel', 'ரத்து', 'අවලංගු කරන්න')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(
+                t(
+                  'Start recording',
+                  'பதிவைத் தொடங்கு',
+                  'පටිගත කිරීම ආරම්භ කරන්න',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (start != true || !mounted) return;
+    setState(() {
+      _area = area;
+      _audio = audio;
+      _showTouches = touches;
+    });
+    _startRecording(language);
   }
 
   @override
@@ -89,24 +205,22 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
             english:
                 'Your selected content will appear in the recording preview.',
             tamil: 'தேர்ந்தெடுத்த உள்ளடக்கம் பதிவு முன்னோட்டத்தில் தோன்றும்.',
-            sinhala:
-                'ඔබ තෝරාගත් අන්තර්ගතය පටිගත කිරීමේ පෙරදසුනේ දිස්වනු ඇත.',
+            sinhala: 'ඔබ තෝරාගත් අන්තර්ගතය පටිගත කිරීමේ පෙරදසුනේ දිස්වනු ඇත.',
           )
         : adminUiText(
             language,
-            english:
-                'Turn on the camera, share your screen, or open the whiteboard.',
-            tamil:
-                'கேமராவை இயக்கவும், திரையைப் பகிரவும் அல்லது வெள்ளைப்பலகையைத் திறக்கவும்.',
-            sinhala:
-                'කැමරාව ක්‍රියාත්මක කරන්න, තිරය බෙදාගන්න, නැතහොත් සුදු පුවරුව විවෘත කරන්න.',
+            english: 'Turn on the camera, share your screen, or open the whiteboard.',
+            tamil: 'கேமராவை இயக்கவும், திரையைப் பகிரவும் அல்லது வெள்ளைப்பலகையைத் திறக்கவும்.',
+            sinhala: 'කැමරාව ක්‍රියාත්මක කරන්න, තිරය බෙදාගන්න, නැතහොත් සුදු පුවරුව විවෘත කරන්න.',
           );
 
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF0B1220) : const Color(0xFFE8EDF3),
+          color: Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF0B1220)
+              : const Color(0xFFE8EDF3),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -126,7 +240,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
                   message,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Theme.of(context).brightness == Brightness.dark ? const Color(0xFFADB5C2) : const Color(0xFF4B5563),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFFADB5C2)
+                        : const Color(0xFF4B5563),
                     fontSize: 14,
                   ),
                 ),
@@ -167,12 +283,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
             Text(
               adminUiText(
                 language,
-                english:
-                    'Record on your own with the camera, your screen, the whiteboard, or all of them together.',
-                tamil:
-                    'கேமரா, திரை, வெள்ளைப்பலகை அல்லது அனைத்தையும் ஒன்றாகப் பதிவு செய்யுங்கள்.',
-                sinhala:
-                    'කැමරාව, තිරය, සුදු පුවරුව හෝ ඒ සියල්ල එකට භාවිතා කර පටිගත කරන්න.',
+                english: 'Record on your own with the camera, your screen, the whiteboard, or all of them together.',
+                tamil: 'கேமரா, திரை, வெள்ளைப்பலகை அல்லது அனைத்தையும் ஒன்றாகப் பதிவு செய்யுங்கள்.',
+                sinhala: 'කැමරාව, තිරය, සුදු පුවරුව හෝ ඒ සියල්ල එකට භාවිතා කර පටිගත කරන්න.',
               ),
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: colorScheme.onSurfaceVariant),
@@ -321,7 +434,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
               adminUiText(
                 language,
                 english: 'Screen sharing depends on the phone or browser.',
-                tamil: 'திரைப் பகிர்வு உங்கள் சாதனம் அல்லது உலாவியைப் பொறுத்தது.',
+                tamil:
+                    'திரைப் பகிர்வு உங்கள் சாதனம் அல்லது உலாவியைப் பொறுத்தது.',
                 sinhala:
                     'තිරය බෙදාගැනීම ඔබගේ දුරකථනය හෝ බ්‍රවුසරය මත රඳා පවතී.',
               ),
@@ -330,7 +444,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => _startRecording(language),
+              onPressed: () => _showRecordOptions(language),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 minimumSize: const Size.fromHeight(48),
@@ -367,6 +481,10 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
 enum _RecordingDestination { cloud, device }
 
 enum _RecordingSource { camera, screen, whiteboard }
+
+enum _RecordArea { full, partial }
+
+enum _RecordAudio { none, media, mediaAndMic }
 
 class _ChoiceCard extends StatelessWidget {
   const _ChoiceCard({
