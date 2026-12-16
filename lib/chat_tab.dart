@@ -31,6 +31,10 @@ class ChatTab extends StatefulWidget {
   final Group? group;
   final VoidCallback? onOpenMetaAiChat;
   final VoidCallback? onOpenAiTeacher;
+  final Future<void> Function(
+    List<MemberChatContact> Function() contactsProvider,
+  )?
+  onOpenAiTeacherWithContacts;
   final List<MemberChatContact> Function()? contactsProvider;
   final int? Function(MemberChatContact contact)? groupIdProvider;
   final String? Function(MemberChatContact contact)? conversationIdProvider;
@@ -49,6 +53,7 @@ class ChatTab extends StatefulWidget {
     this.group,
     this.onOpenMetaAiChat,
     this.onOpenAiTeacher,
+    this.onOpenAiTeacherWithContacts,
     this.contactsProvider,
     this.groupIdProvider,
     this.conversationIdProvider,
@@ -261,6 +266,27 @@ class _ChatTabState extends State<ChatTab> {
         ),
       ),
     ];
+  }
+
+  Future<void> _openAiWithContacts() async {
+    final callback = widget.onOpenAiTeacherWithContacts;
+    final memberId = widget.memberId;
+    final group = widget.group;
+
+    if (callback == null || memberId == null || group == null) {
+      widget.onOpenAiTeacher?.call();
+      return;
+    }
+
+    await callback(() {
+      if (!mounted ||
+          widget.memberId != memberId ||
+          widget.group?.id != group.id) {
+        return <MemberChatContact>[];
+      }
+
+      return _allContacts(memberId: memberId, group: group);
+    });
   }
 
   int? _groupIdFor(MemberChatContact contact) {
@@ -915,7 +941,7 @@ class _ChatTabState extends State<ChatTab> {
                             if (!_busy) _aiSelected = !_aiSelected;
                           });
                         } else {
-                          widget.onOpenAiTeacher?.call();
+                          _openAiWithContacts();
                         }
                       },
                     );
@@ -1265,7 +1291,7 @@ class _ChatTabState extends State<ChatTab> {
                 heroTag: 'member_chat_ai',
                 backgroundColor: colors.surfaceContainerHighest,
                 tooltip: 'Airo AI',
-                onPressed: widget.onOpenAiTeacher,
+                onPressed: _openAiWithContacts,
                 child: Container(
                   width: 32,
                   height: 32,

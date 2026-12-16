@@ -726,6 +726,8 @@ class _HomeShellState extends State<HomeShell> {
         memberId: widget.member.id,
         group: widget.group,
         onOpenAiTeacher: _openAiTeacher,
+        onOpenAiTeacherWithContacts: (provider) =>
+            _openAiTeacher(forwardContactsProvider: provider),
         notificationContactId: _pendingNotificationContactId,
         onNotificationConsumed: () {
           if (!mounted) return;
@@ -1665,7 +1667,9 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _openAiTeacher() async {
+  Future<void> _openAiTeacher({
+    List<MemberChatContact> Function()? forwardContactsProvider,
+  }) async {
     try {
       final storage = await StorageService.init();
       await storage.setLanguage(
@@ -1685,6 +1689,8 @@ class _HomeShellState extends State<HomeShell> {
               overrides: [storageServiceProvider.overrideWithValue(storage)],
               child: Scaffold(
                 body: AiroAiScreen(
+                  memberName: _memberName,
+                  forwardContactsProvider: forwardContactsProvider,
                   memberId: widget.member.id,
                   groupId: widget.group.id,
                 ),

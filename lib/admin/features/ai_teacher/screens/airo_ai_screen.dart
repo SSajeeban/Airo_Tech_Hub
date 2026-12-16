@@ -8,6 +8,11 @@ import 'package:file_picker/file_picker.dart';
 
 import '../../../../chat_camera_screen.dart';
 import '../../../../airo_history.dart';
+import '../../../../member_chat_contact.dart';
+import '../../../../chat_forward_screen.dart';
+import '../../../../chat_block_store.dart';
+import '../../../../mock_chat_store.dart';
+import '../../../../services/chat_service.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -18,7 +23,16 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/localization/admin_localizations.dart';
 
 class AiroAiScreen extends ConsumerStatefulWidget {
-  const AiroAiScreen({super.key, this.memberId, this.groupId});
+  const AiroAiScreen({
+    super.key,
+    this.memberId,
+    this.groupId,
+    this.memberName,
+    this.forwardContactsProvider,
+  });
+
+  final String? memberName;
+  final List<MemberChatContact> Function()? forwardContactsProvider;
   final int? memberId;
   final int? groupId;
   @override
@@ -26,6 +40,471 @@ class AiroAiScreen extends ConsumerStatefulWidget {
 }
 
 class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
+  bool get _isMemberAi => widget.memberId != null && widget.groupId != null;
+
+  Future<void> _showMessageActions(
+    BuildContext messageContext,
+    AiroMessage message,
+  ) async {
+    debugPrint(
+      'AI MENU: user=${message.user}, member=$_isMemberAi, '
+      'busy=$_busy, loading=$_loading, historyFailed=$_historyFailed',
+    );
+
+    if (!_isMemberAi || _busy || _loading || _historyFailed) return;
+
+    final box = messageContext.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context, rootOverlay: true).context.findRenderObject()
+            as RenderBox?;
+
+    if (box == null || overlay == null || !box.hasSize) return;
+
+    var position = box.localToGlobal(Offset.zero, ancestor: overlay);
+
+    final requiredTop = MediaQuery.of(context).viewPadding.top + 88.0;
+
+    if (position.dy < requiredTop && _scroll.hasClients) {
+      final scrollPosition = _scroll.position;
+
+      final target = (scrollPosition.pixels - (requiredTop - position.dy))
+          .clamp(scrollPosition.minScrollExtent, scrollPosition.maxScrollExtent)
+          .toDouble();
+
+      await _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+      );
+
+      if (!mounted || !messageContext.mounted || !box.attached) {
+        return;
+      }
+
+      position = box.localToGlobal(Offset.zero, ancestor: overlay);
+    }
+
+    final colors = Theme.of(context).colorScheme;
+    final screenWidth = overlay.size.width;
+    final menuWidth = (screenWidth - 16).clamp(0.0, 280.0).toDouble();
+
+    const menuHeight = 72.0;
+    const gap = 8.0;
+
+    final safeTop = MediaQuery.of(context).padding.top;
+    final top = position.dy - menuHeight - gap;
+
+    debugPrint(
+      'AI MENU POSITION: user=${message.user}, top=$top, safeTop=$safeTop',
+    );
+
+    if (top < safeTop) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Scroll down slightly to open message actions'),
+        ),
+      );
+      return;
+    }
+
+    final preferredLeft = message.user
+        ? position.dx + box.size.width - menuWidth
+        : position.dx;
+
+    final left = preferredLeft
+        .clamp(8.0, screenWidth - menuWidth - 8)
+        .toDouble();
+
+    final action = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close message actions',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 100),
+      pageBuilder: (dialogContext, _, _) {
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: top,
+              width: menuWidth,
+              height: menuHeight,
+              child: Material(
+                color: colors.surface,
+                elevation: 8,
+                borderRadius: BorderRadius.circular(14),
+                child: Row(
+                  children: [
+                    Expanded(child: _messageActionButton('Reply', Icons.reply)),
+                    Expanded(
+                      child: _messageActionButton('Forward', Icons.forward),
+                    ),
+                    Expanded(child: _messageActionButton('Copy', Icons.copy)),
+                    Expanded(
+                      child: _messageActionButton(
+                        'Delete',
+                        Icons.delete_outline,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (!mounted || action == null) return;
+
+    if (action == 'Forward') {
+      await _forwardAiMessage(message);
+      return;
+    }
+
+    if (action == 'Reply') {
+      setState(() => _replyMessage = message);
+      _replyFocus.requestFocus();
+      return;
+    }
+
+    if (action == 'Delete') {
+      await _deleteAiMessage(message);
+      return;
+    }
+
+    if (action == 'Copy') {
+      await Clipboard.setData(ClipboardData(text: message.text));
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Message copied')));
+    }
+  }
+
+  String _aiActionLabel(String action) {
+    final language =
+        _language ?? normalizeAdminLanguage(ref.read(languageProvider));
+
+    switch (action) {
+      case 'Reply':
+        return adminUiText(
+          language,
+          english: 'Reply',
+          tamil: 'பதிலளி',
+          sinhala: 'පිළිතුරු',
+        );
+      case 'Forward':
+        return adminUiText(
+          language,
+          english: 'Forward',
+          tamil: 'அனுப்பு',
+          sinhala: 'යොමු කරන්න',
+        );
+      case 'Copy':
+        return adminUiText(
+          language,
+          english: 'Copy',
+          tamil: 'நகலெடு',
+          sinhala: 'පිටපත්',
+        );
+      case 'Delete':
+        return adminUiText(
+          language,
+          english: 'Delete',
+          tamil: 'நீக்கு',
+          sinhala: 'මකන්න',
+        );
+      default:
+        return action;
+    }
+  }
+
+  Widget _messageActionButton(String action, IconData icon) {
+    final color = action == 'Delete'
+        ? Theme.of(context).colorScheme.error
+        : Theme.of(context).colorScheme.onSurface;
+
+    return Builder(
+      builder: (menuContext) => InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => Navigator.of(menuContext).pop(action),
+        child: SizedBox(
+          width: 64,
+          height: 56,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 22),
+              const SizedBox(height: 4),
+              Text(
+                _aiActionLabel(action),
+                style: TextStyle(fontSize: 11, color: color),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteAiMessage(AiroMessage message) async {
+    if (!_isMemberAi || _busy || _historyFailed) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete message?'),
+        content: const Text(
+          'This message will be removed from your AI conversation.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true || _busy) return;
+
+    final index = _messages.indexOf(message);
+    if (index < 0) return;
+
+    final previousFeedback = _feedback[message];
+
+    setState(() {
+      _busy = true;
+      _messages.removeAt(index);
+      if (_replyMessage == message) {
+        _replyMessage = null;
+      }
+      _feedback.remove(message);
+    });
+
+    try {
+      await _saveHistory();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _messages.insert(index, message);
+          if (previousFeedback != null) {
+            _feedback[message] = previousFeedback;
+          }
+          _error = 'Could not delete message.';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  bool _forwardingAiMessage = false;
+
+  Future<List<MemberChatContact>> _loadAiForwardContacts() async {
+    final memberId = widget.memberId;
+    final provider = widget.forwardContactsProvider;
+
+    if (memberId == null || provider == null) {
+      return <MemberChatContact>[];
+    }
+
+    final contacts = <MemberChatContact>[];
+    final seen = <String>{};
+
+    for (final contact in provider()) {
+      if (!seen.add(contact.id)) continue;
+
+      final blocked = await ChatBlockStore.isBlocked(
+        memberId: memberId,
+        contactId: contact.id,
+      );
+
+      if (!blocked) contacts.add(contact);
+    }
+
+    return contacts;
+  }
+
+  Future<void> _forwardAiMessage(AiroMessage message) async {
+    final memberId = widget.memberId;
+    final groupId = widget.groupId;
+    final memberName = widget.memberName;
+
+    if (!_isMemberAi ||
+        _busy ||
+        _forwardingAiMessage ||
+        memberId == null ||
+        groupId == null ||
+        memberName == null ||
+        message.text.trim().isEmpty) {
+      return;
+    }
+
+    _forwardingAiMessage = true;
+    FocusScope.of(context).unfocus();
+
+    try {
+      final contacts = await _loadAiForwardContacts();
+
+      if (!mounted) return;
+
+      if (contacts.isEmpty) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('No contacts available')));
+        return;
+      }
+
+      final selected = await Navigator.of(context).push<Set<String>>(
+        MaterialPageRoute<Set<String>>(
+          builder: (_) =>
+              ChatForwardScreen(contacts: contacts, messageCount: 1),
+        ),
+      );
+
+      if (!mounted || selected == null || selected.isEmpty) return;
+
+      final latestContacts = await _loadAiForwardContacts();
+      final available = {
+        for (final contact in latestContacts) contact.id: contact,
+      };
+
+      final store = MockChatStore.instance;
+      var sent = 0;
+      var failed = 0;
+
+      for (final id in selected) {
+        if (!mounted) return;
+
+        final contact = available[id];
+
+        if (contact == null) {
+          failed++;
+          continue;
+        }
+
+        try {
+          final blocked = await ChatBlockStore.isBlocked(
+            memberId: memberId,
+            contactId: id,
+          );
+
+          if (!mounted) return;
+
+          if (blocked) {
+            failed++;
+            continue;
+          }
+
+          final conversationId = store.conversationKey(
+            memberId: memberId,
+            contactId: contact.id,
+          );
+
+          if (conversationId.startsWith('fb:')) {
+            await sendChatText(
+              otherEmail: conversationId.substring(3),
+              senderName: memberName,
+              text: message.text,
+            );
+          } else {
+            store.sendText(
+              groupId: groupId,
+              senderId: memberId,
+              senderName: memberName,
+              conversationId: conversationId,
+              text: message.text,
+            );
+          }
+
+          sent++;
+        } catch (_) {
+          failed++;
+        }
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            failed == 0
+                ? 'Message forwarded to $sent chat(s)'
+                : 'Forwarded: $sent, Failed: $failed',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not forward message')),
+      );
+    } finally {
+      _forwardingAiMessage = false;
+    }
+  }
+
+  Widget _wrapAiMessageBubble(AiroMessage message, Widget child) {
+    if (!_isMemberAi) return child;
+
+    return Builder(
+      builder: (messageContext) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _showMessageActions(messageContext, message),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildSavedReplyQuote(AiroMessage message) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.surface.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(8),
+        border: Border(left: BorderSide(color: colors.primary, width: 4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message.replyUser == true ? 'You' : 'Airo AI',
+            style: TextStyle(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            message.replyText ?? '',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  AiroMessage? _replyMessage;
+  final _replyFocus = FocusNode();
+
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _messages = <AiroMessage>[];
@@ -94,6 +573,7 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
     setState(() {
       _busy = true;
       _messages.clear();
+      _replyMessage = null;
       _error = null;
     });
     try {
@@ -312,6 +792,7 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
   void dispose() {
     _voiceSession++;
     _speech.cancel();
+    _replyFocus.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -339,6 +820,10 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
     _voiceSession++;
 
     final prompt = _input.text.trim();
+    final reply = _replyMessage;
+    final aiPrompt = reply == null
+        ? prompt
+        : 'Referenced message:\n${reply.text}\n\nQuestion:\n$prompt';
     if (_listening ||
         _voiceStarting ||
         _busy ||
@@ -350,8 +835,15 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
       return;
     }
     setState(() {
-      _messages.add((user: true, text: prompt, time: DateTime.now()));
+      _messages.add((
+        user: true,
+        text: prompt,
+        time: DateTime.now(),
+        replyText: reply?.text,
+        replyUser: reply?.user,
+      ));
       _input.clear();
+      _replyMessage = null;
       _busy = true;
       _stopRequested = false;
       _error = null;
@@ -363,20 +855,29 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
       final answer = await ref
           .read(apiClientProvider)
           .askAiTeacher(
-            prompt: prompt,
+            prompt: aiPrompt,
             taskType: 'question',
             language: _language ?? normalizeAdminLanguage(language),
           );
       if (!mounted || _stopRequested) return;
       setState(
-        () => _messages.add((user: false, text: answer, time: DateTime.now())),
+        () => _messages.add((
+          user: false,
+          text: answer,
+          time: DateTime.now(),
+          replyText: null,
+          replyUser: null,
+        )),
       );
       await _saveHistory();
     } catch (_) {
       if (mounted && !_stopRequested) {
         setState(() {
           _error = 'Could not get a response. Please try again.';
-          if (_input.text.isEmpty) _input.text = prompt;
+          if (_input.text.isEmpty) {
+            _input.text = prompt;
+            _replyMessage = reply;
+          }
         });
       }
     } finally {
@@ -615,7 +1116,9 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
                     )
                   : ListView.builder(
                       controller: _scroll,
-                      padding: const EdgeInsets.all(16),
+                      padding: _isMemberAi
+                          ? const EdgeInsets.fromLTRB(16, 96, 16, 16)
+                          : const EdgeInsets.all(16),
                       itemCount: visibleMessages.length,
                       itemBuilder: (context, index) {
                         final message = visibleMessages[index];
@@ -652,145 +1155,160 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
                           alignment: message.user
                               ? Alignment.centerRight
                               : Alignment.centerLeft,
-                          child: Container(
-                            constraints: const BoxConstraints(maxWidth: 650),
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: message.user
-                                  ? colors.primaryContainer
-                                  : colors.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (showDate)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
+                          child: _wrapAiMessageBubble(
+                            message,
+                            Container(
+                              constraints: const BoxConstraints(maxWidth: 650),
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: message.user
+                                    ? colors.primaryContainer
+                                    : colors.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (showDate)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        bottom: 10,
+                                      ),
+                                      child: Text(
+                                        dateLabel,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colors.onSurfaceVariant,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  if (_isMemberAi && message.replyText != null)
+                                    _buildSavedReplyQuote(message),
+                                  _isMemberAi
+                                      ? Text(message.text)
+                                      : SelectableText(message.text),
+                                  const SizedBox(height: 6),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    widthFactor: 1,
                                     child: Text(
-                                      dateLabel,
+                                      DateFormat('h:mm a').format(messageDate),
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 10,
                                         color: colors.onSurfaceVariant,
-                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ),
-                                SelectableText(message.text),
-                                const SizedBox(height: 6),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  widthFactor: 1,
-                                  child: Text(
-                                    DateFormat('h:mm a').format(messageDate),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                                if (!message.user)
-                                  Wrap(
-                                    children: [
-                                      IconButton(
-                                        tooltip: 'Like',
-                                        icon: Icon(
-                                          _feedback[message] == 1
-                                              ? Icons.thumb_up
-                                              : Icons.thumb_up_outlined,
-                                          size: 18,
+                                  if (!message.user)
+                                    Wrap(
+                                      children: [
+                                        IconButton(
+                                          tooltip: 'Like',
+                                          icon: Icon(
+                                            _feedback[message] == 1
+                                                ? Icons.thumb_up
+                                                : Icons.thumb_up_outlined,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => setState(() {
+                                            if (_feedback[message] == 1) {
+                                              _feedback.remove(message);
+                                            } else {
+                                              _feedback[message] = 1;
+                                            }
+                                          }),
                                         ),
-                                        onPressed: () => setState(() {
-                                          if (_feedback[message] == 1) {
-                                            _feedback.remove(message);
-                                          } else {
-                                            _feedback[message] = 1;
-                                          }
-                                        }),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Dislike',
-                                        icon: Icon(
-                                          _feedback[message] == -1
-                                              ? Icons.thumb_down
-                                              : Icons.thumb_down_outlined,
-                                          size: 18,
+                                        IconButton(
+                                          tooltip: 'Dislike',
+                                          icon: Icon(
+                                            _feedback[message] == -1
+                                                ? Icons.thumb_down
+                                                : Icons.thumb_down_outlined,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => setState(() {
+                                            if (_feedback[message] == -1) {
+                                              _feedback.remove(message);
+                                            } else {
+                                              _feedback[message] = -1;
+                                            }
+                                          }),
                                         ),
-                                        onPressed: () => setState(() {
-                                          if (_feedback[message] == -1) {
-                                            _feedback.remove(message);
-                                          } else {
-                                            _feedback[message] = -1;
-                                          }
-                                        }),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Regenerate response',
-                                        icon: const Icon(
-                                          Icons.refresh,
-                                          size: 18,
-                                        ),
-                                        onPressed:
-                                            _listening ||
-                                                _voiceStarting ||
-                                                _busy ||
-                                                _loading ||
-                                                _historyFailed ||
-                                                _picking ||
-                                                _attachmentName != null
-                                            ? null
-                                            : () async {
-                                                final position = _messages
-                                                    .indexOf(message);
-                                                for (
-                                                  int i = position - 1;
-                                                  i >= 0;
-                                                  i--
-                                                ) {
-                                                  if (_messages[i].user) {
-                                                    if (_input.text
-                                                        .trim()
-                                                        .isNotEmpty) {
-                                                      ScaffoldMessenger.of(
-                                                        context,
-                                                      ).showSnackBar(
-                                                        const SnackBar(
-                                                          content: Text(
-                                                            'Send or clear your current draft first.',
+                                        IconButton(
+                                          tooltip: 'Regenerate response',
+                                          icon: const Icon(
+                                            Icons.refresh,
+                                            size: 18,
+                                          ),
+                                          onPressed:
+                                              _listening ||
+                                                  _voiceStarting ||
+                                                  _busy ||
+                                                  _loading ||
+                                                  _historyFailed ||
+                                                  _picking ||
+                                                  _attachmentName != null
+                                              ? null
+                                              : () async {
+                                                  final position = _messages
+                                                      .indexOf(message);
+                                                  for (
+                                                    int i = position - 1;
+                                                    i >= 0;
+                                                    i--
+                                                  ) {
+                                                    if (_messages[i].user) {
+                                                      if (_input.text
+                                                          .trim()
+                                                          .isNotEmpty) {
+                                                        ScaffoldMessenger.of(
+                                                          context,
+                                                        ).showSnackBar(
+                                                          const SnackBar(
+                                                            content: Text(
+                                                              'Send or clear your current draft first.',
+                                                            ),
                                                           ),
-                                                        ),
-                                                      );
+                                                        );
+                                                        return;
+                                                      }
+                                                      _input.text =
+                                                          _messages[i].text;
+                                                      await _send(language);
                                                       return;
                                                     }
-                                                    _input.text =
-                                                        _messages[i].text;
-                                                    await _send(language);
-                                                    return;
                                                   }
-                                                }
-                                              },
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Copy',
-                                        icon: const Icon(Icons.copy, size: 18),
-                                        onPressed: () => Clipboard.setData(
-                                          ClipboardData(text: message.text),
+                                                },
                                         ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'Share',
-                                        icon: const Icon(Icons.share, size: 18),
-                                        onPressed: () async {
-                                          await SharePlus.instance.share(
-                                            ShareParams(text: message.text),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                              ],
+                                        IconButton(
+                                          tooltip: 'Copy',
+                                          icon: const Icon(
+                                            Icons.copy,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => Clipboard.setData(
+                                            ClipboardData(text: message.text),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Share',
+                                          icon: const Icon(
+                                            Icons.share,
+                                            size: 18,
+                                          ),
+                                          onPressed: () async {
+                                            await SharePlus.instance.share(
+                                              ShareParams(text: message.text),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                         );
@@ -824,6 +1342,48 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
               Padding(
                 padding: const EdgeInsets.all(8),
                 child: Text(_error!, style: TextStyle(color: colors.error)),
+              ),
+            if (_isMemberAi && _replyMessage != null)
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border(
+                    left: BorderSide(color: colors.primary, width: 4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.reply, color: colors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _replyMessage!.user ? 'You' : 'Airo AI',
+                            style: TextStyle(
+                              color: colors.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            _replyMessage!.text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Cancel reply',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() => _replyMessage = null),
+                    ),
+                  ],
+                ),
               ),
             if (_attachmentName != null)
               Column(
@@ -900,6 +1460,7 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
                       },
                       child: TextField(
                         controller: _input,
+                        focusNode: _replyFocus,
                         enabled:
                             !_loading &&
                             !_historyFailed &&
