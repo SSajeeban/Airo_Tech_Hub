@@ -808,19 +808,39 @@ class _HomeShellState extends State<HomeShell> {
             }
           },
           items: [
-            GlassNavItem(icon: AppIcons.home, activeIcon: AppIcons.homeActive, label: _tr('Home')),
-            GlassNavItem(icon: AppIcons.chat, activeIcon: AppIcons.chatActive, label: _tr('Chat')),
+            GlassNavItem(
+              icon: AppIcons.home,
+              activeIcon: AppIcons.homeActive,
+              label: _tr('Home'),
+            ),
+            GlassNavItem(
+              icon: AppIcons.chat,
+              activeIcon: AppIcons.chatActive,
+              label: _tr('Chat'),
+            ),
             GlassNavItem(
               icon: Icons.campaign_outlined,
               activeIcon: Icons.campaign,
-              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'அறிவிப்பு' : _tr('Notices'),
+              label:
+                  MediaQuery.sizeOf(context).width < 600 &&
+                      AppSettings.instance.isTamil
+                  ? 'அறிவிப்பு'
+                  : _tr('Notices'),
             ),
             GlassNavItem(
               icon: AppIcons.meetings,
               activeIcon: AppIcons.meetingsActive,
-              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'கூட்டம்' : _tr('Meetings'),
+              label:
+                  MediaQuery.sizeOf(context).width < 600 &&
+                      AppSettings.instance.isTamil
+                  ? 'கூட்டம்'
+                  : _tr('Meetings'),
             ),
-            GlassNavItem(icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: _tr('More')),
+            GlassNavItem(
+              icon: Icons.more_horiz,
+              activeIcon: Icons.more_horiz,
+              label: _tr('More'),
+            ),
           ],
         ),
       ),
@@ -903,11 +923,19 @@ class _HomeShellState extends State<HomeShell> {
         );
         return Stack(
           children: [
-            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
-              child: GestureDetector(behavior: HitTestBehavior.opaque,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTapUp: (d) {
                   final tabW = (screenWidth - 32) / 5;
-                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  final i = ((d.localPosition.dx - 16) / tabW)
+                      .floor()
+                      .clamp(0, 4)
+                      .toInt();
                   Navigator.pop(menuContext);
                   if (i != 4) setState(() => _index = i);
                 },
@@ -1755,8 +1783,8 @@ class _HomeShellState extends State<HomeShell> {
                 ? _memberName[0].toUpperCase()
                 : 'A';
 
-            Future<void> openEditor() async {
-              await _editProfile();
+            Future<void> openEditor([String section = 'all']) async {
+              await _editProfile(section: section);
               if (context.mounted) {
                 refreshProfile(() {});
               }
@@ -1767,6 +1795,7 @@ class _HomeShellState extends State<HomeShell> {
               required Color iconColor,
               required String title,
               required String subtitle,
+              String section = 'all',
             }) {
               return ListTile(
                 contentPadding: const EdgeInsets.symmetric(
@@ -1805,7 +1834,7 @@ class _HomeShellState extends State<HomeShell> {
                   color: textColor,
                   size: 22,
                 ),
-                onTap: openEditor,
+                onTap: () => openEditor(section),
               );
             }
 
@@ -1988,6 +2017,7 @@ class _HomeShellState extends State<HomeShell> {
                                               menuItem(
                                                 icon: Icons
                                                     .person_outline_rounded,
+                                                section: 'personal',
                                                 iconColor: const Color(
                                                   0xFF1A9688,
                                                 ),
@@ -2011,6 +2041,7 @@ class _HomeShellState extends State<HomeShell> {
                                               menuItem(
                                                 icon: Icons
                                                     .contact_phone_outlined,
+                                                section: 'contact',
                                                 iconColor: const Color(
                                                   0xFF116B9E,
                                                 ),
@@ -2033,6 +2064,7 @@ class _HomeShellState extends State<HomeShell> {
                                               ),
                                               menuItem(
                                                 icon: Icons.info_outline,
+                                                section: 'about',
                                                 iconColor: const Color(
                                                   0xFF36AC6C,
                                                 ),
@@ -2182,7 +2214,7 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _editProfile() async {
+  Future<void> _editProfile({String section = 'all'}) async {
     _nameController.text = _memberName;
     _phoneController.text = _memberPhone;
 
@@ -2244,7 +2276,25 @@ class _HomeShellState extends State<HomeShell> {
                             ),
                             Expanded(
                               child: Text(
-                                _tr('Edit profile'),
+                                section == 'personal'
+                                    ? (AppSettings.instance.isSinhala
+                                          ? 'පෞද්ගලික විස්තර'
+                                          : (_isTamil
+                                                ? 'தனிப்பட்ட விவரங்கள்'
+                                                : 'Personal Details'))
+                                    : section == 'contact'
+                                    ? (AppSettings.instance.isSinhala
+                                          ? 'සම්බන්ධතා තොරතුරු'
+                                          : (_isTamil
+                                                ? 'தொடர்பு விவரங்கள்'
+                                                : 'Contact Information'))
+                                    : section == 'about'
+                                    ? (AppSettings.instance.isSinhala
+                                          ? 'මා ගැන'
+                                          : (_isTamil
+                                                ? 'என்னைப் பற்றி'
+                                                : 'About Me'))
+                                    : _tr('Edit profile'),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -2406,44 +2456,51 @@ class _HomeShellState extends State<HomeShell> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                              TextFormField(
-                                                controller: _nameController,
-                                                onChanged: (_) =>
-                                                    setDialogState(() {}),
-                                                decoration: InputDecoration(
-                                                  labelText: _isTamil
-                                                      ? 'பெயர்'
-                                                      : 'Name',
+                                              if (section == 'all' ||
+                                                  section == 'personal')
+                                                TextFormField(
+                                                  controller: _nameController,
+                                                  onChanged: (_) =>
+                                                      setDialogState(() {}),
+                                                  decoration: InputDecoration(
+                                                    labelText: _isTamil
+                                                        ? 'பெயர்'
+                                                        : 'Name',
+                                                  ),
+                                                  validator: (value) =>
+                                                      value == null ||
+                                                          value.trim().isEmpty
+                                                      ? (_isTamil
+                                                            ? 'பெயரை உள்ளிடவும்'
+                                                            : 'Enter a name')
+                                                      : null,
                                                 ),
-                                                validator: (value) =>
-                                                    value == null ||
-                                                        value.trim().isEmpty
-                                                    ? (_isTamil
-                                                          ? 'பெயரை உள்ளிடவும்'
-                                                          : 'Enter a name')
-                                                    : null,
-                                              ),
-                                              const SizedBox(height: 8),
-                                              TextFormField(
-                                                controller: _phoneController,
-                                                keyboardType:
-                                                    TextInputType.phone,
-                                                decoration: InputDecoration(
-                                                  labelText: _isTamil
-                                                      ? 'தொலைபேசி'
-                                                      : 'Phone',
+                                              if (section == 'all' ||
+                                                  section == 'personal')
+                                                const SizedBox(height: 8),
+                                              if (section == 'all' ||
+                                                  section == 'personal')
+                                                TextFormField(
+                                                  controller: _phoneController,
+                                                  keyboardType:
+                                                      TextInputType.phone,
+                                                  decoration: InputDecoration(
+                                                    labelText: _isTamil
+                                                        ? 'தொலைபேசி'
+                                                        : 'Phone',
+                                                  ),
+                                                  validator: (value) =>
+                                                      value == null ||
+                                                          value.trim().isEmpty
+                                                      ? (_isTamil
+                                                            ? 'தொலைபேசி எண்ணை உள்ளிடவும்'
+                                                            : 'Enter a phone number')
+                                                      : null,
                                                 ),
-                                                validator: (value) =>
-                                                    value == null ||
-                                                        value.trim().isEmpty
-                                                    ? (_isTamil
-                                                          ? 'தொலைபேசி எண்ணை உள்ளிடவும்'
-                                                          : 'Enter a phone number')
-                                                    : null,
-                                              ),
                                               ..._buildExtraFields(
                                                 extraCtrls,
                                                 setDialogState,
+                                                section: section,
                                               ),
                                               const SizedBox(height: 24),
                                               FilledButton(
@@ -2558,90 +2615,102 @@ class _HomeShellState extends State<HomeShell> {
 
   List<Widget> _buildExtraFields(
     Map<String, TextEditingController> c,
-    StateSetter setS,
-  ) {
+    StateSetter setS, {
+    String section = 'all',
+  }) {
+    bool show(String s) => section == 'all' || section == s;
     return [
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['email'],
-        keyboardType: TextInputType.emailAddress,
-        decoration: InputDecoration(labelText: _tr('Email (optional)')),
-        validator: (v) => (v == null || v.trim().isEmpty || v.contains('@'))
-            ? null
-            : 'Enter a valid email',
-      ),
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['dob'],
-        readOnly: true,
-        decoration: InputDecoration(
-          labelText: _tr('Date of birth'),
-          suffixIcon: const Icon(Icons.calendar_today, size: 18),
+      if (show('contact')) const SizedBox(height: 8),
+      if (show('contact'))
+        TextFormField(
+          controller: c['email'],
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(labelText: _tr('Email (optional)')),
+          validator: (v) => (v == null || v.trim().isEmpty || v.contains('@'))
+              ? null
+              : 'Enter a valid email',
         ),
-        onTap: () async {
-          final d = await showDatePicker(
-            context: context,
-            initialDate: DateTime(2010),
-            firstDate: DateTime(1950),
-            lastDate: DateTime.now(),
-          );
-          if (d != null) {
-            c['dob']!.text =
-                '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+      if (show('personal')) const SizedBox(height: 8),
+      if (show('personal'))
+        TextFormField(
+          controller: c['dob'],
+          readOnly: true,
+          decoration: InputDecoration(
+            labelText: _tr('Date of birth'),
+            suffixIcon: const Icon(Icons.calendar_today, size: 18),
+          ),
+          onTap: () async {
+            final d = await showDatePicker(
+              context: context,
+              initialDate: DateTime(2010),
+              firstDate: DateTime(1950),
+              lastDate: DateTime.now(),
+            );
+            if (d != null) {
+              c['dob']!.text =
+                  '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+              setS(() {});
+            }
+          },
+        ),
+      if (show('personal')) const SizedBox(height: 8),
+      if (show('personal'))
+        DropdownButtonFormField<String>(
+          initialValue: ['Male', 'Female', 'Other'].contains(c['gender']!.text)
+              ? c['gender']!.text
+              : null,
+          decoration: InputDecoration(labelText: _tr('Gender (optional)')),
+          items: [
+            'Male',
+            'Female',
+            'Other',
+          ].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+          onChanged: (v) {
+            c['gender']!.text = v ?? '';
             setS(() {});
-          }
-        },
-      ),
-      const SizedBox(height: 8),
-      DropdownButtonFormField<String>(
-        initialValue: ['Male', 'Female', 'Other'].contains(c['gender']!.text)
-            ? c['gender']!.text
-            : null,
-        decoration: InputDecoration(labelText: _tr('Gender (optional)')),
-        items: [
-          'Male',
-          'Female',
-          'Other',
-        ].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
-        onChanged: (v) {
-          c['gender']!.text = v ?? '';
-          setS(() {});
-        },
-      ),
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['address'],
-        decoration: InputDecoration(labelText: _tr('Address / City')),
-      ),
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['bio'],
-        maxLines: 2,
-        maxLength: 120,
-        decoration: InputDecoration(labelText: _tr('About me')),
-      ),
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['parentName'],
-        decoration: InputDecoration(labelText: _tr('Parent / Guardian name')),
-      ),
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['parentPhone'],
-        keyboardType: TextInputType.phone,
-        decoration: InputDecoration(labelText: _tr('Parent / Guardian phone')),
-        validator: (v) =>
-            (v == null ||
-                v.trim().isEmpty ||
-                RegExp(r'^0\d{9}$').hasMatch(v.trim()))
-            ? null
-            : 'Enter 10 digits starting with 0',
-      ),
-      const SizedBox(height: 8),
-      TextFormField(
-        controller: c['school'],
-        decoration: InputDecoration(labelText: _tr('School name')),
-      ),
+          },
+        ),
+      if (show('contact')) const SizedBox(height: 8),
+      if (show('contact'))
+        TextFormField(
+          controller: c['address'],
+          decoration: InputDecoration(labelText: _tr('Address / City')),
+        ),
+      if (show('about')) const SizedBox(height: 8),
+      if (show('about'))
+        TextFormField(
+          controller: c['bio'],
+          maxLines: 2,
+          maxLength: 120,
+          decoration: InputDecoration(labelText: _tr('About me')),
+        ),
+      if (show('contact')) const SizedBox(height: 8),
+      if (show('contact'))
+        TextFormField(
+          controller: c['parentName'],
+          decoration: InputDecoration(labelText: _tr('Parent / Guardian name')),
+        ),
+      if (show('contact')) const SizedBox(height: 8),
+      if (show('contact'))
+        TextFormField(
+          controller: c['parentPhone'],
+          keyboardType: TextInputType.phone,
+          decoration: InputDecoration(
+            labelText: _tr('Parent / Guardian phone'),
+          ),
+          validator: (v) =>
+              (v == null ||
+                  v.trim().isEmpty ||
+                  RegExp(r'^0\d{9}$').hasMatch(v.trim()))
+              ? null
+              : 'Enter 10 digits starting with 0',
+        ),
+      if (show('personal')) const SizedBox(height: 8),
+      if (show('personal'))
+        TextFormField(
+          controller: c['school'],
+          decoration: InputDecoration(labelText: _tr('School name')),
+        ),
     ];
   }
 
