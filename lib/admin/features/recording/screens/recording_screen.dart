@@ -1,3 +1,4 @@
+import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,10 +20,14 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   _RecordArea _area = _RecordArea.full;
   _RecordAudio _audio = _RecordAudio.media;
   bool _showTouches = false;
+  CameraController? _camera;
+  bool _isRecording = false;
+  String? _savedPath;
 
   @override
   void dispose() {
     _titleController.dispose();
+    _camera?.dispose();
     super.dispose();
   }
 
@@ -34,16 +39,80 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
     });
   }
 
-  void _startRecording(String language) {
-    final message = adminUiText(
-      language,
-      english: 'Recording capture is not set up yet. Camera and screen capture support must be connected first.',
-      tamil: 'பதிவைப் தொடங்குவதற்கு கேமரா மற்றும் திரைப் பதிவு ஆதரவு தேவை.',
-      sinhala: 'පටිගත කිරීම ආරම්භ කිරීමට කැමරා සහ තිර පටිගත කිරීමේ සහාය සම්බන්ධ කළ යුතුය.',
-    );
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _startRecording(String language) async {
+    String t(String en, String ta, String si) =>
+        adminUiText(language, english: en, tamil: ta, sinhala: si);
+    void say(String m) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(m)));
+    }
+
+    if (!_selectedSources.contains(_RecordingSource.camera)) {
+      say(
+        t(
+          'Select Camera to record. Screen and whiteboard recording are not set up yet.',
+          'பதிவு செய்ய கேமராவைத் தேர்ந்தெடுக்கவும். திரை மற்றும் வெள்ளைப்பலகை பதிவு இன்னும் தயாராகவில்லை.',
+          'පටිගත කිරීමට කැමරාව තෝරන්න. තිරය සහ සුදු පුවරු පටිගත කිරීම තවම සකසා නැත.',
+        ),
+      );
+      return;
+    }
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        say(t('No camera found.', 'கேமரா இல்லை.', 'කැමරාවක් හමු නොවීය.'));
+        return;
+      }
+      final controller = CameraController(
+        cameras.first,
+        ResolutionPreset.medium,
+        enableAudio: _audio != _RecordAudio.none,
+      );
+      await controller.initialize();
+      await controller.startVideoRecording();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _camera = controller;
+        _isRecording = true;
+        _savedPath = null;
+      });
+    } catch (e) {
+      say(
+        '${t('Could not start recording', 'பதிவைத் தொடங்க முடியவில்லை', 'පටිගත කිරීම ආරම්භ කළ නොහැක')}: $e',
+      );
+    }
+  }
+
+  Future<void> _stopRecording(String language) async {
+    final controller = _camera;
+    if (controller == null || !_isRecording) return;
+    try {
+      final file = await controller.stopVideoRecording();
+      await controller.dispose();
+      if (!mounted) return;
+      setState(() {
+        _camera = null;
+        _isRecording = false;
+        _savedPath = file.path;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Saved: ${file.path}')));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _camera = null;
+        _isRecording = false;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Could not stop recording: $e')));
+    }
   }
 
   Future<void> _showRecordOptions(String language) async {
@@ -233,11 +302,13 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
+            if (_camera != null && _camera!.value.isInitialized)
+              Positioned.fill(child: CameraPreview(_camera!)),
             Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  message,
+                  _savedPath != null ? 'Saved: $_savedPath' : message,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Theme.of(context).brightness == Brightness.dark
@@ -444,7 +515,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton(
-              onPressed: () => _showRecordOptions(language),
+              onPressed: () => _isRecording
+                  ? _stopRecording(language)
+                  : _showRecordOptions(language),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 minimumSize: const Size.fromHeight(48),
@@ -455,7 +528,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
               child: Text(
                 adminUiText(
                   language,
-                  english: 'Start recording',
+                  english: _isRecording ? 'Stop recording' : 'Start recording',
                   tamil: 'பதிவைத் தொடங்கு',
                   sinhala: 'පටිගත කිරීම ආරම්භ කරන්න',
                 ),
