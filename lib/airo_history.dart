@@ -3,7 +3,13 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef AiroMessage = ({bool user, String text, DateTime time});
+typedef AiroMessage = ({
+  bool user,
+  String text,
+  DateTime time,
+  String? replyText,
+  bool? replyUser,
+});
 
 class AiroHistory {
   static final changes = ValueNotifier<int>(0);
@@ -18,6 +24,8 @@ class AiroHistory {
             user: item['user'] as bool,
             text: item['text'] as String,
             time: DateTime.parse(item['time'] as String),
+            replyText: item['replyText'] as String?,
+            replyUser: item['replyUser'] as bool?,
           ),
         )
         .toList();
@@ -38,6 +46,8 @@ class AiroHistory {
                 'user': m.user,
                 'text': m.text,
                 'time': m.time.toIso8601String(),
+                'replyText': m.replyText,
+                'replyUser': m.replyUser,
               },
             )
             .toList(),
