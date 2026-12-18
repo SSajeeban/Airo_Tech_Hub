@@ -293,36 +293,32 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final actualNow = DateTime.now();
     if (actualNow.isAfter(_meetingClock)) _meetingClock = actualNow;
     final now = _meetingClock;
-    final meetingsForSelectedDate =
+    final todayMeetings =
         meetings
+            .where((meeting) => DateUtils.isSameDay(meeting.scheduledTime, now))
+            .where((meeting) => meeting.durationMinutes > 0)
             .where(
               (meeting) =>
-                  DateUtils.isSameDay(meeting.scheduledTime, _selectedDate),
-            )
-            .where(
-              (meeting) =>
-                  !DateUtils.isSameDay(_selectedDate, now) ||
+                  !meeting.isLive ||
                   meeting.scheduledTime
                       .add(Duration(minutes: meeting.durationMinutes))
                       .isAfter(now),
             )
             .toList()
           ..sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
-    final nextMeetingExpiry = DateUtils.isSameDay(_selectedDate, now)
-        ? meetingsForSelectedDate
-              .map(
-                (meeting) => meeting.scheduledTime.add(
-                  Duration(minutes: meeting.durationMinutes),
-                ),
-              )
-              .where((expiry) => expiry.isAfter(now))
-              .fold<DateTime?>(null, (earliest, expiry) {
-                if (earliest == null || expiry.isBefore(earliest)) {
-                  return expiry;
-                }
-                return earliest;
-              })
-        : null;
+    final nextMeetingExpiry = todayMeetings
+        .map(
+          (meeting) => meeting.scheduledTime.add(
+            Duration(minutes: meeting.durationMinutes),
+          ),
+        )
+        .where((expiry) => expiry.isAfter(now))
+        .fold<DateTime?>(null, (earliest, expiry) {
+          if (earliest == null || expiry.isBefore(earliest)) {
+            return expiry;
+          }
+          return earliest;
+        });
     _scheduleMeetingExpiry(nextMeetingExpiry, now);
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -346,7 +342,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           onToday: _onToday,
         );
         final eventPanel = _EventCard(
-          meetings: meetingsForSelectedDate,
+          meetings: todayMeetings,
           groups: groups,
           selectedDate: _selectedDate,
           isTamil: isTamil,
@@ -1401,11 +1397,6 @@ class _EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final isToday =
-        selectedDate.year == today.year &&
-        selectedDate.month == today.month &&
-        selectedDate.day == today.day;
     final colors = Theme.of(context).colorScheme;
 
     return Container(
@@ -1429,17 +1420,11 @@ class _EventCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isToday
-                ? (isTamil
-                      ? 'இன்றைய கூட்டம்'
-                      : isSinhala
-                      ? 'අද රැස්වීම'
-                      : "Today's meeting")
-                : (isTamil
-                      ? 'தேர்ந்தெடுத்த நாளின் கூட்டம்'
-                      : isSinhala
-                      ? 'තෝරාගත් දින රැස්වීම'
-                      : 'Meeting on selected day'),
+            isTamil
+                ? 'இன்றைய கூட்டம்'
+                : isSinhala
+                ? 'අද රැස්වීම'
+                : "Today's meeting",
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),

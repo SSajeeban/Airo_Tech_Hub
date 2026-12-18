@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
@@ -152,8 +153,10 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
         content: Text(
           adminUiText(
             ref.read(languageProvider),
-            english: 'Payment created for ${created.length} ${created.length == 1 ? 'member' : 'members'}.',
-            tamil: '${created.length} உறுப்பினர்களுக்கான கட்டணம் உருவாக்கப்பட்டது.',
+            english:
+                'Payment created for ${created.length} ${created.length == 1 ? 'member' : 'members'}.',
+            tamil:
+                '${created.length} உறுப்பினர்களுக்கான கட்டணம் உருவாக்கப்பட்டது.',
             sinhala: 'සාමාජිකයින් ${created.length}ක් සඳහා ගෙවීම සාදන ලදී.',
           ),
         ),
@@ -228,15 +231,30 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                     icon: const Icon(Icons.add_rounded, size: 17),
                     label: Text(
                       compact
-                          ? adminUiText(language, english: 'Create', tamil: 'உருவாக்கு', sinhala: 'සාදන්න')
-                          : adminUiText(language, english: 'Create a payment', tamil: 'புதிய கட்டணம்', sinhala: 'ගෙවීමක් සාදන්න'),
+                          ? adminUiText(
+                              language,
+                              english: 'Create',
+                              tamil: 'உருவாக்கு',
+                              sinhala: 'සාදන්න',
+                            )
+                          : adminUiText(
+                              language,
+                              english: 'Create a payment',
+                              tamil: 'புதிய கட்டணம்',
+                              sinhala: 'ගෙවීමක් සාදන්න',
+                            ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 18),
               _sectionTitle(
-                adminUiText(language, english: 'Payment schedules', tamil: 'கட்டண அட்டவணைகள்', sinhala: 'ගෙවීම් කාලසටහන්'),
+                adminUiText(
+                  language,
+                  english: 'Payment schedules',
+                  tamil: 'கட்டண அட்டவணைகள்',
+                  sinhala: 'ගෙවීම් කාලසටහන්',
+                ),
                 isDark,
               ),
               const SizedBox(height: 10),
@@ -255,7 +273,12 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                 children: [
                   Expanded(
                     child: _sectionTitle(
-                      adminUiText(language, english: 'Member payments', tamil: 'உறுப்பினர் கட்டணங்கள்', sinhala: 'සාමාජික ගෙවීම්'),
+                      adminUiText(
+                        language,
+                        english: 'Member payments',
+                        tamil: 'உறுப்பினர் கட்டணங்கள்',
+                        sinhala: 'සාමාජික ගෙවීම්',
+                      ),
                       isDark,
                     ),
                   ),
@@ -266,7 +289,12 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                       initialValue: _selectedGroup,
                       isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: adminUiText(language, english: 'Group', tamil: 'குழு', sinhala: 'කණ්ඩායම'),
+                        labelText: adminUiText(
+                          language,
+                          english: 'Group',
+                          tamil: 'குழு',
+                          sinhala: 'කණ්ඩායම',
+                        ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
@@ -278,7 +306,12 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                               value: group,
                               child: Text(
                                 group == 'All groups'
-                                    ? adminUiText(language, english: 'All groups', tamil: 'அனைத்து குழுக்களும்', sinhala: 'සියලුම කණ්ඩායම්')
+                                    ? adminUiText(
+                                        language,
+                                        english: 'All groups',
+                                        tamil: 'அனைத்து குழுக்களும்',
+                                        sinhala: 'සියලුම කණ්ඩායම්',
+                                      )
                                     : group,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -359,13 +392,55 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
     }
 
     final headers = [
-      _paymentText(isTamil, isSinhala, english: 'Title', tamil: 'தலைப்பு', sinhala: 'මාතෘකාව'),
-      _paymentText(isTamil, isSinhala, english: 'Amount', tamil: 'தொகை', sinhala: 'මුදල'),
-      _paymentText(isTamil, isSinhala, english: 'Repeats', tamil: 'மீண்டும்', sinhala: 'නැවත සිදුවීම'),
-      _paymentText(isTamil, isSinhala, english: 'Applies to', tamil: 'பொருந்துவது', sinhala: 'අදාළ වන්නේ'),
-      _paymentText(isTamil, isSinhala, english: 'Starts on', tamil: 'தொடங்கும் தேதி', sinhala: 'ආරම්භක දිනය'),
-      _paymentText(isTamil, isSinhala, english: 'Status', tamil: 'நிலை', sinhala: 'තත්ත්වය'),
-      _paymentText(isTamil, isSinhala, english: 'Actions', tamil: 'செயல்கள்', sinhala: 'ක්‍රියා'),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Title',
+        tamil: 'தலைப்பு',
+        sinhala: 'මාතෘකාව',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Amount',
+        tamil: 'தொகை',
+        sinhala: 'මුදල',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Repeats',
+        tamil: 'மீண்டும்',
+        sinhala: 'නැවත සිදුවීම',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Applies to',
+        tamil: 'பொருந்துவது',
+        sinhala: 'අදාළ වන්නේ',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Starts on',
+        tamil: 'தொடங்கும் தேதி',
+        sinhala: 'ආරම්භක දිනය',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Status',
+        tamil: 'நிலை',
+        sinhala: 'තත්ත්වය',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Actions',
+        tamil: 'செயல்கள்',
+        sinhala: 'ක්‍රියා',
+      ),
     ];
     return _tableContainer(
       context,
@@ -412,11 +487,18 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                             : schedule.memberName,
                       ),
                       Text(
-                        DateFormat(
-                          'dd/MM/yyyy',
-                        ).format(schedule.startsOn ?? schedule.dueDate),
+                        DateFormat('dd/MM/yyyy')
+                            .format(schedule.startsOn ?? schedule.dueDate),
                       ),
-                      Text(_paymentText(isTamil, isSinhala, english: 'Active', tamil: 'செயலில்', sinhala: 'සක්‍රිය')),
+                      Text(
+                        _paymentText(
+                          isTamil,
+                          isSinhala,
+                          english: 'Active',
+                          tamil: 'செயலில்',
+                          sinhala: 'සක්‍රිය',
+                        ),
+                      ),
                       _deleteScheduleButton(ref, schedule, isTamil, isSinhala),
                     ],
                     widths: const [185, 110, 120, 210, 140, 100, 90],
@@ -466,14 +548,62 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
     }
 
     final headers = [
-      _paymentText(isTamil, isSinhala, english: 'Member', tamil: 'உறுப்பினர்', sinhala: 'සාමාජිකයා'),
-      _paymentText(isTamil, isSinhala, english: 'Group', tamil: 'குழு', sinhala: 'කණ්ඩායම'),
-      _paymentText(isTamil, isSinhala, english: 'Title', tamil: 'தலைப்பு', sinhala: 'මාතෘකාව'),
-      _paymentText(isTamil, isSinhala, english: 'Repeats', tamil: 'மீண்டும்', sinhala: 'නැවත සිදුවීම'),
-      _paymentText(isTamil, isSinhala, english: 'Amount', tamil: 'தொகை', sinhala: 'මුදල'),
-      _paymentText(isTamil, isSinhala, english: 'Due date', tamil: 'கடைசி தேதி', sinhala: 'ගෙවිය යුතු දිනය'),
-      _paymentText(isTamil, isSinhala, english: 'Status', tamil: 'நிலை', sinhala: 'තත්ත්වය'),
-      _paymentText(isTamil, isSinhala, english: 'Actions', tamil: 'செயல்கள்', sinhala: 'ක්‍රියා'),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Member',
+        tamil: 'உறுப்பினர்',
+        sinhala: 'සාමාජිකයා',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Group',
+        tamil: 'குழு',
+        sinhala: 'කණ්ඩායම',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Title',
+        tamil: 'தலைப்பு',
+        sinhala: 'මාතෘකාව',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Repeats',
+        tamil: 'மீண்டும்',
+        sinhala: 'නැවත සිදුවීම',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Amount',
+        tamil: 'தொகை',
+        sinhala: 'මුදල',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Due date',
+        tamil: 'கடைசி தேதி',
+        sinhala: 'ගෙවිය යුතු දිනය',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Status',
+        tamil: 'நிலை',
+        sinhala: 'තත්ත්වය',
+      ),
+      _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Actions',
+        tamil: 'செயல்கள்',
+        sinhala: 'ක්‍රියා',
+      ),
     ];
     return _tableContainer(
       context,
@@ -523,12 +653,20 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                           isSinhala,
                           english: payment.isPaid ? 'Paid' : 'Pending',
                           tamil: payment.isPaid ? 'செலுத்தப்பட்டது' : 'நிலுவை',
-                          sinhala: payment.isPaid ? 'ගෙවා ඇත' : 'ගෙවීමට නියමිතයි',
+                          sinhala: payment.isPaid
+                              ? 'ගෙවා ඇත'
+                              : 'ගෙවීමට නියමිතයි',
                         ),
                       ),
                       payment.isPaid
                           ? const SizedBox.shrink()
-                          : _markPaidButton(context, ref, payment, isTamil, isSinhala),
+                          : _markPaidButton(
+                              context,
+                              ref,
+                              payment,
+                              isTamil,
+                              isSinhala,
+                            ),
                     ],
                     widths: const [145, 165, 160, 90, 110, 115, 90, 100],
                   ),
@@ -659,10 +797,20 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
       context,
       title: schedule.title,
       subtitle:
-          '${schedule.appliesTo == 'Group' ? schedule.groupName : schedule.memberName} • ${_paymentValue(isTamil ? 'ta' : isSinhala ? 'si' : 'en', schedule.scheduleType)}',
+          '${schedule.appliesTo == 'Group' ? schedule.groupName : schedule.memberName} • ${_paymentValue(isTamil
+              ? 'ta'
+              : isSinhala
+              ? 'si'
+              : 'en', schedule.scheduleType)}',
       details:
           'LKR ${schedule.amount.toStringAsFixed(0)} • ${DateFormat('dd/MM/yyyy').format(schedule.startsOn ?? schedule.dueDate)}',
-      status: _paymentText(isTamil, isSinhala, english: 'Active', tamil: 'செயலில்', sinhala: 'සක්‍රිය'),
+      status: _paymentText(
+        isTamil,
+        isSinhala,
+        english: 'Active',
+        tamil: 'செயலில்',
+        sinhala: 'සක්‍රිය',
+      ),
       action: _deleteScheduleButton(ref, schedule, isTamil, isSinhala),
       isDark: isDark,
     );
@@ -682,7 +830,11 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
       subtitle:
           '${payment.groupName} • ${payment.title.isEmpty ? payment.scheduleType : payment.title}',
       details:
-          '${_paymentValue(isTamil ? 'ta' : isSinhala ? 'si' : 'en', payment.scheduleType)} • ${payment.currency} ${payment.amount.toStringAsFixed(0)} • ${DateFormat('dd/MM/yyyy').format(payment.dueDate)}',
+          '${_paymentValue(isTamil
+              ? 'ta'
+              : isSinhala
+              ? 'si'
+              : 'en', payment.scheduleType)} • ${payment.currency} ${payment.amount.toStringAsFixed(0)} • ${DateFormat('dd/MM/yyyy').format(payment.dueDate)}',
       status: _paymentText(
         isTamil,
         isSinhala,
@@ -795,6 +947,7 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
             if (item.id != payment.id) return item;
             return PaymentModel(
               id: item.id,
+              memberId: item.memberId,
               memberName: item.memberName,
               groupName: item.groupName,
               amount: item.amount,
@@ -818,7 +971,8 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                 isTamil,
                 isSinhala,
                 english: 'Marked ${payment.memberName} as paid.',
-                tamil: '${payment.memberName} கட்டணம் செலுத்தியதாக குறிக்கப்பட்டது.',
+                tamil:
+                    '${payment.memberName} கட்டணம் செலுத்தியதாக குறிக்கப்பட்டது.',
                 sinhala: '${payment.memberName} ගෙවූ බව සලකුණු කරන ලදී.',
               ),
             ),
@@ -960,20 +1114,40 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
             final twoColumns = constraints.maxWidth >= 500;
             final fields = <Widget>[
               _field(
-                label: adminUiText(language, english: 'Title', tamil: 'தலைப்பு', sinhala: 'මාතෘකාව'),
+                label: adminUiText(
+                  language,
+                  english: 'Title',
+                  tamil: 'தலைப்பு',
+                  sinhala: 'මාතෘකාව',
+                ),
                 child: TextFormField(
                   controller: _titleController,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
-                    hintText: adminUiText(language, english: 'e.g. Monthly tuition', tamil: 'எ.கா. மாதாந்திர கட்டணம்', sinhala: 'උදා: මාසික ගාස්තුව'),
+                    hintText: adminUiText(
+                      language,
+                      english: 'e.g. Monthly tuition',
+                      tamil: 'எ.கா. மாதாந்திர கட்டணம்',
+                      sinhala: 'උදා: මාසික ගාස්තුව',
+                    ),
                   ),
                   validator: (value) => value == null || value.trim().isEmpty
-                      ? adminUiText(language, english: 'Enter a payment title', tamil: 'கட்டணத் தலைப்பை உள்ளிடவும்', sinhala: 'ගෙවීම් මාතෘකාවක් ඇතුළත් කරන්න')
+                      ? adminUiText(
+                          language,
+                          english: 'Enter a payment title',
+                          tamil: 'கட்டணத் தலைப்பை உள்ளிடவும்',
+                          sinhala: 'ගෙවීම් මාතෘකාවක් ඇතුළත් කරන්න',
+                        )
                       : null,
                 ),
               ),
               _field(
-                label: adminUiText(language, english: 'Amount (LKR)', tamil: 'தொகை (LKR)', sinhala: 'මුදල (LKR)'),
+                label: adminUiText(
+                  language,
+                  english: 'Amount (LKR)',
+                  tamil: 'தொகை (LKR)',
+                  sinhala: 'මුදල (LKR)',
+                ),
                 child: TextFormField(
                   controller: _amountController,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -983,14 +1157,24 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                   validator: (value) {
                     final amount = double.tryParse(value?.trim() ?? '');
                     if (amount == null || !amount.isFinite || amount <= 0) {
-                      return adminUiText(language, english: 'Enter an amount greater than 0', tamil: '0-ஐ விட அதிகமான தொகையை உள்ளிடவும்', sinhala: '0ට වඩා වැඩි මුදලක් ඇතුළත් කරන්න');
+                      return adminUiText(
+                        language,
+                        english: 'Enter an amount greater than 0',
+                        tamil: '0-ஐ விட அதிகமான தொகையை உள்ளிடவும்',
+                        sinhala: '0ට වඩා වැඩි මුදලක් ඇතුළත් කරන්න',
+                      );
                     }
                     return null;
                   },
                 ),
               ),
               _field(
-                label: adminUiText(language, english: 'Repeats', tamil: 'மீண்டும்', sinhala: 'නැවත සිදුවීම'),
+                label: adminUiText(
+                  language,
+                  english: 'Repeats',
+                  tamil: 'மீண்டும்',
+                  sinhala: 'නැවත සිදුවීම',
+                ),
                 child: DropdownButtonFormField<String>(
                   initialValue: _repeat,
                   isExpanded: true,
@@ -998,11 +1182,48 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                   items: [
                     DropdownMenuItem(
                       value: 'One-time',
-                      child: Text(adminUiText(language, english: 'One-time', tamil: 'ஒருமுறை', sinhala: 'එක් වරක්')),
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'One-time',
+                          tamil: 'ஒருமுறை',
+                          sinhala: 'එක් වරක්',
+                        ),
+                      ),
                     ),
-                    DropdownMenuItem(value: 'Weekly', child: Text(adminUiText(language, english: 'Weekly', tamil: 'வாராந்திரம்', sinhala: 'සතිපතා'))),
-                    DropdownMenuItem(value: 'Monthly', child: Text(adminUiText(language, english: 'Monthly', tamil: 'மாதாந்திரம்', sinhala: 'මාසිකව'))),
-                    DropdownMenuItem(value: 'Yearly', child: Text(adminUiText(language, english: 'Yearly', tamil: 'ஆண்டுதோறும்', sinhala: 'වාර්ෂිකව'))),
+                    DropdownMenuItem(
+                      value: 'Weekly',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Weekly',
+                          tamil: 'வாராந்திரம்',
+                          sinhala: 'සතිපතා',
+                        ),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Monthly',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Monthly',
+                          tamil: 'மாதாந்திரம்',
+                          sinhala: 'මාසිකව',
+                        ),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Yearly',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Yearly',
+                          tamil: 'ஆண்டுதோறும்',
+                          sinhala: 'වාර්ෂිකව',
+                        ),
+                      ),
+                    ),
                   ],
                   onChanged: (value) {
                     if (value != null) setState(() => _repeat = value);
@@ -1010,14 +1231,39 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                 ),
               ),
               _field(
-                label: adminUiText(language, english: 'Applies to', tamil: 'பொருந்துவது', sinhala: 'අදාළ වන්නේ'),
+                label: adminUiText(
+                  language,
+                  english: 'Applies to',
+                  tamil: 'பொருந்துவது',
+                  sinhala: 'අදාළ වන්නේ',
+                ),
                 child: DropdownButtonFormField<String>(
                   initialValue: _appliesTo,
                   isExpanded: true,
                   decoration: const InputDecoration(),
                   items: [
-                    DropdownMenuItem(value: 'Group', child: Text(adminUiText(language, english: 'Group', tamil: 'குழு', sinhala: 'කණ්ඩායම'))),
-                    DropdownMenuItem(value: 'Member', child: Text(adminUiText(language, english: 'Member', tamil: 'உறுப்பினர்', sinhala: 'සාමාජිකයා'))),
+                    DropdownMenuItem(
+                      value: 'Group',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Group',
+                          tamil: 'குழு',
+                          sinhala: 'කණ්ඩායම',
+                        ),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Member',
+                      child: Text(
+                        adminUiText(
+                          language,
+                          english: 'Member',
+                          tamil: 'உறுப்பினர்',
+                          sinhala: 'සාමාජිකයා',
+                        ),
+                      ),
+                    ),
                   ],
                   onChanged: (value) {
                     if (value != null) setState(() => _appliesTo = value);
@@ -1026,15 +1272,35 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
               ),
               _field(
                 label: _appliesTo == 'Group'
-                    ? adminUiText(language, english: 'Group', tamil: 'குழு', sinhala: 'කණ්ඩායම')
-                    : adminUiText(language, english: 'Member', tamil: 'உறுப்பினர்', sinhala: 'සාමාජිකයා'),
+                    ? adminUiText(
+                        language,
+                        english: 'Group',
+                        tamil: 'குழு',
+                        sinhala: 'කණ්ඩායම',
+                      )
+                    : adminUiText(
+                        language,
+                        english: 'Member',
+                        tamil: 'உறுப்பினர்',
+                        sinhala: 'සාමාජිකයා',
+                      ),
                 child: DropdownButtonFormField<String>(
                   initialValue: targetValue,
                   isExpanded: true,
                   decoration: InputDecoration(
                     hintText: _appliesTo == 'Group'
-                        ? adminUiText(language, english: 'Choose a group', tamil: 'குழுவைத் தேர்ந்தெடுக்கவும்', sinhala: 'කණ්ඩායමක් තෝරන්න')
-                        : adminUiText(language, english: 'Choose a member', tamil: 'உறுப்பினரைத் தேர்ந்தெடுக்கவும்', sinhala: 'සාමාජිකයෙකු තෝරන්න'),
+                        ? adminUiText(
+                            language,
+                            english: 'Choose a group',
+                            tamil: 'குழுவைத் தேர்ந்தெடுக்கவும்',
+                            sinhala: 'කණ්ඩායමක් තෝරන්න',
+                          )
+                        : adminUiText(
+                            language,
+                            english: 'Choose a member',
+                            tamil: 'உறுப்பினரைத் தேர்ந்தெடுக்கவும்',
+                            sinhala: 'සාමාජිකයෙකු තෝරන්න',
+                          ),
                   ),
                   items: _appliesTo == 'Group'
                       ? groups
@@ -1062,9 +1328,15 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                   validator: (value) => value == null
                       ? adminUiText(
                           language,
-                          english: _appliesTo == 'Group' ? 'Choose a group' : 'Choose a member',
-                          tamil: _appliesTo == 'Group' ? 'குழுவைத் தேர்ந்தெடுக்கவும்' : 'உறுப்பினரைத் தேர்ந்தெடுக்கவும்',
-                          sinhala: _appliesTo == 'Group' ? 'කණ්ඩායමක් තෝරන්න' : 'සාමාජිකයෙකු තෝරන්න',
+                          english: _appliesTo == 'Group'
+                              ? 'Choose a group'
+                              : 'Choose a member',
+                          tamil: _appliesTo == 'Group'
+                              ? 'குழுவைத் தேர்ந்தெடுக்கவும்'
+                              : 'உறுப்பினரைத் தேர்ந்தெடுக்கவும்',
+                          sinhala: _appliesTo == 'Group'
+                              ? 'කණ්ඩායමක් තෝරන්න'
+                              : 'සාමාජිකයෙකු තෝරන්න',
                         )
                       : null,
                   onChanged: (value) {
@@ -1079,7 +1351,12 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                 ),
               ),
               _field(
-                label: adminUiText(language, english: 'Starts on', tamil: 'தொடங்கும் தேதி', sinhala: 'ආරම්භක දිනය'),
+                label: adminUiText(
+                  language,
+                  english: 'Starts on',
+                  tamil: 'தொடங்கும் தேதி',
+                  sinhala: 'ආරම්භක දිනය',
+                ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: _pickStartDate,
@@ -1092,11 +1369,23 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                 ),
               ),
               _field(
-                label: adminUiText(language, english: 'Note', tamil: 'குறிப்பு', sinhala: 'සටහන'),
+                label: adminUiText(
+                  language,
+                  english: 'Note',
+                  tamil: 'குறிப்பு',
+                  sinhala: 'සටහන',
+                ),
                 child: TextFormField(
                   controller: _noteController,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(hintText: adminUiText(language, english: 'Optional', tamil: 'விருப்பத்தேர்வு', sinhala: 'විකල්ප')),
+                  decoration: InputDecoration(
+                    hintText: adminUiText(
+                      language,
+                      english: 'Optional',
+                      tamil: 'விருப்பத்தேர்வு',
+                      sinhala: 'විකල්ප',
+                    ),
+                  ),
                 ),
               ),
             ];
@@ -1120,7 +1409,12 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      adminUiText(language, english: 'Create a payment', tamil: 'கட்டணத்தை உருவாக்கு', sinhala: 'ගෙවීමක් සාදන්න'),
+                      adminUiText(
+                        language,
+                        english: 'Create a payment',
+                        tamil: 'கட்டணத்தை உருவாக்கு',
+                        sinhala: 'ගෙවීමක් සාදන්න',
+                      ),
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: isDark
                             ? AppColors.headingDark
@@ -1131,8 +1425,18 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                     const SizedBox(height: 6),
                     Text(
                       _appliesTo == 'Group'
-                          ? adminUiText(language, english: 'A group payment applies to every current active member of that group. Members are notified when it is set, and the due payment stays on their home page until it is marked paid.', tamil: 'ஒரு குழு கட்டணம் அந்தக் குழுவின் செயலில் உள்ள ஒவ்வொரு உறுப்பினருக்கும் பொருந்தும். கட்டணம் அமைக்கப்பட்டதும் உறுப்பினர்களுக்கு அறிவிக்கப்படும்; செலுத்தியதாகக் குறிக்கும் வரை நிலுவைத் தொகை முகப்புப் பக்கத்தில் இருக்கும்.', sinhala: 'කණ්ඩායම් ගෙවීමක් එම කණ්ඩායමේ දැනට සක්‍රිය සියලුම සාමාජිකයින්ට අදාළ වේ. එය සකස් කළ විට සාමාජිකයින්ට දැනුම් දෙන අතර ගෙවූ බව සලකුණු කරන තෙක් ගෙවිය යුතු මුදල මුල් පිටුවේ පවතී.')
-                          : adminUiText(language, english: 'This payment applies to one member. They are notified when it is set and can mark the payment as paid.', tamil: 'இந்தக் கட்டணம் ஒரு உறுப்பினருக்குப் பொருந்தும். அமைக்கப்பட்டதும் அவருக்கு அறிவிக்கப்படும்; கட்டணத்தைச் செலுத்தியதாகக் குறிக்கலாம்.', sinhala: 'මෙම ගෙවීම එක් සාමාජිකයෙකුට අදාළ වේ. එය සකස් කළ විට ඔහුට හෝ ඇයට දැනුම් දෙන අතර ගෙවූ බව සලකුණු කළ හැක.'),
+                          ? adminUiText(
+                              language,
+                              english: 'A group payment applies to every current active member of that group. Members are notified when it is set, and the due payment stays on their home page until it is marked paid.',
+                              tamil: 'ஒரு குழு கட்டணம் அந்தக் குழுவின் செயலில் உள்ள ஒவ்வொரு உறுப்பினருக்கும் பொருந்தும். கட்டணம் அமைக்கப்பட்டதும் உறுப்பினர்களுக்கு அறிவிக்கப்படும்; செலுத்தியதாகக் குறிக்கும் வரை நிலுவைத் தொகை முகப்புப் பக்கத்தில் இருக்கும்.',
+                              sinhala: 'කණ්ඩායම් ගෙවීමක් එම කණ්ඩායමේ දැනට සක්‍රිය සියලුම සාමාජිකයින්ට අදාළ වේ. එය සකස් කළ විට සාමාජිකයින්ට දැනුම් දෙන අතර ගෙවූ බව සලකුණු කරන තෙක් ගෙවිය යුතු මුදල මුල් පිටුවේ පවතී.',
+                            )
+                          : adminUiText(
+                              language,
+                              english: 'This payment applies to one member. They are notified when it is set and can mark the payment as paid.',
+                              tamil: 'இந்தக் கட்டணம் ஒரு உறுப்பினருக்குப் பொருந்தும். அமைக்கப்பட்டதும் அவருக்கு அறிவிக்கப்படும்; கட்டணத்தைச் செலுத்தியதாகக் குறிக்கலாம்.',
+                              sinhala: 'මෙම ගෙවීම එක් සාමාජිකයෙකුට අදාළ වේ. එය සකස් කළ විට ඔහුට හෝ ඇයට දැනුම් දෙන අතර ගෙවූ බව සලකුණු කළ හැක.',
+                            ),
                       style: TextStyle(
                         color: isDark
                             ? AppColors.mutedDark
@@ -1155,11 +1459,25 @@ class _CreatePaymentDialogState extends State<_CreatePaymentDialog> {
                       children: [
                         OutlinedButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          child: Text(adminUiText(language, english: 'Cancel', tamil: 'ரத்து', sinhala: 'අවලංගු කරන්න')),
+                          child: Text(
+                            adminUiText(
+                              language,
+                              english: 'Cancel',
+                              tamil: 'ரத்து',
+                              sinhala: 'අවලංගු කරන්න',
+                            ),
+                          ),
                         ),
                         FilledButton(
                           onPressed: _submit,
-                          child: Text(adminUiText(language, english: 'Create a payment', tamil: 'கட்டணத்தை உருவாக்கு', sinhala: 'ගෙවීමක් සාදන්න')),
+                          child: Text(
+                            adminUiText(
+                              language,
+                              english: 'Create a payment',
+                              tamil: 'கட்டணத்தை உருவாக்கு',
+                              sinhala: 'ගෙවීමක් සාදන්න',
+                            ),
+                          ),
                         ),
                       ],
                     ),

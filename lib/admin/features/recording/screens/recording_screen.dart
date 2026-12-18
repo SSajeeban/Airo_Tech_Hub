@@ -312,6 +312,8 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   }
 
   Widget _buildPreview(BuildContext context, String language) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final selected = _selectedSources.isNotEmpty;
     final message = selected
         ? adminUiText(
@@ -332,9 +334,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
       aspectRatio: 16 / 9,
       child: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
+          color: isDark
               ? const Color(0xFF0B1220)
-              : const Color(0xFFE8EDF3),
+              : theme.colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
@@ -356,9 +358,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
                   _savedPath != null ? 'Saved: $_savedPath' : message,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Theme.of(context).brightness == Brightness.dark
+                    color: isDark
                         ? const Color(0xFFADB5C2)
-                        : const Color(0xFF4B5563),
+                        : theme.colorScheme.onSurfaceVariant,
                     fontSize: 14,
                   ),
                 ),

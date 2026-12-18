@@ -1,3 +1,5 @@
+import '../../models/app_models.dart';
+
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,6 +106,53 @@ class StorageService {
         _keyGroupClasses,
         classes.map((scheduledClass) => scheduledClass.toJson()).toList(),
       );
+
+  static const String _keyDemoPayments = 'airo_admin_demo_payments_v1';
+
+  List<PaymentModel> getDemoPayments() {
+    return _readModels(_keyDemoPayments, (json) {
+      final amount = json['amount'];
+      final memberId = json['memberId'];
+      final id = json['id'];
+      final dueDate = json['dueDate'];
+
+      if (amount is! num ||
+          !amount.isFinite ||
+          amount <= 0 ||
+          id is! String ||
+          id.isEmpty ||
+          memberId is! String ||
+          !RegExp(r'^demo_member_[1-4]$').hasMatch(memberId) ||
+          json['currency'] != 'LKR' ||
+          dueDate is! String ||
+          DateTime.tryParse(dueDate) == null ||
+          json['isPaid'] is! bool) {
+        throw const FormatException('Invalid stored demo payment');
+      }
+
+      return PaymentModel.fromJson(json);
+    });
+  }
+
+  Future<void> saveDemoPayments(List<PaymentModel> payments) async {
+    final demoPayments = payments.where((payment) {
+      return RegExp(r'^demo_member_[1-4]$').hasMatch(payment.memberId ?? '');
+    }).toList();
+
+    for (final payment in demoPayments) {
+      if (payment.id.isEmpty ||
+          !payment.amount.isFinite ||
+          payment.amount <= 0 ||
+          payment.currency != 'LKR') {
+        throw const FormatException('Invalid demo payment');
+      }
+    }
+
+    await _saveModels(
+      _keyDemoPayments,
+      demoPayments.map((p) => p.toJson()).toList(),
+    );
+  }
 
   List<T> _readModels<T>(
     String key,

@@ -280,7 +280,13 @@ void main() {
     await tester.tap(find.text('12'));
     await tester.pumpAndSettle();
     expect(find.text('Demo Maths Class'), findsOneWidget);
-    expect(find.text('10.00 AM - 12.00 PM'), findsOneWidget);
+    expect(find.text("Today's meeting"), findsOneWidget);
+    expect(
+      find.byKey(
+        const ValueKey('dashboard-meeting-item-card-demo-today-meeting'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -384,6 +390,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('admin home keeps a past scheduled meeting for today', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.init();
+    final now = DateTime.now();
+    final meeting = MeetingModel(
+      id: 'past-today-meeting',
+      title: 'Tamil',
+      groupName: 'Advanced Mathematics Cohort 2026',
+      scheduledTime: DateTime(now.year, now.month, now.day, 0, 15),
+      durationMinutes: 60,
+      meetingUrl: 'https://meet.jit.si/tamil',
+      isLive: false,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          storageServiceProvider.overrideWithValue(storage),
+          meetingsProvider.overrideWith((ref) => [meeting]),
+        ],
+        child: const MaterialApp(home: Scaffold(body: DashboardScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tamil'), findsOneWidget);
+    expect(find.text("Today's meeting"), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('admin home removes a meeting when its duration ends', (
     tester,
   ) async {
@@ -397,7 +435,7 @@ void main() {
       scheduledTime: now,
       durationMinutes: 1,
       meetingUrl: 'https://meet.jit.si/short',
-      isLive: false,
+      isLive: true,
     );
 
     await tester.pumpWidget(

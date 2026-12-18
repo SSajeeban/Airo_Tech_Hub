@@ -1,3 +1,4 @@
+import 'member_payments_screen.dart';
 import 'services/demo_phone_auth_service.dart';
 import 'chat_group_store.dart';
 import 'chat_contact_store.dart';
@@ -727,6 +728,8 @@ class _HomeShellState extends State<HomeShell> {
         memberId: widget.member.id,
         group: widget.group,
         onOpenAiTeacher: _openAiTeacher,
+        onOpenAiTeacherWithContacts: (provider) =>
+            _openAiTeacher(forwardContactsProvider: provider),
         notificationContactId: _pendingNotificationContactId,
         onNotificationConsumed: () {
           if (!mounted) return;
@@ -1398,47 +1401,9 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _showPaymentReminder() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => _memberThemedDialog(
-        AlertDialog(
-          title: Row(
-            children: [
-              BackButton(onPressed: () => Navigator.pop(dialogContext)),
-              Expanded(child: Text(_tr('Monthly fee reminder'))),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_tr('Monthly fee due: Date not set.')),
-              const SizedBox(height: 8),
-              Text(_tr('Ask your teacher for your due date and payment link.')),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(_tr('Close')),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _tr(
-                        'Online payment is not set up yet. Please contact your teacher.',
-                      ),
-                    ),
-                  ),
-                );
-              },
-              child: Text(_tr('Pay now')),
-            ),
-          ],
-        ),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MemberPaymentsScreen(memberId: widget.member.id),
       ),
     );
   }
@@ -1679,7 +1644,9 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  Future<void> _openAiTeacher() async {
+  Future<void> _openAiTeacher({
+    List<MemberChatContact> Function()? forwardContactsProvider,
+  }) async {
     try {
       final storage = await StorageService.init();
       await storage.setLanguage(
@@ -1699,6 +1666,8 @@ class _HomeShellState extends State<HomeShell> {
               overrides: [storageServiceProvider.overrideWithValue(storage)],
               child: Scaffold(
                 body: AiroAiScreen(
+                  memberName: _memberName,
+                  forwardContactsProvider: forwardContactsProvider,
                   memberId: widget.member.id,
                   groupId: widget.group.id,
                 ),
