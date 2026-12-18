@@ -109,6 +109,20 @@ final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>((
   return ThemeModeNotifier(storage);
 });
 
+class AdminGlassNotifier extends StateNotifier<bool> {
+  final StorageService _storage;
+  AdminGlassNotifier(this._storage) : super(_storage.getAdminGlass());
+
+  void set(bool value) {
+    state = value;
+    _storage.setAdminGlass(value);
+  }
+}
+
+final adminGlassProvider = StateNotifierProvider<AdminGlassNotifier, bool>((ref) {
+  return AdminGlassNotifier(ref.watch(storageServiceProvider));
+});
+
 // User Session State Notifier
 class SessionNotifier extends StateNotifier<UserSession?> {
   final StorageService _storage;

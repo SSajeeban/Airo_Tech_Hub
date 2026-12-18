@@ -2172,6 +2172,16 @@ class _HomeShellState extends State<HomeShell> {
                     await _editProfile();
                   },
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.blur_on),
+                  title: Text(_tr('Glass theme')),
+                  value: AppSettings.instance.glassTheme,
+                  onChanged: (v) {
+                    AppSettings.instance.setGlass(v);
+                    setLocal(() {});
+                  },
+                ),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   leading: const Icon(Icons.lock_outline),

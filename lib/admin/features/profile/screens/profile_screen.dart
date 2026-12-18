@@ -1055,6 +1055,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                                 },
                                         ),
                                       ),
+                                      const Divider(height: 1),
+                                      _profileMenuItem(
+                                        icon: Icons.blur_on,
+                                        iconColor: AppColors.brandBlue,
+                                        title: adminUiText(
+                                          language,
+                                          english: 'Glass theme',
+                                          tamil: 'கண்ணாடி தீம்',
+                                          sinhala: 'වීදුරු තේමාව',
+                                        ),
+                                        trailing: Switch(
+                                          value: ref.watch(adminGlassProvider),
+                                          onChanged: (v) => ref.read(adminGlassProvider.notifier).set(v),
+                                        ),
+                                      ),
                                       const Spacer(),
                                       const SizedBox(height: 30),
                                       Text(

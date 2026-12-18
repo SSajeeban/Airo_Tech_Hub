@@ -60,6 +60,9 @@ class StorageService {
   String getThemeMode() => _prefs.getString(_keyTheme) ?? 'system';
   Future<void> setThemeMode(String theme) => _prefs.setString(_keyTheme, theme);
 
+  bool getAdminGlass() => _prefs.getBool('airotech_admin_glass') ?? false;
+  Future<void> setAdminGlass(bool v) => _prefs.setBool('airotech_admin_glass', v);
+
   String getOrganizationName() => _prefs.getString(_keyOrganizationName) ?? '';
   Future<void> setOrganizationName(String name) =>
       _prefs.setString(_keyOrganizationName, name);

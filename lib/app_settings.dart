@@ -10,6 +10,7 @@ class AppSettings extends ChangeNotifier {
 
   String language = 'English';
   ThemeMode themeMode = ThemeMode.light;
+  bool glassTheme = false;
 
   bool get isTamil => language == 'Tamil';
   bool get isSinhala => language == 'Sinhala';
@@ -57,6 +58,19 @@ class AppSettings extends ChangeNotifier {
           ? ThemeMode.system
           : ThemeMode.light,
     );
+  }
+
+  Future<void> loadGlass() async {
+    final prefs = await SharedPreferences.getInstance();
+    glassTheme = prefs.getBool('airotech_glass') ?? false;
+    notifyListeners();
+  }
+
+  void setGlass(bool value) {
+    if (glassTheme == value) return;
+    glassTheme = value;
+    SharedPreferences.getInstance().then((p) => p.setBool('airotech_glass', value));
+    notifyListeners();
   }
 
   void syncTheme(ThemeMode mode) {
