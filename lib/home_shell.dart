@@ -1,3 +1,4 @@
+import 'member_payments_screen.dart';
 import 'services/demo_phone_auth_service.dart';
 import 'chat_group_store.dart';
 import 'chat_contact_store.dart';
@@ -810,19 +811,39 @@ class _HomeShellState extends State<HomeShell> {
             }
           },
           items: [
-            GlassNavItem(icon: AppIcons.home, activeIcon: AppIcons.homeActive, label: _tr('Home')),
-            GlassNavItem(icon: AppIcons.chat, activeIcon: AppIcons.chatActive, label: _tr('Chat')),
+            GlassNavItem(
+              icon: AppIcons.home,
+              activeIcon: AppIcons.homeActive,
+              label: _tr('Home'),
+            ),
+            GlassNavItem(
+              icon: AppIcons.chat,
+              activeIcon: AppIcons.chatActive,
+              label: _tr('Chat'),
+            ),
             GlassNavItem(
               icon: Icons.campaign_outlined,
               activeIcon: Icons.campaign,
-              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'அறிவிப்பு' : _tr('Notices'),
+              label:
+                  MediaQuery.sizeOf(context).width < 600 &&
+                      AppSettings.instance.isTamil
+                  ? 'அறிவிப்பு'
+                  : _tr('Notices'),
             ),
             GlassNavItem(
               icon: AppIcons.meetings,
               activeIcon: AppIcons.meetingsActive,
-              label: MediaQuery.sizeOf(context).width < 600 && AppSettings.instance.isTamil ? 'கூட்டம்' : _tr('Meetings'),
+              label:
+                  MediaQuery.sizeOf(context).width < 600 &&
+                      AppSettings.instance.isTamil
+                  ? 'கூட்டம்'
+                  : _tr('Meetings'),
             ),
-            GlassNavItem(icon: Icons.more_horiz, activeIcon: Icons.more_horiz, label: _tr('More')),
+            GlassNavItem(
+              icon: Icons.more_horiz,
+              activeIcon: Icons.more_horiz,
+              label: _tr('More'),
+            ),
           ],
         ),
       ),
@@ -905,11 +926,19 @@ class _HomeShellState extends State<HomeShell> {
         );
         return Stack(
           children: [
-            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
-              child: GestureDetector(behavior: HitTestBehavior.opaque,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTapUp: (d) {
                   final tabW = (screenWidth - 32) / 5;
-                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  final i = ((d.localPosition.dx - 16) / tabW)
+                      .floor()
+                      .clamp(0, 4)
+                      .toInt();
                   Navigator.pop(menuContext);
                   if (i != 4) setState(() => _index = i);
                 },
@@ -1372,47 +1401,9 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   void _showPaymentReminder() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => _memberThemedDialog(
-        AlertDialog(
-          title: Row(
-            children: [
-              BackButton(onPressed: () => Navigator.pop(dialogContext)),
-              Expanded(child: Text(_tr('Monthly fee reminder'))),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_tr('Monthly fee due: Date not set.')),
-              const SizedBox(height: 8),
-              Text(_tr('Ask your teacher for your due date and payment link.')),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(_tr('Close')),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      _tr(
-                        'Online payment is not set up yet. Please contact your teacher.',
-                      ),
-                    ),
-                  ),
-                );
-              },
-              child: Text(_tr('Pay now')),
-            ),
-          ],
-        ),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MemberPaymentsScreen(memberId: widget.member.id),
       ),
     );
   }

@@ -235,6 +235,24 @@ class PaymentModel {
     this.appliesTo = 'Group',
   });
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'memberId': memberId,
+    'memberName': memberName,
+    'groupName': groupName,
+    'amount': amount,
+    'currency': currency,
+    'scheduleType': scheduleType,
+    'dueDate': dueDate.toIso8601String(),
+    'isPaid': isPaid,
+    'paidAt': paidAt?.toIso8601String(),
+    'title': title,
+    'note': note,
+    'startsOn': startsOn?.toIso8601String(),
+    'scheduleId': scheduleId,
+    'appliesTo': appliesTo,
+  };
+
   factory PaymentModel.fromJson(Map<String, dynamic> json) {
     return PaymentModel(
       id: json['id'] as String? ?? '',

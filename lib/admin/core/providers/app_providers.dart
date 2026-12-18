@@ -1,3 +1,4 @@
+import '../../../mock_data.dart';
 import '../../../services/admin_registration_store.dart';
 import '../../../services/demo_phone_auth_service.dart';
 import '../../../app_settings.dart';
@@ -211,7 +212,9 @@ class SessionNotifier extends StateNotifier<UserSession?> {
   Future<void> logout() async {
     if (DemoPhoneAuthService.enabled && state?.token == 'demo_phone_session') {
       await _storage.clearSession();
-      await (await SharedPreferences.getInstance()).remove('signed_in_admin_phone');
+      await (await SharedPreferences.getInstance()).remove(
+        'signed_in_admin_phone',
+      );
       state = null;
       return;
     }
@@ -264,7 +267,23 @@ final groupsProvider = StateProvider<List<GroupModel>>((ref) {
 });
 
 final membersProvider = StateProvider<List<MemberModel>>((ref) {
+  final isDemoAdmin =
+      DemoPhoneAuthService.enabled &&
+      ref.watch(sessionProvider)?.token == 'demo_phone_session';
+
   return [
+    if (isDemoAdmin)
+      ...MockDb.members.map(
+        (member) => MemberModel(
+          id: 'demo_member_${member.id}',
+          name: member.name,
+          initial: member.name.substring(0, 1),
+          email: '',
+          phone: member.phone,
+          groupName: 'Demo Members',
+          status: 'Active',
+        ),
+      ),
     const MemberModel(
       id: 'm_01',
       name: 'Kavindu Perera',
@@ -327,10 +346,11 @@ final groupScheduledMeetingsProvider =
       return ref.watch(storageServiceProvider).getGroupMeetings();
     });
 
-final groupScheduledClassesProvider =
-    StateProvider<List<GroupScheduledClass>>((ref) {
-      return ref.watch(storageServiceProvider).getGroupClasses();
-    });
+final groupScheduledClassesProvider = StateProvider<List<GroupScheduledClass>>((
+  ref,
+) {
+  return ref.watch(storageServiceProvider).getGroupClasses();
+});
 
 final meetingsProvider = StateProvider<List<MeetingModel>>((ref) {
   final now = DateTime.now();
@@ -375,41 +395,76 @@ final meetingsProvider = StateProvider<List<MeetingModel>>((ref) {
   ];
 });
 
-final paymentsProvider = StateProvider<List<PaymentModel>>((ref) {
-  return [
-    PaymentModel(
-      id: 'pay_01',
-      memberName: 'Kavindu Perera',
-      groupName: 'Advanced Mathematics Cohort 2026',
-      amount: 3500.0,
-      currency: 'LKR',
-      scheduleType: 'Monthly',
-      dueDate: DateTime.now().add(const Duration(days: 5)),
-      isPaid: true,
-      paidAt: DateTime.now().subtract(const Duration(days: 1)),
-    ),
-    PaymentModel(
-      id: 'pay_02',
-      memberName: 'Tharushi Silva',
-      groupName: 'Advanced Mathematics Cohort 2026',
-      amount: 3500.0,
-      currency: 'LKR',
-      scheduleType: 'Monthly',
-      dueDate: DateTime.now().subtract(const Duration(days: 2)),
-      isPaid: false,
-    ),
-    PaymentModel(
-      id: 'pay_03',
-      memberName: 'Senthil Kumar',
-      groupName: 'A/L Combined Mathematics Batch',
-      amount: 4000.0,
-      currency: 'LKR',
-      scheduleType: 'Monthly',
-      dueDate: DateTime.now().add(const Duration(days: 10)),
-      isPaid: false,
-    ),
-  ];
-});
+final paymentsProvider = NotifierProvider<PaymentsNotifier, List<PaymentModel>>(
+  PaymentsNotifier.new,
+);
+
+class PaymentsNotifier extends Notifier<List<PaymentModel>> {
+  @override
+  List<PaymentModel> build() {
+    final session = ref.watch(sessionProvider);
+
+    final isDemoAdmin =
+        DemoPhoneAuthService.enabled &&
+        session?.token == 'demo_phone_session' &&
+        session?.user.id == 'demo_admin' &&
+        FirebaseAuth.instance.currentUser == null;
+
+    final storage = ref.watch(storageServiceProvider);
+
+    if (isDemoAdmin) {
+      listenSelf((previous, next) async {
+        try {
+          await storage.saveDemoPayments(next);
+        } catch (error) {
+          debugPrint('Demo payment save failed: $error');
+        }
+      });
+    }
+
+    return [
+      if (isDemoAdmin) ...storage.getDemoPayments(),
+      PaymentModel(
+        id: 'pay_01',
+        memberName: 'Kavindu Perera',
+        groupName: 'Advanced Mathematics Cohort 2026',
+        amount: 3500.0,
+        currency: 'LKR',
+        scheduleType: 'Monthly',
+        dueDate: DateTime.now().add(const Duration(days: 5)),
+        isPaid: true,
+        paidAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+      PaymentModel(
+        id: 'pay_02',
+        memberName: 'Tharushi Silva',
+        groupName: 'Advanced Mathematics Cohort 2026',
+        amount: 3500.0,
+        currency: 'LKR',
+        scheduleType: 'Monthly',
+        dueDate: DateTime.now().subtract(const Duration(days: 2)),
+        isPaid: false,
+      ),
+      PaymentModel(
+        id: 'pay_03',
+        memberName: 'Senthil Kumar',
+        groupName: 'A/L Combined Mathematics Batch',
+        amount: 4000.0,
+        currency: 'LKR',
+        scheduleType: 'Monthly',
+        dueDate: DateTime.now().add(const Duration(days: 10)),
+        isPaid: false,
+      ),
+    ];
+  }
+
+  List<PaymentModel> update(
+    List<PaymentModel> Function(List<PaymentModel>) callback,
+  ) {
+    state = callback(state);
+    return state;
+  }
+}
 
 final libraryItemsProvider = StateProvider<List<LibraryItem>>((ref) {
   return [
