@@ -46,6 +46,7 @@ dependencies:
   share_plus: ^13.3.1
   speech_to_text: ^7.5.0
   video_player: ^2.14.1
+  flutter_screen_recorder_kl: ^0.1.1
 
 dev_dependencies:
   flutter_test:

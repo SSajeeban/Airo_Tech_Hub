@@ -1,4 +1,5 @@
 import 'package:camera/camera.dart';
+import 'package:flutter_screen_recorder_kl/flutter_screen_recorder_kl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,6 +23,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   bool _showTouches = false;
   CameraController? _camera;
   bool _isRecording = false;
+  bool _screenRecording = false;
   String? _savedPath;
 
   @override
@@ -49,14 +51,32 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         ..showSnackBar(SnackBar(content: Text(m)));
     }
 
-    if (!_selectedSources.contains(_RecordingSource.camera)) {
+    final wantScreen = _selectedSources.contains(_RecordingSource.screen);
+    final wantCamera = _selectedSources.contains(_RecordingSource.camera);
+    if (!wantScreen && !wantCamera) {
       say(
         t(
-          'Select Camera to record. Screen and whiteboard recording are not set up yet.',
-          'பதிவு செய்ய கேமராவைத் தேர்ந்தெடுக்கவும். திரை மற்றும் வெள்ளைப்பலகை பதிவு இன்னும் தயாராகவில்லை.',
-          'පටිගත කිරීමට කැමරාව තෝරන්න. තිරය සහ සුදු පුවරු පටිගත කිරීම තවම සකසා නැත.',
+          'Select Camera or Screen to record. Whiteboard recording is not set up yet.',
+          'பதிவு செய்ய கேமரா அல்லது திரையைத் தேர்ந்தெடுக்கவும். வெள்ளைப்பலகை பதிவு இன்னும் தயாராகவில்லை.',
+          'පටිගත කිරීමට කැමරාව හෝ තිරය තෝරන්න. සුදු පුවරු පටිගත කිරීම තවම සකසා නැත.',
         ),
       );
+      return;
+    }
+    if (wantScreen) {
+      try {
+        await FlutterScreenRecorderKl.instance.startRecording();
+        if (!mounted) return;
+        setState(() {
+          _isRecording = true;
+          _screenRecording = true;
+          _savedPath = null;
+        });
+      } catch (e) {
+        say(
+          '${t('Could not start screen recording', 'திரைப் பதிவைத் தொடங்க முடியவில்லை', 'තිර පටිගත කිරීම ආරම්භ කළ නොහැක')}: $e',
+        );
+      }
       return;
     }
     try {
@@ -79,6 +99,7 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
       setState(() {
         _camera = controller;
         _isRecording = true;
+        _screenRecording = false;
         _savedPath = null;
       });
     } catch (e) {
@@ -89,8 +110,36 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
   }
 
   Future<void> _stopRecording(String language) async {
+    void say(String m) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(m)));
+    }
+
+    if (!_isRecording) return;
+    if (_screenRecording) {
+      try {
+        final path = await FlutterScreenRecorderKl.instance.stopRecording();
+        if (!mounted) return;
+        setState(() {
+          _isRecording = false;
+          _screenRecording = false;
+          _savedPath = path;
+        });
+        say('Saved: $path');
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isRecording = false;
+          _screenRecording = false;
+        });
+        say('Could not stop recording: $e');
+      }
+      return;
+    }
     final controller = _camera;
-    if (controller == null || !_isRecording) return;
+    if (controller == null) return;
     try {
       final file = await controller.stopVideoRecording();
       await controller.dispose();
@@ -100,18 +149,14 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
         _isRecording = false;
         _savedPath = file.path;
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Saved: ${file.path}')));
+      say('Saved: ${file.path}');
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _camera = null;
         _isRecording = false;
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Could not stop recording: $e')));
+      say('Could not stop recording: $e');
     }
   }
 

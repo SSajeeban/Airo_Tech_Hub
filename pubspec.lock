@@ -523,6 +523,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.6.1"
+  flutter_screen_recorder_kl:
+    dependency: "direct main"
+    description:
+      name: flutter_screen_recorder_kl
+      sha256: "23ec5483a9bfe1912b319f690171c329dfc255a5e6f8897b74b73c710996aac3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   flutter_test:
     dependency: "direct dev"
     description: flutter
