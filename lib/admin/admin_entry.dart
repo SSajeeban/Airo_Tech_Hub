@@ -29,7 +29,7 @@ class _AdminEntryState extends State<AdminEntry> {
     final storage = await StorageService.init();
     final user = FirebaseAuth.instance.currentUser;
     var isAdmin = false;
-    if (user != null && user.emailVerified) {
+    if (user != null && (user.emailVerified || (user.phoneNumber ?? "").isNotEmpty)) {
       try {
         isAdmin = await auth.AuthService.instance.roleFor(user.email ?? "") == auth.UserRole.admin;
       } catch (_) {
@@ -41,14 +41,14 @@ class _AdminEntryState extends State<AdminEntry> {
     final demoAdmin = user == null && DemoPhoneAuthService.enabled && demoPhone != null && DemoPhoneAuthService.roleFor(demoPhone) == DemoPhoneRole.admin;
     if (!isAdmin && !demoAdmin) await storage.clearSession();
     if (user != null && isAdmin) {
-      final email = user.email ?? "";
+      final email = (user.email ?? "").isNotEmpty ? user.email! : (user.phoneNumber ?? "");
       await storage.saveSession(
         UserSession(
           token: "firebase_session",
           user: UserProfile(
             id: user.uid,
             email: email,
-            displayName: email.split("@").first,
+            displayName: email.contains("@") ? email.split("@").first : email,
             role: UserRole.subscriber,
           ),
         ),

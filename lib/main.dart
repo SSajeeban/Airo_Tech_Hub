@@ -5,7 +5,6 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'firebase_options.dart';
 
-import 'package:firebase_auth/firebase_auth.dart';
 
 import 'services/auth_service.dart' as auth;
 import 'services/demo_phone_auth_service.dart';
@@ -27,7 +26,7 @@ Future<void> main() async {
   );
   await AppSettings.instance.loadTheme();
   await AppSettings.instance.loadGlass();
-  final email = FirebaseAuth.instance.currentUser?.email;
+  final email = await auth.AuthService.instance.memberEmailForCurrentUser().catchError((_) => null);
   Member? member;
   if (email != null) {
     try {

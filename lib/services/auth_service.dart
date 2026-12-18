@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -34,6 +35,11 @@ class AuthService {
   /// admins/{email} -> admin, members/{email} -> member.
   Future<UserRole> roleFor(String email) async {
     final id = _clean(email);
+    if (id.isEmpty) {
+      final ph = _auth.currentUser?.phoneNumber;
+      if (ph != null && ph.isNotEmpty) return _roleForPhone(ph);
+      return UserRole.none;
+    }
     final admin = await _db.collection('admins').doc(id).get();
     if (admin.exists) return UserRole.admin;
     final member = await _db.collection('members').doc(id).get();
@@ -187,6 +193,98 @@ class AuthService {
     }
   }
 
+    String _toE164(String phone) {
+    final d = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (d.startsWith('+')) return d;
+    if (d.startsWith('0')) return '+94${d.substring(1)}';
+    return '+94$d';
+  }
+
+  /// Sends the SMS code and returns the verificationId.
+  Future<String> sendPhoneCode(String phone) async {
+    final completer = Completer<String>();
+    await _auth.verifyPhoneNumber(
+      phoneNumber: _toE164(phone),
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (_) {},
+      verificationFailed: (e) {
+        if (!completer.isCompleted) {
+          completer.completeError(AuthFailure(_messageFor(e.code)));
+        }
+      },
+      codeSent: (id, _) {
+        if (!completer.isCompleted) completer.complete(id);
+      },
+      codeAutoRetrievalTimeout: (_) {},
+    );
+    return completer.future;
+  }
+
+  String? _cachedPhoneEmail;
+
+  /// Email of the signed-in user. For phone sign-in it comes from phoneIndex.
+  /// Phone users get a value after verifyPhoneCode or memberEmailForCurrentUser.
+  String? get currentEmail {
+    final e = _auth.currentUser?.email;
+    if (e != null && e.isNotEmpty) return _clean(e);
+    return _cachedPhoneEmail;
+  }
+
+  /// Reads phoneIndex/{+94...} and caches the email and role.
+  Future<UserRole> _roleForPhone(String phone) async {
+    final doc = await _db.collection('phoneIndex').doc(_toE164(phone)).get();
+    final data = doc.data();
+    if (!doc.exists || data == null) return UserRole.none;
+    final email = (data['email'] ?? '').toString().trim().toLowerCase();
+    final role = (data['role'] ?? '').toString();
+    if (email.isEmpty) return UserRole.none;
+    _cachedPhoneEmail = email;
+    if (role == 'admin') return UserRole.admin;
+    if (role == 'member') return UserRole.member;
+    return UserRole.none;
+  }
+  /// Confirms the code, signs in, then decides the role from the phone field.
+  Future<UserRole> verifyPhoneCode(
+    String verificationId,
+    String code,
+    String phone,
+  ) async {
+    try {
+      await _auth.signInWithCredential(
+        PhoneAuthProvider.credential(
+          verificationId: verificationId,
+          smsCode: code.trim(),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      throw AuthFailure(_messageFor(e.code));
+    }
+
+    UserRole role;
+    try {
+      role = await _roleForPhone(phone);
+    } on FirebaseException {
+      await _auth.signOut();
+      throw const AuthFailure('Could not check your access. Try again.');
+    }
+    if (role == UserRole.none) {
+      await _auth.signOut();
+      throw const AuthFailure('Access not allowed. Contact your admin.');
+    }
+    return role;
+  }
+
+  /// Email id of the signed-in user. For phone sign-in it comes from phoneIndex.
+  Future<String?> memberEmailForCurrentUser() async {
+    final u = _auth.currentUser;
+    if (u == null) return null;
+    final e = u.email;
+    if (e != null && e.isNotEmpty) return _clean(e);
+    final ph = u.phoneNumber;
+    if (ph == null || ph.isEmpty) return null;
+    if (_cachedPhoneEmail == null) await _roleForPhone(ph);
+    return _cachedPhoneEmail;
+  }
   Future<void> signOut() => _auth.signOut();
 
   String _messageFor(String code) {
@@ -203,6 +301,12 @@ class AuthService {
         return 'Password must be at least 6 characters';
       case 'network-request-failed':
         return 'No internet connection';
+      case 'invalid-phone-number':
+        return 'Enter a valid mobile number';
+      case 'invalid-verification-code':
+        return 'Incorrect code';
+      case 'session-expired':
+        return 'Code expired. Request a new one.';
       case 'too-many-requests':
         return 'Too many attempts. Try again later.';
       default:

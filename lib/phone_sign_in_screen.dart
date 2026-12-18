@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_settings.dart';
 import 'application_screen.dart';
-import 'mock_data.dart';
+import 'admin/admin_entry.dart' show AdminEntry;
+import 'services/auth_service.dart';
+import 'services/member_service.dart';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 class PhoneSignInScreen extends StatefulWidget {
   const PhoneSignInScreen({super.key});
@@ -18,6 +19,8 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _codeController = TextEditingController();
   bool _codeSent = false;
+  bool _busy = false;
+  String? _verificationId;
 
   @override
   void dispose() {
@@ -26,34 +29,66 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
     super.dispose();
   }
 
-  void _sendCode() {
+  Future<void> _sendCode() async {
     if (_phoneController.text.trim().isEmpty) {
       _showMessage('Enter your mobile number');
       return;
     }
-    setState(() {
-      _codeSent = true;
-    });
-    _showMessage('If this number is registered, a code was sent.');
-  }
-
-  Future<void> _verify() async {
-    final member = MockDb.findMemberByPhone(_phoneController.text.trim());
-    final codeOk = _codeController.text.trim() == MockDb.testOtp;
-
-    if (member != null && codeOk) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('signed_in_phone', _phoneController.text.trim());
+    setState(() => _busy = true);
+    try {
+      final id =
+          await AuthService.instance.sendPhoneCode(_phoneController.text);
       if (!mounted) return;
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ApplicationScreen(member: member)),
-      );
-    } else {
-      _showMessage('Invalid number or code');
+      setState(() {
+        _verificationId = id;
+        _codeSent = true;
+      });
+      _showMessage('If this number is registered, a code was sent.');
+    } on AuthFailure catch (e) {
+      _showMessage(e.message);
+    } catch (_) {
+      _showMessage('Something went wrong. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _verify() async {
+    final id = _verificationId;
+    if (id == null) return;
+    setState(() => _busy = true);
+    try {
+      final role = await AuthService.instance.verifyPhoneCode(
+        id,
+        _codeController.text,
+        _phoneController.text,
+      );
+      if (!mounted) return;
+      if (role == UserRole.admin) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const AdminEntry()),
+        );
+        return;
+      }
+      final email = await AuthService.instance.memberEmailForCurrentUser();
+      final member = email == null ? null : await loadMember(email);
+      if (!mounted) return;
+      if (member == null) {
+        await AuthService.instance.signOut();
+        _showMessage('Access not allowed. Contact your admin.');
+        return;
+      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => ApplicationScreen(member: member)),
+      );
+    } on AuthFailure catch (e) {
+      _showMessage(e.message);
+    } catch (_) {
+      _showMessage('Something went wrong. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
   void _showMessage(String text) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr(text))));
@@ -252,7 +287,7 @@ class _PhoneSignInScreenState extends State<PhoneSignInScreen> {
                       SizedBox(
                         height: 48,
                         child: FilledButton(
-                          onPressed: _codeSent ? _verify : _sendCode,
+                          onPressed: _busy ? null : (_codeSent ? _verify : _sendCode),
                           style: FilledButton.styleFrom(
                             backgroundColor: teal,
                             foregroundColor: Colors.white,
