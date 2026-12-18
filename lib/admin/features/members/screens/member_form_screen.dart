@@ -171,9 +171,8 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                       tamil: 'புதிய உறுப்பினர் சுயவிவரத்தை உருவாக்கவும்',
                       sinhala: 'නව සාමාජික පැතිකඩක් සාදන්න',
                     ),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -183,7 +182,11 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                       tamil: 'உறுப்பினர் தகவல், குழு உறுப்பினர் விவரங்கள் மற்றும் ஆதார ஆவணங்களைச் சேர்க்கவும்.',
                       sinhala: 'සාමාජික තොරතුරු, කණ්ඩායම් සාමාජිකත්වය සහ උපකාරක ලේඛන එක් කරන්න.',
                     ),
-                    style: TextStyle(color: Colors.grey.shade600),
+                    style: TextStyle(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                          : Colors.grey.shade600,
+                    ),
                   ),
                   const SizedBox(height: 22),
                   _FormSection(
@@ -201,33 +204,68 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                           TextFormField(
                             controller: _displayName,
                             decoration: InputDecoration(
-                              labelText: adminUiText(language, english: 'Display name *', tamil: 'காட்சிப் பெயர் *', sinhala: 'පෙන්වන නම *'),
-                              hintText: adminUiText(language, english: 'e.g. Kavindu Perera', tamil: 'எ.கா. Kavindu Perera', sinhala: 'උදා: Kavindu Perera'),
+                              labelText: adminUiText(
+                                language,
+                                english: 'Display name *',
+                                tamil: 'காட்சிப் பெயர் *',
+                                sinhala: 'පෙන්වන නම *',
+                              ),
+                              hintText: adminUiText(
+                                language,
+                                english: 'e.g. Kavindu Perera',
+                                tamil: 'எ.கா. Kavindu Perera',
+                                sinhala: 'උදා: Kavindu Perera',
+                              ),
                             ),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty
-                                ? adminUiText(language, english: 'Enter a display name', tamil: 'காட்சிப் பெயரை உள்ளிடவும்', sinhala: 'පෙන්වන නම ඇතුළත් කරන්න')
+                                ? adminUiText(
+                                    language,
+                                    english: 'Enter a display name',
+                                    tamil: 'காட்சிப் பெயரை உள்ளிடவும்',
+                                    sinhala: 'පෙන්වන නම ඇතුළත් කරන්න',
+                                  )
                                 : null,
                           ),
                           TextFormField(
                             controller: _fullName,
                             decoration: InputDecoration(
-                              labelText: adminUiText(language, english: 'Full name', tamil: 'முழுப் பெயர்', sinhala: 'සම්පූර්ණ නම'),
-                              hintText: adminUiText(language, english: 'Full legal name', tamil: 'முழு சட்டப்பூர்வ பெயர்', sinhala: 'සම්පූර්ණ නීත්‍යානුකූල නම'),
+                              labelText: adminUiText(
+                                language,
+                                english: 'Full name',
+                                tamil: 'முழுப் பெயர்',
+                                sinhala: 'සම්පූර්ණ නම',
+                              ),
+                              hintText: adminUiText(
+                                language,
+                                english: 'Full legal name',
+                                tamil: 'முழு சட்டப்பூர்வ பெயர்',
+                                sinhala: 'සම්පූර්ණ නීත්‍යානුකූල නම',
+                              ),
                             ),
                           ),
                           TextFormField(
                             controller: _email,
                             keyboardType: TextInputType.emailAddress,
                             decoration: InputDecoration(
-                              labelText: adminUiText(language, english: 'Email address', tamil: 'மின்னஞ்சல் முகவரி', sinhala: 'විද්‍යුත් තැපැල් ලිපිනය'),
+                              labelText: adminUiText(
+                                language,
+                                english: 'Email address',
+                                tamil: 'மின்னஞ்சல் முகவரி',
+                                sinhala: 'විද්‍යුත් තැපැල් ලිපිනය',
+                              ),
                             ),
                           ),
                           TextFormField(
                             controller: _phone,
                             keyboardType: TextInputType.phone,
                             decoration: InputDecoration(
-                              labelText: adminUiText(language, english: 'Phone number', tamil: 'தொலைபேசி எண்', sinhala: 'දුරකථන අංකය'),
+                              labelText: adminUiText(
+                                language,
+                                english: 'Phone number',
+                                tamil: 'தொலைபேசி எண்',
+                                sinhala: 'දුරකථන අංකය',
+                              ),
                               hintText: '+94',
                             ),
                           ),
@@ -235,15 +273,24 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                             onTap: _selectBirthDate,
                             child: InputDecorator(
                               decoration: InputDecoration(
-                                labelText: adminUiText(language, english: 'Date of birth', tamil: 'பிறந்த தேதி', sinhala: 'උපන් දිනය'),
+                                labelText: adminUiText(
+                                  language,
+                                  english: 'Date of birth',
+                                  tamil: 'பிறந்த தேதி',
+                                  sinhala: 'උපන් දිනය',
+                                ),
                                 suffixIcon: Icon(Icons.calendar_today_outlined),
                               ),
                               child: Text(
                                 _birthDate == null
-                                    ? adminUiText(language, english: 'Select date', tamil: 'தேதியைத் தேர்ந்தெடுக்கவும்', sinhala: 'දිනය තෝරන්න')
-                                    : DateFormat(
-                                        'dd MMM yyyy',
-                                      ).format(DateTime.parse(_birthDate!)),
+                                    ? adminUiText(
+                                        language,
+                                        english: 'Select date',
+                                        tamil: 'தேதியைத் தேர்ந்தெடுக்கவும்',
+                                        sinhala: 'දිනය තෝරන්න',
+                                      )
+                                    : DateFormat('dd MMM yyyy')
+                                          .format(DateTime.parse(_birthDate!)),
                               ),
                             ),
                           ),
@@ -251,12 +298,24 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                             initialValue: _groupId,
                             isExpanded: true,
                             decoration: InputDecoration(
-                              labelText: adminUiText(language, english: 'Group', tamil: 'குழு', sinhala: 'කණ්ඩායම'),
+                              labelText: adminUiText(
+                                language,
+                                english: 'Group',
+                                tamil: 'குழு',
+                                sinhala: 'කණ්ඩායම',
+                              ),
                             ),
                             items: [
                               DropdownMenuItem<String?>(
                                 value: null,
-                                child: Text(adminUiText(language, english: 'No group', tamil: 'குழு இல்லை', sinhala: 'කණ්ඩායමක් නැත')),
+                                child: Text(
+                                  adminUiText(
+                                    language,
+                                    english: 'No group',
+                                    tamil: 'குழு இல்லை',
+                                    sinhala: 'කණ්ඩායමක් නැත',
+                                  ),
+                                ),
                               ),
                               ...groups.map(
                                 (group) => DropdownMenuItem<String?>(
@@ -279,14 +338,26 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                         minLines: 2,
                         maxLines: 4,
                         decoration: InputDecoration(
-                          labelText: adminUiText(language, english: 'Address', tamil: 'முகவரி', sinhala: 'ලිපිනය'),
+                          labelText: adminUiText(
+                            language,
+                            english: 'Address',
+                            tamil: 'முகவரி',
+                            sinhala: 'ලිපිනය',
+                          ),
                           alignLabelWithHint: true,
                         ),
                       ),
                       const SizedBox(height: 8),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text(adminUiText(language, english: 'Active member', tamil: 'செயலில் உள்ள உறுப்பினர்', sinhala: 'සක්‍රිය සාමාජිකයා')),
+                        title: Text(
+                          adminUiText(
+                            language,
+                            english: 'Active member',
+                            tamil: 'செயலில் உள்ள உறுப்பினர்',
+                            sinhala: 'සක්‍රිය සාමාජිකයා',
+                          ),
+                        ),
                         value: _isActive,
                         onChanged: (value) => setState(() => _isActive = value),
                       ),
@@ -294,7 +365,12 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                   ),
                   const SizedBox(height: 16),
                   _FormSection(
-                    title: adminUiText(language, english: 'Photo', tamil: 'புகைப்படம்', sinhala: 'ඡායාරූපය'),
+                    title: adminUiText(
+                      language,
+                      english: 'Photo',
+                      tamil: 'புகைப்படம்',
+                      sinhala: 'ඡායාරූපය',
+                    ),
                     icon: Icons.photo_outlined,
                     children: [
                       Row(
@@ -310,12 +386,23 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              _photoName ?? adminUiText(language, english: 'No photo selected', tamil: 'புகைப்படம் தேர்ந்தெடுக்கப்படவில்லை', sinhala: 'ඡායාරූපයක් තෝරා නැත'),
+                              _photoName ??
+                                  adminUiText(
+                                    language,
+                                    english: 'No photo selected',
+                                    tamil: 'புகைப்படம் தேர்ந்தெடுக்கப்படவில்லை',
+                                    sinhala: 'ඡායාරූපයක් තෝරා නැත',
+                                  ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           _ActionButton(
-                            label: adminUiText(language, english: 'Choose photo', tamil: 'புகைப்படத்தைத் தேர்ந்தெடு', sinhala: 'ඡායාරූපයක් තෝරන්න'),
+                            label: adminUiText(
+                              language,
+                              english: 'Choose photo',
+                              tamil: 'புகைப்படத்தைத் தேர்ந்தெடு',
+                              sinhala: 'ඡායාරූපයක් තෝරන්න',
+                            ),
                             icon: Icons.upload_file_rounded,
                             onPressed: _pickPhoto,
                           ),
@@ -325,13 +412,28 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                   ),
                   const SizedBox(height: 16),
                   _FormSection(
-                    title: adminUiText(language, english: 'Documents', tamil: 'ஆவணங்கள்', sinhala: 'ලේඛන'),
+                    title: adminUiText(
+                      language,
+                      english: 'Documents',
+                      tamil: 'ஆவணங்கள்',
+                      sinhala: 'ලේඛන',
+                    ),
                     icon: Icons.folder_open_outlined,
                     children: [
                       if (_documents.isEmpty)
                         Text(
-                          adminUiText(language, english: 'No documents selected.', tamil: 'ஆவணங்கள் தேர்ந்தெடுக்கப்படவில்லை.', sinhala: 'ලේඛන තෝරා නැත.'),
-                          style: TextStyle(color: Colors.grey.shade600),
+                          adminUiText(
+                            language,
+                            english: 'No documents selected.',
+                            tamil: 'ஆவணங்கள் தேர்ந்தெடுக்கப்படவில்லை.',
+                            sinhala: 'ලේඛන තෝරා නැත.',
+                          ),
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? Theme.of(context).colorScheme.onSurfaceVariant
+                                : Colors.grey.shade600,
+                          ),
                         )
                       else
                         ..._documents.asMap().entries.map(
@@ -342,7 +444,12 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                             ),
                             title: Text(entry.value),
                             trailing: IconButton(
-                              tooltip: adminUiText(language, english: 'Remove document', tamil: 'ஆவணத்தை நீக்கு', sinhala: 'ලේඛනය ඉවත් කරන්න'),
+                              tooltip: adminUiText(
+                                language,
+                                english: 'Remove document',
+                                tamil: 'ஆவணத்தை நீக்கு',
+                                sinhala: 'ලේඛනය ඉවත් කරන්න',
+                              ),
                               onPressed: () => setState(
                                 () => _documents.removeAt(entry.key),
                               ),
@@ -351,15 +458,27 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                           ),
                         ),
                       _ActionButton(
-                        label: adminUiText(language, english: 'Choose documents', tamil: 'ஆவணங்களைத் தேர்ந்தெடு', sinhala: 'ලේඛන තෝරන්න'),
+                        label: adminUiText(
+                          language,
+                          english: 'Choose documents',
+                          tamil: 'ஆவணங்களைத் தேர்ந்தெடு',
+                          sinhala: 'ලේඛන තෝරන්න',
+                        ),
                         icon: Icons.upload_file_rounded,
                         onPressed: _pickDocuments,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        adminUiText(language, english: 'Files are selected on this device only; remote upload is not configured.', tamil: 'கோப்புகள் இந்தச் சாதனத்தில் மட்டுமே தேர்ந்தெடுக்கப்படுகின்றன; தொலைநிலைப் பதிவேற்றம் அமைக்கப்படவில்லை.', sinhala: 'ගොනු තෝරාගනු ලබන්නේ මෙම උපාංගයෙන් පමණි; දුරස්ථ උඩුගත කිරීම සකසා නැත.'),
+                        adminUiText(
+                          language,
+                          english: 'Files are selected on this device only; remote upload is not configured.',
+                          tamil: 'கோப்புகள் இந்தச் சாதனத்தில் மட்டுமே தேர்ந்தெடுக்கப்படுகின்றன; தொலைநிலைப் பதிவேற்றம் அமைக்கப்படவில்லை.',
+                          sinhala: 'ගොනු තෝරාගනු ලබන්නේ මෙම උපාංගයෙන් පමණි; දුරස්ථ උඩුගත කිරීම සකසා නැත.',
+                        ),
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Theme.of(context).colorScheme.onSurfaceVariant
+                              : Colors.grey.shade600,
                           fontSize: 12,
                         ),
                       ),
@@ -367,13 +486,29 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                   ),
                   const SizedBox(height: 16),
                   _FormSection(
-                    title: adminUiText(language, english: 'Custom Fields', tamil: 'தனிப்பயன் புலங்கள்', sinhala: 'අභිරුචි ක්ෂේත්‍ර'),
+                    title: adminUiText(
+                      language,
+                      english: 'Custom Fields',
+                      tamil: 'தனிப்பயன் புலங்கள்',
+                      sinhala: 'අභිරුචි ක්ෂේත්‍ර',
+                    ),
                     icon: Icons.tune_rounded,
                     children: [
                       if (_customFields.isEmpty)
                         Text(
-                          adminUiText(language, english: 'Add optional information specific to this member.', tamil: 'இந்த உறுப்பினருக்கான விருப்பத் தகவலைச் சேர்க்கவும்.', sinhala: 'මෙම සාමාජිකයාට අදාළ විකල්ප තොරතුරු එක් කරන්න.'),
-                          style: TextStyle(color: Colors.grey.shade600),
+                          adminUiText(
+                            language,
+                            english: 'Add optional information specific to this member.',
+                            tamil: 'இந்த உறுப்பினருக்கான விருப்பத் தகவலைச் சேர்க்கவும்.',
+                            sinhala:
+                                'මෙම සාමාජිකයාට අදාළ විකල්ප තොරතුරු එක් කරන්න.',
+                          ),
+                          style: TextStyle(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? Theme.of(context).colorScheme.onSurfaceVariant
+                                : Colors.grey.shade600,
+                          ),
                         ),
                       ..._customFields.asMap().entries.map(
                         (entry) => ListTile(
@@ -381,7 +516,12 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                           title: Text(entry.value.key),
                           subtitle: Text(entry.value.value),
                           trailing: IconButton(
-                            tooltip: adminUiText(language, english: 'Remove custom field', tamil: 'தனிப்பயன் புலத்தை நீக்கு', sinhala: 'අභිරුචි ක්ෂේත්‍රය ඉවත් කරන්න'),
+                            tooltip: adminUiText(
+                              language,
+                              english: 'Remove custom field',
+                              tamil: 'தனிப்பயன் புலத்தை நீக்கு',
+                              sinhala: 'අභිරුචි ක්ෂේත්‍රය ඉවත් කරන්න',
+                            ),
                             onPressed: () => setState(
                               () => _customFields.removeAt(entry.key),
                             ),
@@ -390,7 +530,12 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                         ),
                       ),
                       _ActionButton(
-                        label: adminUiText(language, english: 'Add field', tamil: 'புலத்தைச் சேர்', sinhala: 'ක්ෂේත්‍රය එක් කරන්න'),
+                        label: adminUiText(
+                          language,
+                          english: 'Add field',
+                          tamil: 'புலத்தைச் சேர்',
+                          sinhala: 'ක්ෂේත්‍රය එක් කරන්න',
+                        ),
                         icon: Icons.add_rounded,
                         onPressed: () => _addCustomField(language),
                       ),
@@ -404,12 +549,26 @@ class _MemberFormScreenState extends ConsumerState<MemberFormScreen> {
                     children: [
                       OutlinedButton(
                         onPressed: () => context.go('/app/members'),
-                        child: Text(adminUiText(language, english: 'Cancel', tamil: 'ரத்து', sinhala: 'අවලංගු කරන්න')),
+                        child: Text(
+                          adminUiText(
+                            language,
+                            english: 'Cancel',
+                            tamil: 'ரத்து',
+                            sinhala: 'අවලංගු කරන්න',
+                          ),
+                        ),
                       ),
                       FilledButton.icon(
                         onPressed: () => _save(language),
                         icon: const Icon(Icons.save_outlined),
-                        label: Text(adminUiText(language, english: 'Create Member', tamil: 'உறுப்பினரை உருவாக்கு', sinhala: 'සාමාජිකයෙකු සාදන්න')),
+                        label: Text(
+                          adminUiText(
+                            language,
+                            english: 'Create Member',
+                            tamil: 'உறுப்பினரை உருவாக்கு',
+                            sinhala: 'සාමාජිකයෙකු සාදන්න',
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -477,7 +636,13 @@ class _FormSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 20),
+                Icon(
+                  icon,
+                  size: 20,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Theme.of(context).colorScheme.onSurface
+                      : null,
+                ),
                 const SizedBox(width: 9),
                 Text(
                   title,

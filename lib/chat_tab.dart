@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 import 'chat_bell.dart';
 import 'airo_history.dart';
+import 'admin/core/services/admin_ai_history.dart';
 import 'app_lock.dart';
 import 'chat_settings_store.dart';
 import 'chat_block_store.dart';
@@ -30,6 +31,7 @@ class ChatTab extends StatefulWidget {
   final int? memberId;
   final Group? group;
   final VoidCallback? onOpenMetaAiChat;
+  final String? adminAiHistoryId;
   final VoidCallback? onOpenAiTeacher;
   final Future<void> Function(
     List<MemberChatContact> Function() contactsProvider,
@@ -52,6 +54,7 @@ class ChatTab extends StatefulWidget {
     this.memberId,
     this.group,
     this.onOpenMetaAiChat,
+    this.adminAiHistoryId,
     this.onOpenAiTeacher,
     this.onOpenAiTeacherWithContacts,
     this.contactsProvider,
@@ -431,7 +434,14 @@ class _ChatTabState extends State<ChatTab> {
 
         return PopupMenuButton<String>(
           tooltip: _tr('More options'),
-          icon: const Icon(Icons.more_vert),
+          icon: Icon(
+            Icons.more_vert,
+            color:
+                widget.filterKeyPrefix == 'admin-chat-filter' &&
+                    Theme.of(context).brightness == Brightness.dark
+                ? Theme.of(context).colorScheme.onSurface
+                : null,
+          ),
           onSelected: onSelected,
           itemBuilder: (_) => [
             for (final entry in const [
@@ -455,7 +465,14 @@ class _ChatTabState extends State<ChatTab> {
                 value: entry.$1,
                 child: Row(
                   children: [
-                    Icon(entry.$4),
+                    Icon(
+                      entry.$4,
+                      color:
+                          widget.filterKeyPrefix == 'admin-chat-filter' &&
+                              Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                    ),
                     const SizedBox(width: 12),
                     Flexible(
                       child: Text(
@@ -475,7 +492,14 @@ class _ChatTabState extends State<ChatTab> {
                     !snapshot.hasError,
                 child: Row(
                   children: [
-                    Icon(blocked ? Icons.lock_open : Icons.block),
+                    Icon(
+                      blocked ? Icons.lock_open : Icons.block,
+                      color:
+                          widget.filterKeyPrefix == 'admin-chat-filter' &&
+                              Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                    ),
                     const SizedBox(width: 12),
                     Flexible(
                       child: Text(
@@ -526,7 +550,10 @@ class _ChatTabState extends State<ChatTab> {
   Widget _buildChatOverflowMenu() {
     return PopupMenuButton<String>(
       tooltip: _tr('Chat list options'),
-      icon: Icon(Icons.more_vert, color: Theme.of(context).colorScheme.onSurface),
+      icon: Icon(
+        Icons.more_vert,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
       onSelected: (action) {
         switch (action) {
           case 'all':
@@ -555,7 +582,14 @@ class _ChatTabState extends State<ChatTab> {
           value: 'all',
           child: Row(
             children: [
-              const Icon(Icons.chat_outlined),
+              Icon(
+                Icons.chat_outlined,
+                color:
+                    widget.filterKeyPrefix == 'admin-chat-filter' &&
+                        Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               const SizedBox(width: 12),
               Text(_tr('All')),
             ],
@@ -565,7 +599,14 @@ class _ChatTabState extends State<ChatTab> {
           value: 'select',
           child: Row(
             children: [
-              const Icon(Icons.checklist),
+              Icon(
+                Icons.checklist,
+                color:
+                    widget.filterKeyPrefix == 'admin-chat-filter' &&
+                        Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               const SizedBox(width: 12),
               Text(_tr('Select chat')),
             ],
@@ -575,13 +616,106 @@ class _ChatTabState extends State<ChatTab> {
           value: 'read_all',
           child: Row(
             children: [
-              const Icon(Icons.mark_email_read_outlined),
+              Icon(
+                Icons.mark_email_read_outlined,
+                color:
+                    widget.filterKeyPrefix == 'admin-chat-filter' &&
+                        Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               const SizedBox(width: 12),
               Text(_tr('Read all')),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildAdminAiConversation() {
+    final adminId = widget.adminAiHistoryId!;
+    final colors = Theme.of(context).colorScheme;
+
+    return ListenableBuilder(
+      listenable: AdminAiHistory.changes,
+      builder: (context, _) {
+        return FutureBuilder<List<AdminAiMessage>>(
+          key: ValueKey('admin-ai-$adminId'),
+          future: AdminAiHistory.load(adminId),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return ListTile(
+                title: const Text('Airo AI'),
+                subtitle: Text(
+                  _tr('Could not load chats'),
+                  style: TextStyle(color: colors.error),
+                ),
+                onTap: widget.onOpenMetaAiChat,
+              );
+            }
+
+            final messages = snapshot.data;
+            if (messages == null || messages.isEmpty) {
+              return const SizedBox.shrink();
+            }
+
+            final last = messages.last;
+
+            return ListTile(
+              key: const ValueKey('admin-ai-conversation'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 5,
+              ),
+              leading: Container(
+                width: 50,
+                height: 50,
+                padding: const EdgeInsets.all(9),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: SweepGradient(
+                    colors: [
+                      Color(0xFF29CFFF),
+                      Color(0xFF6558FF),
+                      Color(0xFFDA54ED),
+                      Color(0xFF29CFFF),
+                    ],
+                  ),
+                ),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.surface,
+                  ),
+                ),
+              ),
+              title: Text(
+                'Airo AI',
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                last.preview,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
+              ),
+              trailing: Text(
+                DateFormat('h:mm a').format(last.time.toLocal()),
+                style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+              ),
+              onTap: () {
+                if (_busy || _isSelectingChats || _selectionMode) return;
+                widget.onOpenMetaAiChat?.call();
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -664,7 +798,16 @@ class _ChatTabState extends State<ChatTab> {
                           IconButton(
                             tooltip: _tr('Cancel selection'),
                             onPressed: _clearSelectedContact,
-                            icon: const Icon(Icons.arrow_back),
+                            icon: Icon(
+                              Icons.arrow_back,
+                              color:
+                                  widget.filterKeyPrefix ==
+                                          'admin-chat-filter' &&
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                  ? Theme.of(context).colorScheme.onSurface
+                                  : null,
+                            ),
                           ),
                           Expanded(
                             child: Text(
@@ -701,7 +844,15 @@ class _ChatTabState extends State<ChatTab> {
                                 _selectedChats.clear();
                                 _aiSelected = false;
                               }),
-                        icon: const Icon(Icons.arrow_back),
+                        icon: Icon(
+                          Icons.arrow_back,
+                          color:
+                              widget.filterKeyPrefix == 'admin-chat-filter' &&
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                              ? Theme.of(context).colorScheme.onSurface
+                              : null,
+                        ),
                       ),
                     Expanded(
                       child: Text(
@@ -858,6 +1009,12 @@ class _ChatTabState extends State<ChatTab> {
           ),
         ),
         const SizedBox(height: 12),
+        if (widget.adminAiHistoryId?.isNotEmpty == true &&
+            widget.onOpenMetaAiChat != null &&
+            widget.filterKeyPrefix == 'admin-chat-filter' &&
+            _filter == 'All' &&
+            'airo ai'.contains(_searchQuery.toLowerCase().trim()))
+          _buildAdminAiConversation(),
         if (widget.memberId != null &&
             widget.group != null &&
             widget.onOpenAiTeacher != null &&
@@ -1467,7 +1624,14 @@ class _ChatTabState extends State<ChatTab> {
 
             return PopupMenuButton<String>(
               tooltip: _tr('More options'),
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(
+                Icons.more_vert,
+                color:
+                    widget.filterKeyPrefix == 'admin-chat-filter' &&
+                        Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               onSelected: (value) async {
                 if (!mounted ||
                     widget.memberId != memberId ||
@@ -1517,7 +1681,15 @@ class _ChatTabState extends State<ChatTab> {
                     value: entry.$1,
                     child: Row(
                       children: [
-                        Icon(entry.$4),
+                        Icon(
+                          entry.$4,
+                          color:
+                              widget.filterKeyPrefix == 'admin-chat-filter' &&
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                              ? Theme.of(context).colorScheme.onSurface
+                              : null,
+                        ),
                         const SizedBox(width: 12),
                         Text(_tr(has(contact, entry.$1) ? entry.$3 : entry.$2)),
                       ],
@@ -1531,7 +1703,15 @@ class _ChatTabState extends State<ChatTab> {
                         !snapshot.hasError,
                     child: Row(
                       children: [
-                        Icon(blocked ? Icons.lock_open : Icons.block),
+                        Icon(
+                          blocked ? Icons.lock_open : Icons.block,
+                          color:
+                              widget.filterKeyPrefix == 'admin-chat-filter' &&
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                              ? Theme.of(context).colorScheme.onSurface
+                              : null,
+                        ),
                         const SizedBox(width: 12),
                         Text(_tr(blocked ? 'Unblock' : 'Block')),
                       ],

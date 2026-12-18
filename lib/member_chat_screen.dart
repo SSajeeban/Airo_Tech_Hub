@@ -75,6 +75,7 @@ class MemberChatScreen extends StatefulWidget {
   final Future<int?> Function(List<MemberChatMessage> messages)?
   onForwardMessages;
   final ChatDeliveryStatus Function()? deliveryStatusProvider;
+  final bool isAdmin;
 
   const MemberChatScreen({
     super.key,
@@ -88,6 +89,7 @@ class MemberChatScreen extends StatefulWidget {
     this.onOpenContactDetails,
     this.onForwardMessages,
     this.deliveryStatusProvider,
+    this.isAdmin = false,
   });
 
   @override
@@ -1645,6 +1647,12 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                     _emojiPanelOpen
                                         ? Icons.keyboard_outlined
                                         : Icons.emoji_emotions_outlined,
+                                    color:
+                                        widget.isAdmin &&
+                                            Theme.of(context).brightness ==
+                                                Brightness.dark
+                                        ? colors.onSurface
+                                        : null,
                                   ),
                                   onPressed: _showEmojiPicker,
                                 ),
@@ -1749,7 +1757,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                       minWidth: 38,
                                       minHeight: 48,
                                     ),
-                                    icon: const Icon(Icons.attach_file),
+                                    icon: Icon(
+                                      Icons.attach_file,
+                                      color:
+                                          widget.isAdmin &&
+                                              Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                          ? colors.onSurface
+                                          : null,
+                                    ),
                                     onPressed: _showAttachmentMenu,
                                   ),
                                 if (!_isEditingMessage)
@@ -1761,7 +1777,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                       minWidth: 38,
                                       minHeight: 48,
                                     ),
-                                    icon: const Icon(Icons.camera_alt_outlined),
+                                    icon: Icon(
+                                      Icons.camera_alt_outlined,
+                                      color:
+                                          widget.isAdmin &&
+                                              Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                          ? colors.onSurface
+                                          : null,
+                                    ),
                                     onPressed: () => _pickAttachment('Camera'),
                                   ),
                               ],
