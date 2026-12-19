@@ -160,7 +160,6 @@ class AdminRegistrationStore extends ChangeNotifier {
       }
 
       if (phone == DemoPhoneAuthService.superAdminPhone ||
-          phone == DemoPhoneAuthService.adminPhone ||
           DemoPhoneAuthService.findMember(phone) != null) {
         throw StateError('Mobile number is already registered.');
       }

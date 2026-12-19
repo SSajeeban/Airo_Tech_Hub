@@ -1,5 +1,6 @@
 import '../../../mock_data.dart';
 import '../../../services/admin_registration_store.dart';
+import '../../../services/auth_service.dart' show AuthService;
 import '../../../services/demo_phone_auth_service.dart';
 import '../../../app_settings.dart';
 import '../../../services/notice_service.dart';
@@ -211,7 +212,7 @@ class SessionNotifier extends StateNotifier<UserSession?> {
 
   Future<void> startAdminSession() async {
     final user = FirebaseAuth.instance.currentUser!;
-    final email = user.email ?? '';
+    final email = (user.email ?? '').isNotEmpty ? user.email! : (AuthService.instance.currentEmail ?? user.phoneNumber ?? '');
     final profile = UserProfile(
       id: user.uid,
       email: email,

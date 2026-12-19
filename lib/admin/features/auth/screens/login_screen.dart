@@ -293,6 +293,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleDemoLogin(String phone, String otp) async {
+    final fbUser = auth.AuthService.instance.currentUser;
+    if (fbUser != null && auth.AuthService.instance.isTestPhone(phone)) {
+      final fbRole = await auth.AuthService.instance.roleFor(fbUser.email ?? '');
+      if (!mounted) return;
+      if (fbRole == auth.UserRole.admin) {
+        await ref.read(sessionProvider.notifier).startAdminSession();
+        if (mounted) context.go('/app');
+        return;
+      }
+      if (fbRole == auth.UserRole.member) {
+        final fbEmail = fbUser.email;
+        final fbMember = fbEmail == null ? null : await loadMember(fbEmail);
+        if (fbMember == null) throw StateError('Member not found');
+        if (!mounted) return;
+        Navigator.of(context, rootNavigator: true).pushReplacement(
+          MaterialPageRoute(builder: (_) => ApplicationScreen(member: fbMember)),
+        );
+        return;
+      }
+      throw StateError('Access not allowed');
+    }
+
     if (!DemoPhoneAuthService.enabled) {
       throw StateError('Demo login is disabled');
     }

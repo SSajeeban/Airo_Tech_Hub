@@ -87,7 +87,6 @@ class MockDb {
   ];
 
   static const List<Member> members = [
-    Member(id: 1, name: 'Sathees', phone: '0771234567', groupId: 1),
     Member(id: 2, name: 'Anu', phone: '0712345678', groupId: 1),
     Member(id: 3, name: 'Ravi', phone: '0761234567', groupId: 2),
     Member(id: 4, name: 'A.Nismina', phone: '0770000000', groupId: 3),

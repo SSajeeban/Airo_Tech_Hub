@@ -10,7 +10,6 @@ class DemoPhoneAuthService {
   static const bool enabled =
       kDebugMode && bool.fromEnvironment('AIRO_DEMO_LOGIN', defaultValue: true);
 
-  static const String adminPhone = '0771111111';
   static const String superAdminPhone = '0772222222';
   static const String demoOtp = '123456';
 
@@ -47,10 +46,6 @@ class DemoPhoneAuthService {
 
     if (number == superAdminPhone) {
       return DemoPhoneRole.superAdmin;
-    }
-
-    if (number == adminPhone) {
-      return DemoPhoneRole.admin;
     }
 
     if (findMember(number) != null) {

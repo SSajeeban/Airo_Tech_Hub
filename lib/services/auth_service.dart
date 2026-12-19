@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'test_secret.dart';
 
 enum UserRole { admin, member, none }
 
@@ -285,6 +286,27 @@ class AuthService {
     if (_cachedPhoneEmail == null) await _roleForPhone(ph);
     return _cachedPhoneEmail;
   }
+  // TEST ONLY: remove before release. Maps test numbers to test accounts.
+  static const Map<String, String> _testPhoneEmails = {
+    '+94771000001': 'admin1@example.com',
+    '+94771000002': 'admin2@example.com',
+    '+94771000003': 'admin3@example.com',
+    '+94773000001': 'member1@example.com',
+    '+94773000002': 'member2@example.com',
+    '+94773000003': 'member3@example.com',
+  };
+
+  bool isTestPhone(String phone) =>
+      _testPhoneEmails.containsKey(_toE164(phone));
+
+  /// Checks the test OTP, then signs in with the matching test account.
+  Future<UserRole> signInWithTestPhone(String phone, String otp) async {
+    final email = _testPhoneEmails[_toE164(phone)];
+    if (email == null) throw const AuthFailure('Enter a valid mobile number');
+    if (otp.trim() != '123456') throw const AuthFailure('Incorrect code');
+    return signIn(email, kTestPw);
+  }
+
   Future<void> signOut() => _auth.signOut();
 
   String _messageFor(String code) {

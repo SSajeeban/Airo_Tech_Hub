@@ -1069,7 +1069,50 @@ class _MainShellState extends ConsumerState<MainShell> {
             )
           : widget.child,
       bottomNavigationBar: screenWidth < 1000
-          ? GlassNavBar(
+          ? (!ref.watch(adminGlassProvider)
+              ? NavigationBar(
+                  selectedIndex: selectedIndex,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  onDestinationSelected: (index) async {
+                    if (index == 4) {
+                      setState(() => _moreOpen = true);
+                      await Future<void>.delayed(const Duration(milliseconds: 380));
+                      if (!mounted) return;
+                      await _showMoreMenu(this.context, currentLang);
+                      if (mounted) setState(() => _moreOpen = false);
+                    } else {
+                      _onItemTapped(index, context);
+                    }
+                  },
+                  destinations: [
+                    NavigationDestination(
+                      icon: Icon(AppIcons.home),
+                      selectedIcon: Icon(AppIcons.homeActive),
+                      label: _adminText(currentLang, 'Home', 'முகப்பு', 'මුල් පිටුව'),
+                    ),
+                    NavigationDestination(
+                      icon: Icon(AppIcons.chat),
+                      selectedIcon: Icon(AppIcons.chatActive),
+                      label: _adminText(currentLang, 'Chat', 'அரட்டை', 'කතාබස්'),
+                    ),
+                    NavigationDestination(
+                      icon: Icon(AppIcons.meetings),
+                      selectedIcon: Icon(AppIcons.meetingsActive),
+                      label: _adminText(currentLang, 'Meetings', 'கூட்டம்', 'රැස්වීම්'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.people_outline),
+                      selectedIcon: const Icon(Icons.people),
+                      label: _adminText(currentLang, 'Members', 'உறுப்பினர்கள்', 'සාමාජිකයින්'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.more_vert),
+                      selectedIcon: const Icon(Icons.more_vert),
+                      label: _adminText(currentLang, 'More', 'மேலும்', 'තවත්'),
+                    ),
+                  ],
+                )
+              : GlassNavBar(
               selectedIndex: selectedIndex,
               onTap: (index) async {
                 if (index == 4) {
@@ -1109,7 +1152,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                   label: _adminText(currentLang, 'More', 'மேலும்', 'තවත්'),
                 ),
               ],
-            )
+            ))
           : null,
     );
   }

@@ -53,6 +53,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       item.email == session?.user.email,
                 ));
 
+        if (signedIn && session?.token == 'firebase_session') return null;
         return isDemoAdmin ? null : '/';
       }
 

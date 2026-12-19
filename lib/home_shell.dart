@@ -797,7 +797,7 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        bottomNavigationBar: GlassNavBar(
+        bottomNavigationBar: !AppSettings.instance.glassTheme ? _buildPlainNav() : GlassNavBar(
           selectedIndex: _moreOpen ? 4 : _index,
           onTap: (i) async {
             if (i == 4) {
@@ -850,6 +850,50 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Widget _buildPlainNav() {
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+    final tamil = AppSettings.instance.isTamil;
+    return NavigationBar(
+      selectedIndex: _moreOpen ? 4 : _index,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      onDestinationSelected: (i) async {
+        if (i == 4) {
+          setState(() => _moreOpen = true);
+          await _showMoreOptions();
+          if (mounted) setState(() => _moreOpen = false);
+        } else {
+          setState(() => _index = i);
+        }
+      },
+      destinations: [
+        NavigationDestination(
+          icon: Icon(AppIcons.home),
+          selectedIcon: Icon(AppIcons.homeActive),
+          label: _tr('Home'),
+        ),
+        NavigationDestination(
+          icon: Icon(AppIcons.chat),
+          selectedIcon: Icon(AppIcons.chatActive),
+          label: _tr('Chat'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.campaign_outlined),
+          selectedIcon: const Icon(Icons.campaign),
+          label: narrow && tamil ? 'அறிவிப்பு' : _tr('Notices'),
+        ),
+        NavigationDestination(
+          icon: Icon(AppIcons.meetings),
+          selectedIcon: Icon(AppIcons.meetingsActive),
+          label: narrow && tamil ? 'கூட்டம்' : _tr('Meetings'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.more_horiz),
+          selectedIcon: const Icon(Icons.more_horiz),
+          label: _tr('More'),
+        ),
+      ],
+    );
+  }
   Future<void> _showMoreOptions() async {
     final theme = _buildMemberTheme();
 

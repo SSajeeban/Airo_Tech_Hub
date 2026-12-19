@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'services/auth_service.dart';
 import 'services/demo_phone_auth_service.dart';
 import 'services/admin_registration_store.dart';
 import 'admin/features/auth/screens/demo_admin_registration_screen.dart';
@@ -30,6 +31,12 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
   String? _error;
   int _remaining = 0;
   bool _busy = false;
+  String? _verificationId;
+
+  bool _isFirebasePhone(String raw) {
+    final d = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    return d.startsWith('077100') || d.startsWith('077300');
+  }
 
   bool get _codeSent => _verifiedPhone != null;
 
@@ -54,6 +61,37 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
 
     if (!DemoPhoneAuthService.isValidPhone(phone)) {
       setState(() => _error = 'invalid_phone');
+      return;
+    }
+
+    if (_isFirebasePhone(phone)) {
+      setState(() => _busy = true);
+      try {
+        const id = 'test';
+        if (!mounted) return;
+        _timer?.cancel();
+        setState(() {
+          _verificationId = id;
+          _verifiedPhone = phone;
+          _remaining = 60;
+          _error = null;
+          _otpController.clear();
+        });
+        _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+          if (!mounted) {
+            timer.cancel();
+            return;
+          }
+          setState(() {
+            if (_remaining > 0) _remaining--;
+          });
+          if (_remaining == 0) timer.cancel();
+        });
+      } catch (e) {
+        if (mounted) setState(() => _error = 'login_failed');
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
 
@@ -112,6 +150,27 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
     final phone = _verifiedPhone!;
     final otp = _otpController.text.trim();
 
+    final fbId = _verificationId;
+    if (fbId != null) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      try {
+        await AuthService.instance.signInWithTestPhone(phone, otp);
+        await widget.onVerified(phone, otp);
+      } on AuthFailure catch (e) {
+        if (mounted) {
+          setState(() => _error = e.message.contains('Incorrect code') ? 'invalid_otp' : 'login_failed');
+        }
+      } catch (e) {
+        if (mounted) setState(() => _error = 'login_failed');
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+      return;
+    }
+
     final registration = AdminRegistrationStore.instance.findByPhone(phone);
 
     final validRegistrationOtp =
@@ -152,6 +211,7 @@ class _DemoPhoneLoginState extends State<DemoPhoneLogin> {
 
     setState(() {
       _verifiedPhone = null;
+      _verificationId = null;
       _remaining = 0;
       _error = null;
       _otpController.clear();
