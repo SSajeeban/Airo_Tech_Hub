@@ -202,15 +202,17 @@ class AppTheme {
         error: AppColors.danger,
         onPrimary: AppColors.accentInk,
         onSurface: AppColors.inkDark,
+        onSurfaceVariant: AppColors.mutedDark,
       ),
       textTheme: textTheme,
-      iconTheme: const IconThemeData(size: 22),
+      iconTheme: const IconThemeData(size: 22, color: AppColors.inkDark),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.cardDark,
         elevation: 0,
         scrolledUnderElevation: 1,
         centerTitle: false,
         iconTheme: const IconThemeData(color: AppColors.headingDark),
+        actionsIconTheme: const IconThemeData(color: AppColors.headingDark),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: AppColors.headingDark,
           fontWeight: FontWeight.w700,
@@ -227,6 +229,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceDark,
+        labelStyle: const TextStyle(color: AppColors.mutedDark),
+        hintStyle: const TextStyle(color: AppColors.mutedDark),
+        prefixIconColor: AppColors.mutedDark,
+        suffixIconColor: AppColors.mutedDark,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,

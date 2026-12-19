@@ -1194,6 +1194,7 @@ class _AdminChatConversationScreenState
       onOpenContactDetails: () async => _showContactInformation(),
       onForwardMessages: _forwardSelectedMessages,
       deliveryStatusProvider: () => _dummyDeliveryStatus,
+      isAdmin: true,
     );
   }
 
@@ -3001,7 +3002,7 @@ class _AdminChatConversationScreenState
             ),
           ),
           const SizedBox(height: 8),
-          Center(child: Text('${member.status} Â· $_dummyPresenceLabel')),
+          Center(child: Text('${member.status} \u00B7 $_dummyPresenceLabel')),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -3010,7 +3011,12 @@ class _AdminChatConversationScreenState
                 children: [
                   IconButton(
                     onPressed: () => _showMessage('Audio calls coming soon'),
-                    icon: const Icon(Icons.call_outlined),
+                    icon: Icon(
+                      Icons.call_outlined,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                    ),
                   ),
                   const Text('Audio'),
                 ],
@@ -3019,7 +3025,12 @@ class _AdminChatConversationScreenState
                 children: [
                   IconButton(
                     onPressed: () => _showMessage('Video calls coming soon'),
-                    icon: const Icon(Icons.videocam_outlined),
+                    icon: Icon(
+                      Icons.videocam_outlined,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                    ),
                   ),
                   const Text('Video'),
                 ],
@@ -3031,7 +3042,12 @@ class _AdminChatConversationScreenState
                       Navigator.pop(context);
                       _showContactInformation();
                     },
-                    icon: const Icon(Icons.search),
+                    icon: Icon(
+                      Icons.search,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                    ),
                   ),
                   const Text('Search'),
                 ],
@@ -3042,19 +3058,34 @@ class _AdminChatConversationScreenState
           const Divider(),
           if (member.email.isNotEmpty)
             ListTile(
-              leading: const Icon(Icons.email_outlined),
+              leading: Icon(
+                Icons.email_outlined,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               title: const Text('Email'),
               subtitle: Text(member.email),
             ),
           if (member.phone.isNotEmpty)
             ListTile(
-              leading: const Icon(Icons.phone_outlined),
+              leading: Icon(
+                Icons.phone_outlined,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               title: const Text('Phone'),
               subtitle: Text(member.phone),
             ),
           if (member.groupName.isNotEmpty)
             ListTile(
-              leading: const Icon(Icons.groups_outlined),
+              leading: Icon(
+                Icons.groups_outlined,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Theme.of(context).colorScheme.onSurface
+                    : null,
+              ),
               title: const Text('Group'),
               subtitle: Text(member.groupName),
             ),

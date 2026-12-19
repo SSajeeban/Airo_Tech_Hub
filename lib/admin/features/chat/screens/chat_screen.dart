@@ -621,6 +621,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       groupIdProvider: _adminGroupId,
       conversationIdProvider: _adminConversationId,
       onOpenConversation: _openAdminContact,
+      adminAiHistoryId: ref.watch(sessionProvider)?.user.id,
       onOpenMetaAiChat: () => Navigator.of(context).push<void>(
         MaterialPageRoute<void>(builder: (_) => const MetaAiChatScreen()),
       ),

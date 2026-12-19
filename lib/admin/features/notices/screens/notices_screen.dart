@@ -152,9 +152,8 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _editNotice(NoticeModel notice) {
@@ -320,7 +319,13 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
                       children: [
                         IconButton(
                           onPressed: () => context.go('/app'),
-                          icon: const Icon(Icons.arrow_back),
+                          icon: Icon(
+                            Icons.arrow_back,
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? Theme.of(context).colorScheme.onSurface
+                                : null,
+                          ),
                           tooltip: 'Back',
                         ),
                         Expanded(
@@ -633,7 +638,13 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
                 ),
                 PopupMenuButton<String>(
                   padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.more_vert, size: 20),
+                  icon: Icon(
+                    Icons.more_vert,
+                    size: 20,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Theme.of(context).colorScheme.onSurface
+                        : null,
+                  ),
                   onSelected: (action) {
                     if (action == 'pin') {
                       _toggleNoticePin(notice);
@@ -705,10 +716,12 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.groups_2_outlined,
                   size: 15,
-                  color: AppColors.mutedLight,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : AppColors.mutedLight,
                 ),
                 const SizedBox(width: 5),
                 Expanded(

@@ -38,6 +38,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
   bool get _isSudden => _quizType == 'sudden';
 
   Widget _buildQuizTypeSelector() {
+    final theme = Theme.of(context);
+    final unselectedColor = theme.brightness == Brightness.dark
+        ? (_publishing ? theme.disabledColor : theme.colorScheme.onSurface)
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -51,7 +55,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           runSpacing: 8,
           children: [
             ChoiceChip(
-              avatar: Icon(Icons.calendar_today_outlined, color: !_isSudden ? AppColors.accentInk : null),
+              avatar: Icon(
+                Icons.calendar_today_outlined,
+                color: !_isSudden ? AppColors.accentInk : unselectedColor,
+              ),
               label: Text(
                 _t(
                   'Scheduled Quiz',
@@ -61,20 +68,27 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
               ),
               selectedColor: AppColors.accent,
               showCheckmark: false,
-              labelStyle: TextStyle(color: !_isSudden ? AppColors.accentInk : null),
+              labelStyle: TextStyle(
+                color: !_isSudden ? AppColors.accentInk : unselectedColor,
+              ),
               selected: !_isSudden,
               onSelected: _publishing
                   ? null
                   : (_) => setState(() => _quizType = 'scheduled'),
             ),
             ChoiceChip(
-              avatar: Icon(Icons.bolt_outlined, color: _isSudden ? AppColors.accentInk : null),
+              avatar: Icon(
+                Icons.bolt_outlined,
+                color: _isSudden ? AppColors.accentInk : unselectedColor,
+              ),
               label: Text(
                 _t('Sudden Quiz', 'திடீர் வினாடி வினா', 'හදිසි ප්‍රශ්නාවලිය'),
               ),
               selectedColor: AppColors.accent,
               showCheckmark: false,
-              labelStyle: TextStyle(color: _isSudden ? AppColors.accentInk : null),
+              labelStyle: TextStyle(
+                color: _isSudden ? AppColors.accentInk : unselectedColor,
+              ),
               selected: _isSudden,
               onSelected: _publishing
                   ? null

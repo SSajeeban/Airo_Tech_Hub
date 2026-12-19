@@ -1423,7 +1423,17 @@ class _AiroAiScreenState extends ConsumerState<AiroAiScreen> {
                         !_picking &&
                         !_listening &&
                         !_voiceStarting,
-                    icon: const Icon(Icons.add),
+                    icon: Icon(
+                      Icons.add,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? (!_historyFailed &&
+                                    !_picking &&
+                                    !_listening &&
+                                    !_voiceStarting
+                                ? Theme.of(context).colorScheme.onSurface
+                                : Theme.of(context).disabledColor)
+                          : null,
+                    ),
                     onSelected: _pickAttachment,
                     itemBuilder: (_) => [
                       const PopupMenuItem(

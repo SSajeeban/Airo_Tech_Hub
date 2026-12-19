@@ -434,10 +434,19 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                                           language,
                                           english: 'No email address',
                                           tamil: 'மின்னஞ்சல் முகவரி இல்லை',
-                                          sinhala: 'විද්‍යුත් තැපැල් ලිපිනයක් නැත',
+                                          sinhala:
+                                              'විද්‍යුත් තැපැල් ලිපිනයක් නැත',
                                         )
                                       : member.email,
-                                  style: TextStyle(color: Colors.grey.shade600),
+                                  style: TextStyle(
+                                    color:
+                                        Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant
+                                        : Colors.grey.shade600,
+                                  ),
                                 ),
                                 const SizedBox(height: 8),
                                 _MemberStatus(
@@ -467,7 +476,13 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: Colors.grey.shade600,
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                      : Colors.grey.shade600,
                                   fontSize: 12,
                                 ),
                               ),
@@ -664,7 +679,15 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                               tamil: 'தனிப்பயன் புலங்கள் சேர்க்கப்படவில்லை.',
                               sinhala: 'අභිරුචි ක්ෂේත්‍ර එක් කර නැත.',
                             ),
-                            style: TextStyle(color: Colors.grey.shade600),
+                            style: TextStyle(
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                  : Colors.grey.shade600,
+                            ),
                           )
                         : Column(
                             children: member.customFields.entries
@@ -707,7 +730,15 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                               tamil: 'இந்த சுயவிவரத்துடன் ஆவணங்கள் இணைக்கப்படவில்லை.',
                               sinhala: 'මෙම පැතිකඩට ලේඛන අමුණා නැත.',
                             ),
-                            style: TextStyle(color: Colors.grey.shade600),
+                            style: TextStyle(
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                  : Colors.grey.shade600,
+                            ),
                           )
                         : Column(
                             children: member.documents
@@ -794,7 +825,15 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                               tamil: 'இந்த உறுப்பினருக்கான கட்டணப் பதிவுகள் இல்லை.',
                               sinhala: 'මෙම සාමාජිකයා සඳහා ගෙවීම් වාර්තා නැත.',
                             ),
-                            style: TextStyle(color: Colors.grey.shade600),
+                            style: TextStyle(
+                              color:
+                                  Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant
+                                  : Colors.grey.shade600,
+                            ),
                           )
                         : SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
@@ -861,9 +900,8 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                                           ),
                                           DataCell(
                                             Text(
-                                              DateFormat(
-                                                'dd MMM yyyy',
-                                              ).format(payment.dueDate),
+                                              DateFormat('dd MMM yyyy')
+                                                  .format(payment.dueDate),
                                             ),
                                           ),
                                           DataCell(
@@ -982,7 +1020,13 @@ class _SectionCard extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 20),
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Theme.of(context).colorScheme.onSurface
+                          : null,
+                    ),
                     const SizedBox(width: 9),
                     Text(
                       title,

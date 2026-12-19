@@ -9,6 +9,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../core/localization/admin_localizations.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/services/admin_ai_history.dart';
 
 class MetaAiChatScreen extends ConsumerStatefulWidget {
   const MetaAiChatScreen({super.key});
@@ -21,7 +22,64 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
   final stt.SpeechToText _speech = stt.SpeechToText();
-  final List<_MetaAiMessage> _messages = [];
+  final List<AdminAiMessage> _messages = [];
+  late final String _adminId;
+  bool _historyLoading = true;
+  bool _historyFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _adminId = ref.read(sessionProvider)?.user.id ?? '';
+    _loadHistory();
+  }
+
+  bool get _sameAdmin =>
+      mounted &&
+      _adminId.isNotEmpty &&
+      ref.read(sessionProvider)?.user.id == _adminId;
+
+  Future<void> _loadHistory() async {
+    try {
+      final history = await AdminAiHistory.load(_adminId);
+      if (!_sameAdmin) return;
+
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(history);
+        _historyLoading = false;
+        _historyFailed = false;
+      });
+
+      _scrollToLatest();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _historyLoading = false;
+        _historyFailed = true;
+      });
+    }
+  }
+
+  Future<bool> _saveHistory() async {
+    try {
+      if (!_sameAdmin) return false;
+
+      await AdminAiHistory.save(_adminId, List<AdminAiMessage>.of(_messages));
+
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save AI conversation history'),
+          ),
+        );
+      }
+      return false;
+    }
+  }
 
   _TextAttachment? _attachment;
   bool _isSending = false;
@@ -67,7 +125,10 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
   Future<void> _sendMessage() async {
     final message = _messageController.text.trim();
     final attachment = _attachment;
-    if ((message.isEmpty && attachment == null) ||
+    if (!_sameAdmin ||
+        _historyLoading ||
+        _historyFailed ||
+        (message.isEmpty && attachment == null) ||
         _isSending ||
         _isListening ||
         _isStartingVoice) {
@@ -77,7 +138,7 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
     final language = ref.read(languageProvider);
     setState(() {
       _messages.add(
-        _MetaAiMessage(
+        AdminAiMessage(
           text: message,
           isUser: true,
           attachmentName: attachment?.name,
@@ -88,6 +149,14 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
       _isSending = true;
     });
     _scrollToLatest();
+
+    final saved = await _saveHistory();
+    if (!_sameAdmin) return;
+
+    if (!saved) {
+      setState(() => _isSending = false);
+      return;
+    }
 
     final conversation = _messages.skip(
       _messages.length > 12 ? _messages.length - 12 : 0,
@@ -111,20 +180,22 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
             taskType: 'question',
             language: normalizeAdminLanguage(language),
           );
-      if (!mounted) return;
+      if (!_sameAdmin) return;
       setState(
-        () => _messages.add(_MetaAiMessage(text: response, isUser: false)),
+        () => _messages.add(AdminAiMessage(text: response, isUser: false)),
       );
     } catch (error) {
-      if (!mounted) return;
+      if (!_sameAdmin) return;
       setState(() {
         _messages.add(
-          _MetaAiMessage(
+          AdminAiMessage(
             text: _text(
               language,
               english: 'I couldnâ€™t get a response: $error',
-              tamil: 'à®ªà®¤à®¿à®²à¯ à®ªà¯†à®± à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
-              sinhala: 'à¶´à·Šâ€à¶»à¶­à·’à¶ à·à¶»à¶ºà¶šà·Š à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶šà·’ à·€à·’à¶º: $error',
+              tamil:
+                  'à®ªà®¤à®¿à®²à¯ à®ªà¯†à®± à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
+              sinhala:
+                  'à¶´à·Šâ€à¶»à¶­à·’à¶ à·à¶»à¶ºà¶šà·Š à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶šà·’ à·€à·’à¶º: $error',
             ),
             isUser: false,
             isError: true,
@@ -132,6 +203,9 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
         );
       });
     } finally {
+      if (_sameAdmin) {
+        await _saveHistory();
+      }
       if (mounted) {
         setState(() => _isSending = false);
         _scrollToLatest();
@@ -181,8 +255,10 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
         _text(
           language,
           english: 'Could not attach the file: $error',
-          tamil: 'à®•à¯‹à®ªà¯à®ªà¯ˆ à®‡à®£à¯ˆà®•à¯à®• à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
-          sinhala: 'à¶œà·œà¶±à·”à·€ à¶…à¶¸à·”à¶«à·à¶œà¶­ à¶±à·œà·„à·à¶š: $error',
+          tamil:
+              'à®•à¯‹à®ªà¯à®ªà¯ˆ à®‡à®£à¯ˆà®•à¯à®• à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
+          sinhala:
+              'à¶œà·œà¶±à·”à·€ à¶…à¶¸à·”à¶«à·à¶œà¶­ à¶±à·œà·„à·à¶š: $error',
         ),
       );
     } finally {
@@ -228,8 +304,7 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
             language,
             english: 'Speech recognition is unavailable. Check microphone permission.',
             tamil: 'à®•à¯à®°à®²à¯ à®…à®±à®¿à®¤à®²à¯ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ. à®®à¯ˆà®•à¯à®°à¯‹à®ƒà®ªà¯‹à®©à¯ à®…à®©à¯à®®à®¤à®¿à®¯à¯ˆà®šà¯ à®šà®°à®¿à®ªà®¾à®°à¯à®•à¯à®•à®µà¯à®®à¯.',
-            sinhala:
-                'à·„à¶¬ à·„à¶³à·”à¶±à·à¶œà·à¶±à·“à¶¸ à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶š. à¶¸à¶ºà·’à¶šà·Šâ€à¶»à·†à·à¶± à¶…à·€à·ƒà¶»à¶º à¶´à¶»à·“à¶šà·Šà·‚à· à¶šà¶»à¶±à·Šà¶±.',
+            sinhala: 'à·„à¶¬ à·„à¶³à·”à¶±à·à¶œà·à¶±à·“à¶¸ à¶½à¶¶à·à¶œà¶­ à¶±à·œà·„à·à¶š. à¶¸à¶ºà·’à¶šà·Šâ€à¶»à·†à·à¶± à¶…à·€à·ƒà¶»à¶º à¶´à¶»à·“à¶šà·Šà·‚à· à¶šà¶»à¶±à·Šà¶±.',
           ),
         );
         return;
@@ -271,8 +346,10 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
           _text(
             language,
             english: 'Could not start voice input: $error',
-            tamil: 'à®•à¯à®°à®²à¯ à®‰à®³à¯à®³à¯€à®Ÿà¯à®Ÿà¯ˆà®¤à¯ à®¤à¯Šà®Ÿà®™à¯à®• à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
-            sinhala: 'à·„à¶¬ à¶†à¶¯à·à¶±à¶º à¶†à¶»à¶¸à·Šà¶· à¶šà·… à¶±à·œà·„à·à¶š: $error',
+            tamil:
+                'à®•à¯à®°à®²à¯ à®‰à®³à¯à®³à¯€à®Ÿà¯à®Ÿà¯ˆà®¤à¯ à®¤à¯Šà®Ÿà®™à¯à®• à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ: $error',
+            sinhala:
+                'à·„à¶¬ à¶†à¶¯à·à¶±à¶º à¶†à¶»à¶¸à·Šà¶· à¶šà·… à¶±à·œà·„à·à¶š: $error',
           ),
         );
       }
@@ -332,7 +409,22 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
         child: Column(
           children: [
             Expanded(
-              child: _messages.isEmpty
+              child: _historyLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _historyFailed
+                  ? Center(
+                      child: TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _historyLoading = true;
+                            _historyFailed = false;
+                          });
+                          _loadHistory();
+                        },
+                        child: const Text('Could not load history. Retry'),
+                      ),
+                    )
+                  : _messages.isEmpty
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
@@ -344,7 +436,7 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                             Text(
                               _text(
                                 language,
-                                english: 'Hi! Iâ€™m Airo AI. How can I help you today?',
+                                english: 'Hi! I\u2019m Airo AI. How can I help you today?',
                                 tamil: 'à®µà®£à®•à¯à®•à®®à¯! à®¨à®¾à®©à¯ Airo AI. à®‡à®©à¯à®±à¯ à®¨à®¾à®©à¯ à®Žà®ªà¯à®ªà®Ÿà®¿ à®‰à®¤à®µà®²à®¾à®®à¯?',
                                 sinhala: 'à¶†à¶ºà·”à¶¶à·à·€à¶±à·Š! à¶¸à¶¸ Airo AI. à¶…à¶¯ à¶”à¶¶à¶§ à¶‹à¶¯à·€à·Š à¶šà¶»à¶±à·Šà¶±à·š à¶šà·™à·ƒà·šà¶¯?',
                               ),
@@ -404,7 +496,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                               tooltip: _text(
                                 language,
                                 english: 'Remove attachment',
-                                tamil: 'à®‡à®£à¯ˆà®ªà¯à®ªà¯ˆ à®…à®•à®±à¯à®±à¯',
+                                tamil:
+                                    'à®‡à®£à¯ˆà®ªà¯à®ªà¯ˆ à®…à®•à®±à¯à®±à¯',
                                 sinhala: 'à¶‡à¶¸à·”à¶«à·”à¶¸ à¶‰à·€à¶­à·Š à¶šà¶»à¶±à·Šà¶±',
                               ),
                               onPressed: () =>
@@ -436,7 +529,14 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.add),
+                              : Icon(
+                                  Icons.add,
+                                  color:
+                                      Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? colors.onSurface
+                                      : null,
+                                ),
                         ),
                         Expanded(
                           child: TextField(
@@ -495,7 +595,11 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                             sinhala: 'à¶ºà·€à¶±à·Šà¶±',
                           ),
                           onPressed:
-                              _isSending || _isListening || _isStartingVoice
+                              _historyLoading ||
+                                  _historyFailed ||
+                                  _isSending ||
+                                  _isListening ||
+                                  _isStartingVoice
                               ? null
                               : _sendMessage,
                           icon: Icon(Icons.send, color: colors.primary),
@@ -512,7 +616,7 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
     );
   }
 
-  Widget _buildMessageBubble(_MetaAiMessage message, ColorScheme colors) {
+  Widget _buildMessageBubble(AdminAiMessage message, ColorScheme colors) {
     return Align(
       alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -611,7 +715,8 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
                 language,
                 english: 'Airo AI is typingâ€¦',
                 tamil: 'Airo AI à®ªà®¤à®¿à®²à®³à®¿à®•à¯à®•à®¿à®±à®¤à¯â€¦',
-                sinhala: 'Airo AI à¶´à·Šâ€à¶»à¶­à·’à¶ à·à¶» à¶¯à¶šà·Šà·€à¶ºà·’â€¦',
+                sinhala:
+                    'Airo AI à¶´à·Šâ€à¶»à¶­à·’à¶ à·à¶» à¶¯à¶šà·Šà·€à¶ºà·’â€¦',
               ),
               style: TextStyle(color: colors.onSurfaceVariant),
             ),
@@ -620,20 +725,6 @@ class _MetaAiChatScreenState extends ConsumerState<MetaAiChatScreen> {
       ),
     );
   }
-}
-
-class _MetaAiMessage {
-  const _MetaAiMessage({
-    required this.text,
-    required this.isUser,
-    this.isError = false,
-    this.attachmentName,
-  });
-
-  final String text;
-  final bool isUser;
-  final bool isError;
-  final String? attachmentName;
 }
 
 class _TextAttachment {
