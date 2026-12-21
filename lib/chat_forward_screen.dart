@@ -131,14 +131,17 @@ class _ChatForwardScreenState extends State<ChatForwardScreen> {
   Widget _buildContact(MemberChatContact contact) {
     final selected = _selectedIds.contains(contact.id);
 
-    return ListTile(
-      onTap: () => _toggle(contact),
-      leading: _avatar(contact),
-      title: Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(_role(contact)),
-      trailing: Icon(
-        selected ? Icons.check_circle : Icons.radio_button_unchecked,
-        color: selected ? _accent : Theme.of(context).colorScheme.outline,
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        onTap: () => _toggle(contact),
+        leading: _avatar(contact),
+        title: Text(contact.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(_role(contact)),
+        trailing: Icon(
+          selected ? Icons.check_circle : Icons.radio_button_unchecked,
+          color: selected ? _accent : Theme.of(context).colorScheme.outline,
+        ),
       ),
     );
   }

@@ -1065,7 +1065,7 @@ class _MonthView extends StatelessWidget {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
             mainAxisSpacing: 5,
             crossAxisSpacing: 5,
@@ -1475,6 +1475,8 @@ class _GroupCards extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth > 520 ? 520.0 : constraints.maxWidth;
+        final cardWidth = (width - 10) / 2;
+        final cardHeight = cardWidth / 1.1;
         return Align(
           alignment: Alignment.centerLeft,
           child: SizedBox(
@@ -1482,11 +1484,11 @@ class _GroupCards extends StatelessWidget {
             child: GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 1.1,
+                mainAxisExtent: cardHeight < 180 ? 180 : cardHeight,
               ),
               itemCount: groups.length + 1,
               itemBuilder: (context, index) {

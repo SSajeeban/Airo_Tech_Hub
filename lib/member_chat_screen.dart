@@ -10,7 +10,6 @@ import 'chat_giphy_panel.dart';
 import 'chat_group_store.dart';
 import 'chat_contact_store.dart';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import 'chat_settings_store.dart';
@@ -181,8 +180,11 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     final result = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          _ChatVoiceTypingDialog(speech: _typingSpeech, language: language),
+      builder: (_) => _ChatVoiceTypingDialog(
+        speech: _typingSpeech,
+        language: language,
+        tanglish: _typingLanguage == 'Tanglish',
+      ),
     );
 
     if (!mounted ||
@@ -2020,53 +2022,95 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                         : null,
                   ),
                   Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: colors.outlineVariant),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Row(
-                        children: List.generate(_isEditingMessage ? 1 : 3, (
-                          index,
-                        ) {
-                          return Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                FocusScope.of(context).unfocus();
-                                setState(() {
-                                  if (_emojiTab != index) {
-                                    _openMyStickers = false;
-                                  }
-                                  _emojiTab = index;
-                                  _openEmojiSearch = null;
-                                });
-                              },
-                              child: Container(
-                                height: 40,
-                                color: _emojiTab == index
-                                    ? colors.surfaceContainerHighest
-                                    : background,
-                                alignment: Alignment.center,
-                                child: index == 1
-                                    ? Text(
-                                        'GIF',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: colors.onSurface,
-                                        ),
-                                      )
-                                    : Icon(
-                                        index == 0
-                                            ? Icons.emoji_emotions_outlined
-                                            : Icons.sticky_note_2_outlined,
-                                        color: colors.onSurface,
-                                        size: 25,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        child: Container(
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: background,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          foregroundDecoration: BoxDecoration(
+                            border: Border.all(color: colors.outline, width: 1),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Row(
+                            children: List.generate(_isEditingMessage ? 1 : 3, (
+                              index,
+                            ) {
+                              final selected = _emojiTab == index;
+                              final foreground = selected
+                                  ? colors.onSurface
+                                  : colors.onSurfaceVariant;
+
+                              return Expanded(
+                                child: Semantics(
+                                  button: true,
+                                  selected: selected,
+                                  label: _tr(
+                                    index == 0
+                                        ? 'Emoji'
+                                        : index == 1
+                                        ? 'GIF'
+                                        : 'Stickers',
+                                  ),
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      FocusScope.of(context).unfocus();
+                                      setState(() {
+                                        if (_emojiTab != index) {
+                                          _openMyStickers = false;
+                                          _openEmojiSearch = null;
+                                        }
+                                        _emojiTab = index;
+                                      });
+                                    },
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? const Color(0xFF1B9A85)
+                                                  .withValues(
+                                                    alpha: isDark ? 0.25 : 0.15,
+                                                  )
+                                            : background,
+                                        border: index == 0
+                                            ? null
+                                            : Border(
+                                                left: BorderSide(
+                                                  color: colors.outline
+                                                      .withValues(alpha: 0.5),
+                                                ),
+                                              ),
                                       ),
-                              ),
-                            ),
-                          );
-                        }),
+                                      alignment: Alignment.center,
+                                      child: index == 1
+                                          ? Text(
+                                              'GIF',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w700,
+                                                color: foreground,
+                                              ),
+                                            )
+                                          : Icon(
+                                              index == 0
+                                                  ? Icons
+                                                        .emoji_emotions_outlined
+                                                  : Icons
+                                                        .sticky_note_2_outlined,
+                                              size: 21,
+                                              color: foreground,
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2108,7 +2152,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                           bottom: EmojiPickerItem.categoryBar,
                         ),
                         categoryViewConfig: CategoryViewConfig(
-                          initCategory: Category.RECENT,
+                          initCategory: Category.SMILEYS,
                           backgroundColor: background,
                           indicatorColor: const Color(0xFF1B9A85),
                           iconColor: colors.onSurfaceVariant,
@@ -5311,10 +5355,15 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
 }
 
 class _ChatVoiceTypingDialog extends StatefulWidget {
-  const _ChatVoiceTypingDialog({required this.speech, required this.language});
+  const _ChatVoiceTypingDialog({
+    this.tanglish = false,
+    required this.speech,
+    required this.language,
+  });
 
   final stt.SpeechToText speech;
   final String language;
+  final bool tanglish;
 
   @override
   State<_ChatVoiceTypingDialog> createState() => _ChatVoiceTypingDialogState();
@@ -5338,6 +5387,7 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
   Future<void> _listen() async {
     try {
       final ready = await widget.speech.initialize(
+        debugLogging: true,
         onStatus: (status) {
           if (!mounted || _closing) return;
 
@@ -5389,22 +5439,11 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
         }
       }
 
-      if (localeId == null && kIsWeb) {
-        localeId = switch (widget.language) {
-          'ta' => 'ta-IN',
-          'si' => 'si-LK',
-          _ => 'en-US',
-        };
-      }
-
-      if (localeId == null) {
-        setState(() {
-          _error = AppSettings.instance.tr(
-            'Selected speech language is unavailable.',
-          );
-        });
-        return;
-      }
+      localeId ??= switch (widget.language) {
+        'ta' => 'ta-IN',
+        'si' => 'si-LK',
+        _ => 'en-US',
+      };
 
       setState(() => _listening = true);
 
@@ -5415,7 +5454,9 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
           if (!mounted || _closing) return;
 
           setState(() {
-            _words = result.recognizedWords;
+            _words = widget.tanglish
+                ? ChatTransliterationService.toTanglish(result.recognizedWords)
+                : result.recognizedWords;
 
             if (result.finalResult) {
               _listening = false;

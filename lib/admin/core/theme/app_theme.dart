@@ -23,20 +23,118 @@ class AppTheme {
         ? 'Noto Sans Sinhala'
         : 'Inter';
     final theme = TextTheme(
-      displayLarge: TextStyle(fontFamily: fontFamily),
-      displayMedium: TextStyle(fontFamily: fontFamily),
-      headlineLarge: TextStyle(fontFamily: fontFamily),
-      headlineMedium: TextStyle(fontFamily: fontFamily),
-      headlineSmall: TextStyle(fontFamily: fontFamily),
-      titleLarge: TextStyle(fontFamily: fontFamily),
-      titleMedium: TextStyle(fontFamily: fontFamily),
-      titleSmall: TextStyle(fontFamily: fontFamily),
-      bodyLarge: TextStyle(fontFamily: fontFamily),
-      bodyMedium: TextStyle(fontFamily: fontFamily),
-      bodySmall: TextStyle(fontFamily: fontFamily),
-      labelLarge: TextStyle(fontFamily: fontFamily),
-      labelMedium: TextStyle(fontFamily: fontFamily),
-      labelSmall: TextStyle(fontFamily: fontFamily),
+      displayLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      displayMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      headlineLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      headlineMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      headlineSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      titleLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      titleMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      titleSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      bodySmall: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      labelLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      labelMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
+      labelSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: const [
+          'Inter',
+          'Noto Sans Tamil',
+          'Noto Sans Sinhala',
+        ],
+      ),
     );
 
     return theme.copyWith(
@@ -174,6 +272,27 @@ class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 8,
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 80,
+        backgroundColor: AppColors.cardLight,
+        indicatorColor: AppColors.accentLight,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 26,
+            color: isSelected ? AppColors.accent : AppColors.mutedLight,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: isSelected ? AppColors.accent : AppColors.mutedLight,
+          );
+        }),
+      ),
     );
   }
 
@@ -283,6 +402,27 @@ class AppTheme {
         unselectedItemColor: AppColors.mutedDark,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 80,
+        backgroundColor: const Color(0xFF1B2420),
+        indicatorColor: const Color(0xFF31574D),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 26,
+            color: isSelected ? Colors.white : const Color(0xFF9CA3AF),
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: isSelected ? Colors.white : const Color(0xFF9CA3AF),
+          );
+        }),
       ),
     );
   }
