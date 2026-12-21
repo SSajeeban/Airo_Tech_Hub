@@ -481,7 +481,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _moreMenuItem(
+                          _moreMenuItem(icon: Icons.person_add_alt_1_outlined, color: AppColors.brandBlue, title: _adminText(language, 'Requests', '\u0B95\u0BCB\u0BB0\u0BBF\u0B95\u0BCD\u0B95\u0BC8\u0B95\u0BB3\u0BCD', '\u0D89\u0DBD\u0DCA\u0DBD\u0DD3\u0DB8\u0DCA'), onTap: () { Navigator.pop(menuContext); context.go('/app/requests'); }), _moreMenuItem(
                             icon: AppIcons.groups,
                             color: AppColors.brandBlue,
                             title: _adminText(
@@ -1184,7 +1184,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             _desktopSectionLabel(
               _adminText(language, 'PEOPLE', 'மக்கள்', 'පුද්ගලයින්'),
             ),
-            _desktopNavItem(
+            _desktopNavItem(context, Icons.person_add_alt_1_outlined, _adminText(language, 'Requests', '\u0B95\u0BCB\u0BB0\u0BBF\u0B95\u0BCD\u0B95\u0BC8\u0B95\u0BB3\u0BCD', '\u0D89\u0DBD\u0DCA\u0DBD\u0DD3\u0DB8\u0DCA'), location.startsWith('/app/requests'), () => context.go('/app/requests')), _desktopNavItem(
               context,
               AppIcons.groups,
               _adminText(language, 'Groups', 'குழுக்கள்', 'කණ්ඩායම්'),

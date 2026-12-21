@@ -1,3 +1,4 @@
+import 'services/chat_file_service.dart';
 import 'package:flutter/foundation.dart';import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -709,6 +710,23 @@ class MockChatStore extends ChangeNotifier {
       }
     }
 
+    if (conversationId.startsWith('fb:')) {
+      if (bytes.length > kMaxChatFileBytes) {
+        throw ArgumentError('Attachment exceeds 2 MB');
+      }
+      sendChatFile(
+        otherEmail: conversationId.substring(3),
+        senderName: senderName,
+        fileName: fileName,
+        bytes: bytes,
+        fileType: type.name,
+        replyTo: validReplyId?.replaceFirst('fs_', ''),
+      ).catchError((Object e) {
+        debugPrint('Chat file: $e');
+      });
+      return;
+    }
+
     final message = MemberChatMessage(
       id: 'message_${_nextId++}',
       groupId: groupId,
@@ -888,6 +906,43 @@ class MockChatStore extends ChangeNotifier {
     });
   }
 
+  final Map<String, Uint8List> _fileBytes = {};
+  final Set<String> _loadingFiles = {};
+
+  Future<void> _loadFiles(String other, List<FbChatMessage> docs) async {
+    for (final d in docs) {
+      if (d.fileType == null || _fileBytes.containsKey(d.id)) continue;
+      if (!_loadingFiles.add(d.id)) continue;
+      try {
+        final bytes = await loadChatFile(otherEmail: other, messageId: d.id);
+        if (bytes.isEmpty) continue;
+        _fileBytes[d.id] = bytes;
+        for (var i = 0; i < _messages.length; i++) {
+          final m = _messages[i];
+          if (m.id != 'fs_${d.id}') continue;
+          _messages[i] = MemberChatMessage(
+            id: m.id,
+            groupId: m.groupId,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            conversationId: m.conversationId,
+            content: m.content,
+            type: ChatMessageType.values.byName(d.fileType!),
+            replyToMessageId: m.replyToMessageId,
+            sentAt: m.sentAt,
+            attachmentBytes: bytes,
+            fileName: d.fileName,
+          );
+        }
+        notifyListeners();
+      } catch (e) {
+        debugPrint('Chat file load: $e');
+      } finally {
+        _loadingFiles.remove(d.id);
+      }
+    }
+  }
+
   /// Starts listening to the chat with [teacherEmail].
   void startFirebaseSync({required String teacherEmail, required int groupId}) {
     final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
@@ -923,7 +978,11 @@ class MockChatStore extends ChangeNotifier {
               senderName: d.senderName,
               conversationId: conversationId,
               content: d.text,
-              type: ChatMessageType.text,
+              type: _fileBytes[d.id] == null
+                  ? ChatMessageType.text
+                  : ChatMessageType.values.byName(d.fileType!),
+              attachmentBytes: _fileBytes[d.id],
+              fileName: d.fileName,
               sentAt: d.sentAt,
               replyToMessageId: d.replyTo == null ? null : 'fs_${d.replyTo}',
             ),
@@ -937,6 +996,7 @@ class MockChatStore extends ChangeNotifier {
               : ChatDeliveryStatus.sent;
         }
         _fbDocs[other] = docs;
+        _loadFiles(other, docs);
         _ackIncoming(other, me);
         _messages.sort((a, b) => a.sentAt.compareTo(b.sentAt));
         notifyListeners();

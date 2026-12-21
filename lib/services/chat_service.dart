@@ -8,6 +8,8 @@ class FbChatMessage {
   final String senderEmail;
   final String senderName;
   final String text;
+  final String? fileName;
+  final String? fileType;
   final DateTime sentAt;
   final String? replyTo;
   final DateTime? deliveredAt;
@@ -19,6 +21,8 @@ class FbChatMessage {
     required this.senderName,
     required this.text,
     required this.sentAt,
+    this.fileName,
+    this.fileType,
     this.replyTo,
     this.deliveredAt,
     this.readAt,
@@ -80,6 +84,8 @@ Stream<List<FbChatMessage>> watchChat(String otherEmail) {
                   DateTime.tryParse(d.data()['sentAt'] as String? ?? '')
                       ?.toLocal() ??
                   DateTime.now(),
+              fileName: d.data()['fileName'] as String?,
+              fileType: d.data()['fileType'] as String?,
               replyTo: d.data()['replyTo'] as String?,
               deliveredAt: _parseTs(d.data()['deliveredAt']),
               readAt: _parseTs(d.data()['readAt']),

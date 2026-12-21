@@ -151,6 +151,15 @@ service cloud.firestore {
         && resource.data.senderEmail != myEmail()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredAt', 'readAt']);
       allow delete: if false;
+
+      match /chunks/{chunkId} {
+        allow read: if signedIn() && myEmail() in resource.data.participants;
+        allow create: if signedIn()
+          && myEmail() in request.resource.data.participants
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)).data.senderEmail == myEmail()
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)).data.participants == request.resource.data.participants
+          && request.resource.data.data.size() <= 716800;
+      }
     }
     // A teacher manages own notices; only accepted students can read them.
     match /notices/{id} {
