@@ -272,6 +272,27 @@ class AppTheme {
         type: BottomNavigationBarType.fixed,
         elevation: 8,
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 80,
+        backgroundColor: AppColors.cardLight,
+        indicatorColor: AppColors.accentLight,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 26,
+            color: isSelected ? AppColors.accent : AppColors.mutedLight,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: isSelected ? AppColors.accent : AppColors.mutedLight,
+          );
+        }),
+      ),
     );
   }
 
@@ -381,6 +402,27 @@ class AppTheme {
         unselectedItemColor: AppColors.mutedDark,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 80,
+        backgroundColor: const Color(0xFF1B2420),
+        indicatorColor: const Color(0xFF31574D),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 26,
+            color: isSelected ? Colors.white : const Color(0xFF9CA3AF),
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
+            color: isSelected ? Colors.white : const Color(0xFF9CA3AF),
+          );
+        }),
       ),
     );
   }
