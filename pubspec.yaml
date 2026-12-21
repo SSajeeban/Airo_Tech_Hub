@@ -69,6 +69,12 @@ flutter:
     - family: Noto Sans Sinhala
       fonts:
         - asset: assets/fonts/NotoSansSinhala.ttf
+    - family: Noto Sans Tamil
+      fonts:
+        - asset: assets/fonts/NotoSansTamil.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
 
 flutter_launcher_icons:
   android: true

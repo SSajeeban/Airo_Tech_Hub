@@ -5,7 +5,6 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'firebase_options.dart';
 
-
 import 'services/auth_service.dart' as auth;
 import 'services/demo_phone_auth_service.dart';
 import 'services/member_service.dart';
@@ -17,16 +16,17 @@ import 'application_screen.dart';
 import 'mock_data.dart';
 import 'onboarding_screen.dart';
 import 'splash_intro.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await AppSettings.instance.loadTheme();
   await AppSettings.instance.loadGlass();
-  final email = await auth.AuthService.instance.memberEmailForCurrentUser().catchError((_) => null);
+  final email = await auth.AuthService.instance
+      .memberEmailForCurrentUser()
+      .catchError((_) => null);
   Member? member;
   if (email != null) {
     try {
@@ -40,7 +40,9 @@ Future<void> main() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedPhone = prefs.getString('signed_in_phone');
-      if (savedPhone != null) member = DemoPhoneAuthService.findMember(savedPhone);
+      if (savedPhone != null) {
+        member = DemoPhoneAuthService.findMember(savedPhone);
+      }
     } catch (_) {}
   }
   var showOnboarding = false;
@@ -75,10 +77,20 @@ class AiroApp extends StatelessWidget {
         ],
         themeMode: AppSettings.instance.themeMode,
         theme: ThemeData(
+          fontFamilyFallback: const [
+            'Inter',
+            'Noto Sans Tamil',
+            'Noto Sans Sinhala',
+          ],
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B9A85)),
           scaffoldBackgroundColor: const Color(0xFFF8FAFB),
         ),
         darkTheme: ThemeData(
+          fontFamilyFallback: const [
+            'Inter',
+            'Noto Sans Tamil',
+            'Noto Sans Sinhala',
+          ],
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xFF1B9A85),
