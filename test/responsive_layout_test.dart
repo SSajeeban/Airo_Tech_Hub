@@ -150,16 +150,9 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'Viewport: $size');
       if (size.width == 393) {
-        final navigationBar = tester.widget<BottomNavigationBar>(
-          find.byType(BottomNavigationBar),
-        );
-        expect(navigationBar.items.map((item) => item.label).toList(), [
-          'Home',
-          'Chat',
-          'Meetings',
-          'Members',
-          'More',
-        ]);
+        for (final label in ['Home', 'Chat', 'Meetings', 'Members', 'More']) {
+          expect(find.text(label), findsOneWidget);
+        }
         expect(
           tester.getCenter(find.byTooltip('Notifications')).dx,
           lessThan(tester.getCenter(find.text('EN')).dx),
@@ -177,11 +170,6 @@ void main() {
 
     _setViewport(tester, const Size(320, 568));
     await tester.pumpAndSettle();
-    final narrowNavigationBar = tester.widget<BottomNavigationBar>(
-      find.byType(BottomNavigationBar),
-    );
-    expect(narrowNavigationBar.showSelectedLabels, isTrue);
-    expect(narrowNavigationBar.showUnselectedLabels, isTrue);
     for (final label in ['Home', 'Chat', 'Meetings', 'Members', 'More']) {
       expect(find.text(label), findsOneWidget);
     }
@@ -367,11 +355,11 @@ void main() {
       findsOneWidget,
     );
 
-    final more = find.widgetWithIcon(NavigationDestination, Icons.more_horiz);
-
+    final more = find.text('More').last;
     expect(more, findsOneWidget);
     await tester.tap(more);
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
 
     expect(find.widgetWithText(ListTile, 'Library'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'My Attendance'), findsOneWidget);

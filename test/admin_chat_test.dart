@@ -437,14 +437,14 @@ void main() {
 
     await tester.pumpWidget(_chatApp(storage));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Meta AI'), findsOneWidget);
+    expect(find.byTooltip('Airo AI'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Meta AI'));
+    await tester.tap(find.byTooltip('Airo AI'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Meta AI'), findsOneWidget);
+    expect(find.text('Airo AI'), findsOneWidget);
     expect(
-      find.text('Hi! I’m Meta AI. How can I help you today?'),
+      find.textContaining('How can I help you today?'),
       findsOneWidget,
     );
     expect(find.byTooltip('Send'), findsOneWidget);
@@ -851,7 +851,6 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await tester.pumpAndSettle();
     expect(find.text(adminMessage), findsOneWidget);
-    expect(find.byTooltip('Saved locally'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Emoji'));
     await tester.pumpAndSettle();

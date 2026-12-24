@@ -26,7 +26,7 @@ class GlassNavBar extends StatelessWidget {
     required this.items,
     required this.selectedIndex,
     required this.onTap,
-    this.activeColor = const Color(0xFF2DD4BF),
+    this.activeColor = const Color(0xFF1B9A85),
   });
 
   final List<GlassNavItem> items;
@@ -140,23 +140,43 @@ class GlassNavBar extends StatelessWidget {
                                       clipBehavior: Clip.none,
                                       alignment: Alignment.center,
                                       children: [
-                                        Opacity(
-                                          opacity: hasSel
-                                              ? (pos - i)
-                                                    .abs()
-                                                    .clamp(0.0, 1.0)
-                                                    .toDouble()
-                                              : 1.0,
-                                          child: Icon(
-                                            items[i].icon,
-                                            size: 24,
-                                            color: inactive,
-                                          ),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Opacity(
+                                              opacity: hasSel
+                                                  ? (pos - i)
+                                                        .abs()
+                                                        .clamp(0.0, 1.0)
+                                                        .toDouble()
+                                                  : 1.0,
+                                              child: Icon(
+                                                items[i].icon,
+                                                size: 24,
+                                                color: inactive,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              items[i].label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: inactive,
+                                                fontSize: 10,
+                                                height: 1,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                         if (items[i].badge &&
                                             i != selectedIndex)
-                                          const Align(
-                                            alignment: Alignment(0.3, -0.45),
+                                          const Positioned(
+                                            right: 12,
+                                            top: 4,
                                             child: _BadgeDot(),
                                           ),
                                       ],

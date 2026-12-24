@@ -291,6 +291,10 @@ void main() {
   });
 
   testWidgets('group subject text is white in dark mode', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({'airotech_theme': 'dark'});
     final storage = await StorageService.init();
     final group = GroupModel(
@@ -309,6 +313,22 @@ void main() {
         overrides: [
           storageServiceProvider.overrideWithValue(storage),
           groupsProvider.overrideWith((ref) => [group]),
+          membersProvider.overrideWith((ref) => const []),
+          meetingsProvider.overrideWith((ref) => const []),
+          noticesProvider.overrideWith(
+            (ref) => [
+              NoticeModel(
+                id: 'dark-mode-notice',
+                title: 'Pinned notice',
+                titleTa: '',
+                content: '',
+                contentTa: '',
+                isPinned: true,
+                publishedAt: DateTime.now(),
+                author: 'Admin',
+              ),
+            ],
+          ),
         ],
         child: MaterialApp(
           theme: ThemeData.dark(),
@@ -318,7 +338,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final subjectText = tester.widget<Text>(find.text('Algebra'));
+    final groupCardFinder = find.byKey(
+      ValueKey('dashboard-group-card-${group.id}'),
+    );
+    expect(groupCardFinder, findsOneWidget);
+    await tester.ensureVisible(groupCardFinder);
+    await tester.pumpAndSettle();
+    final subjectFinder = find.byWidgetPredicate(
+      (widget) => widget is Text && widget.data == 'Algebra',
+    );
+    final subjectText = tester.widget<Text>(subjectFinder);
     expect(subjectText.style?.color, ThemeData.dark().colorScheme.onSurface);
     final pinIcon = tester.widget<Icon>(find.byIcon(Icons.push_pin));
     expect(pinIcon.color, Colors.white);
@@ -759,7 +788,10 @@ void main() {
           matching: find.byType(Icon),
         ),
       );
-      expect(icon.color, Colors.white);
+      expect(
+        icon.color,
+        tooltip == 'Remove' ? AppColors.danger : Colors.white,
+      );
     }
     expect(find.byType(ExpansionTile), findsNothing);
     expect(tester.takeException(), isNull);

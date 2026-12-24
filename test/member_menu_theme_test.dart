@@ -176,7 +176,7 @@ void main() {
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
 
-    final dialogContext = tester.element(find.byType(AlertDialog));
+    final dialogContext = tester.element(find.byType(Dialog));
     expect(Theme.of(dialogContext).brightness, Brightness.dark);
     expect(
       Theme.of(dialogContext).colorScheme.surface,

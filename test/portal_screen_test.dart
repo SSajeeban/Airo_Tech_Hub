@@ -61,7 +61,7 @@ void main() {
     await tester.tap(createAccount);
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextField), findsNWidgets(3));
+    expect(find.byType(TextField), findsNWidgets(6));
     expect(find.text('Confirm password'), findsOneWidget);
     expect(find.text('CREATE ACCOUNT'), findsOneWidget);
 

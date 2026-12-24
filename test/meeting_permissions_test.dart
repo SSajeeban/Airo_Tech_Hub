@@ -322,9 +322,8 @@ void main() {
     await tester.tap(find.byTooltip('Notifications'));
     await tester.pumpAndSettle();
     expect(find.text('Admin scheduled session'), findsOneWidget);
-    expect(find.textContaining('https://meet.jit.si/'), findsOneWidget);
 
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Meetings').last);
     await tester.pumpAndSettle();

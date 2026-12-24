@@ -434,106 +434,117 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final currentLang = ref.watch(languageProvider);
 
     if (DemoPhoneAuthService.enabled) {
-      final colors = Theme.of(context).colorScheme;
+      final brightness = _isDarkMode ? Brightness.dark : Brightness.light;
+      final loginTheme = ThemeData(
+        brightness: brightness,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF1B9A85),
+          brightness: brightness,
+        ),
+        scaffoldBackgroundColor: brightness == Brightness.dark
+            ? const Color(0xFF17264A)
+            : const Color(0xFFF8FAFC),
+      );
+      final colors = loginTheme.colorScheme;
 
-      return Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: 420,
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
-                      child: IntrinsicHeight(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (final lang in ['en', 'ta', 'si'])
-                                    _languageButton(
-                                      context,
-                                      label: lang == 'en'
-                                          ? 'EN'
-                                          : lang == 'ta'
-                                          ? 'த'
-                                          : 'සි',
-                                      selected: currentLang == lang,
-                                      onTap: () => ref
-                                          .read(languageProvider.notifier)
-                                          .setLanguage(lang),
+      return Theme(
+        data: loginTheme,
+        child: Scaffold(
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 420,
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+                        child: IntrinsicHeight(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final lang in ['en', 'ta', 'si'])
+                                      _languageButton(
+                                        context,
+                                        label: lang == 'en'
+                                            ? 'EN'
+                                            : lang == 'ta'
+                                            ? 'த'
+                                            : 'සි',
+                                        selected: currentLang == lang,
+                                        onTap: () => ref
+                                            .read(languageProvider.notifier)
+                                            .setLanguage(lang),
+                                      ),
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: _isDarkMode
+                                          ? 'Light mode'
+                                          : 'Dark mode',
+                                      onPressed: () {
+                                        final nextMode = _isDarkMode
+                                            ? ThemeMode.light
+                                            : ThemeMode.dark;
+                                        setState(
+                                          () => _isDarkMode =
+                                              nextMode == ThemeMode.dark,
+                                        );
+                                        ref
+                                            .read(themeModeProvider.notifier)
+                                            .setTheme(nextMode);
+                                      },
+                                      icon: Icon(
+                                        _isDarkMode
+                                            ? Icons.light_mode_outlined
+                                            : Icons.dark_mode_outlined,
+                                        size: 20,
+                                        color: colors.onSurfaceVariant,
+                                      ),
                                     ),
-                                  const SizedBox(width: 4),
-                                  IconButton(
-                                    tooltip:
-                                        Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? 'Light mode'
-                                        : 'Dark mode',
-                                    onPressed: () {
-                                      final nextMode =
-                                          Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? ThemeMode.light
-                                          : ThemeMode.dark;
-                                      ref
-                                          .read(themeModeProvider.notifier)
-                                          .setTheme(nextMode);
-                                    },
-                                    icon: Icon(
-                                      Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? Icons.light_mode_outlined
-                                          : Icons.dark_mode_outlined,
-                                      size: 20,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            const Spacer(),
-                            Image.asset(
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? 'assets/images/logo_dark.png'
-                                  : 'assets/images/logo.png',
-                              height: 80,
-                            ),
-                            const SizedBox(height: 24),
-                            DemoPhoneLogin(
-                              language: currentLang,
-                              onVerified: _handleDemoLogin,
-                            ),
-                            const Spacer(),
-                            const SizedBox(height: 20),
-                            Text(
-                              'AIRO TECH HUB',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: colors.onSurfaceVariant,
-                                fontSize: 11,
-                                letterSpacing: 1.5,
-                                fontWeight: FontWeight.w500,
+                              const Spacer(),
+                              Image.asset(
+                                _isDarkMode
+                                    ? 'assets/images/logo_dark.png'
+                                    : 'assets/images/logo.png',
+                                height: 80,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 24),
+                              DemoPhoneLogin(
+                                language: currentLang,
+                                onVerified: _handleDemoLogin,
+                              ),
+                              const Spacer(),
+                              const SizedBox(height: 20),
+                              Text(
+                                'AIRO TECH HUB',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                  fontSize: 11,
+                                  letterSpacing: 1.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       );

@@ -329,47 +329,50 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _openLocalNotificationPanel() async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AppNotificationPanel(
-        store: _notificationStore,
-        translate: _notificationText,
-        onOpen: (item) async {
-          if (!mounted) return;
+      builder: (dialogContext) => Theme(
+        data: _buildMemberTheme(),
+        child: AppNotificationPanel(
+          store: _notificationStore,
+          translate: _notificationText,
+          onOpen: (item) async {
+            if (!mounted) return;
 
-          if (item.category == NotificationCategory.chat) {
-            final contactId = item.targetId;
+            if (item.category == NotificationCategory.chat) {
+              final contactId = item.targetId;
 
-            final contacts = await _loadNotificationContacts(
-              memberId: widget.member.id,
-              group: widget.group,
-            );
+              final contacts = await _loadNotificationContacts(
+                memberId: widget.member.id,
+                group: widget.group,
+              );
 
-            if (!mounted || !dialogContext.mounted) return;
+              if (!mounted || !dialogContext.mounted) return;
 
-            if (contactId == null ||
-                !contacts.any((contact) => contact.id == contactId)) {
-              throw StateError('Chat is not available.');
+              if (contactId == null ||
+                  !contacts.any((contact) => contact.id == contactId)) {
+                throw StateError('Chat is not available.');
+              }
+
+              Navigator.of(dialogContext).pop();
+
+              setState(() {
+                _pendingNotificationContactId = contactId;
+                _index = 1;
+              });
+            } else if (item.category == NotificationCategory.notice) {
+              _notificationStore.markAsRead(item.id);
+              Navigator.of(dialogContext).pop();
+              setState(() => _index = 2);
+            } else if (item.category == NotificationCategory.meeting) {
+              _notificationStore.markAsRead(item.id);
+              Navigator.of(dialogContext).pop();
+              setState(() => _index = 3);
+            } else if (item.category == NotificationCategory.quiz) {
+              _notificationStore.markAsRead(item.id);
+              Navigator.of(dialogContext).pop();
+              setState(() => _index = 0);
             }
-
-            Navigator.of(dialogContext).pop();
-
-            setState(() {
-              _pendingNotificationContactId = contactId;
-              _index = 1;
-            });
-          } else if (item.category == NotificationCategory.notice) {
-            _notificationStore.markAsRead(item.id);
-            Navigator.of(dialogContext).pop();
-            setState(() => _index = 2);
-          } else if (item.category == NotificationCategory.meeting) {
-            _notificationStore.markAsRead(item.id);
-            Navigator.of(dialogContext).pop();
-            setState(() => _index = 3);
-          } else if (item.category == NotificationCategory.quiz) {
-            _notificationStore.markAsRead(item.id);
-            Navigator.of(dialogContext).pop();
-            setState(() => _index = 0);
-          }
-        },
+          },
+        ),
       ),
     );
   }
@@ -765,7 +768,13 @@ class _HomeShellState extends State<HomeShell> {
                     setState(() => _index = _previousMoreIndex);
                   },
                 )
-              : null,
+              : Builder(
+                  builder: (context) => IconButton(
+                    tooltip: 'Menu',
+                    onPressed: () => Scaffold.of(context).openDrawer(),
+                    icon: const Icon(Icons.menu),
+                  ),
+                ),
           centerTitle: false,
           titleSpacing: 8,
           title: Align(
