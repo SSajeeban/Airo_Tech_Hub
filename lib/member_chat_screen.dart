@@ -1,3 +1,7 @@
+﻿import 'services/chat_membership_service.dart';
+
+import 'dart:async';
+
 import 'chat_custom_sticker_store.dart';
 import 'chat_custom_sticker_editor.dart';
 import 'chat_photo_editor.dart';
@@ -67,7 +71,7 @@ class MemberChatScreen extends StatefulWidget {
   final int groupId;
   final String memberName;
   final MemberChatContact contact;
-  final List<MemberChatContact> Function()? forwardContactsProvider;
+  final Future<List<MemberChatContact>> Function()? forwardContactsProvider;
   final String? conversationIdOverride;
   final String Function(String value)? translate;
   final Future<void> Function()? onOpenContactDetails;
@@ -118,7 +122,62 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
   bool _blockLoading = true;
   bool _blockSaving = false;
 
-  bool get _chatRestricted => _isBlocked || _blockLoading || _blockSaving;
+  StreamSubscription<bool>? _membershipSubscription;
+
+  bool _membershipLoading = false;
+  bool _membershipAllowed = true;
+  bool _membershipError = false;
+
+  bool get _chatRestricted =>
+      _isBlocked ||
+      _blockLoading ||
+      _blockSaving ||
+      _membershipLoading ||
+      !_membershipAllowed;
+
+  void _watchChatMembership() {
+    if (!_conversationId.startsWith('fb:')) return;
+
+    _membershipLoading = true;
+    _membershipAllowed = false;
+
+    _membershipSubscription =
+        ChatMembershipService.watchAccess(
+          otherEmail: _conversationId.substring(3),
+          isAdmin: widget.isAdmin,
+        ).listen(
+          (allowed) {
+            if (!mounted) return;
+
+            setState(() {
+              _membershipLoading = false;
+              _membershipAllowed = allowed;
+              _membershipError = false;
+
+              if (!allowed) {
+                _emojiPanelOpen = false;
+              }
+            });
+
+            if (!allowed) {
+              _messageFocus.unfocus();
+            }
+          },
+          onError: (Object error) {
+            if (!mounted) return;
+
+            setState(() {
+              _membershipLoading = false;
+              _membershipAllowed = false;
+              _membershipError = true;
+              _emojiPanelOpen = false;
+            });
+
+            _messageFocus.unfocus();
+            debugPrint('Chat membership: $error');
+          },
+        );
+  }
 
   late final String _conversationId;
 
@@ -144,6 +203,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     );
     if (_conversationId.startsWith('fb:')) {
       _store.openFbChat(_conversationId);
+      _watchChatMembership();
     }
     _loadChatTheme();
     _loadBlockedStatus();
@@ -256,6 +316,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
 
   @override
   void dispose() {
+    _membershipSubscription?.cancel();
+
     if (_conversationId.startsWith('fb:')) {
       _store.closeFbChat(_conversationId);
     }
@@ -1157,7 +1219,78 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
     _showComingSoon('Chat cleared successfully');
   }
 
+  String _membershipText(String en, String ta, String si) {
+    if (AppSettings.instance.isTamil) return ta;
+    if (AppSettings.instance.isSinhala) return si;
+    return en;
+  }
+
+  Widget _buildMembershipComposer() {
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      color: colors.surface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_membershipLoading)
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Icon(Icons.lock_outline, size: 32, color: colors.onSurfaceVariant),
+          const SizedBox(height: 10),
+          Text(
+            _membershipLoading
+                ? _membershipText(
+                    'Checking membership',
+                    'à®‰à®±à¯à®ªà¯à®ªà®¿à®©à®°à¯ à®¨à®¿à®²à¯ˆ à®šà®°à®¿à®ªà®¾à®°à¯à®•à¯à®•à®ªà¯à®ªà®Ÿà¯à®•à®¿à®±à®¤à¯',
+                    'à·ƒà·à¶¸à·à¶¢à·’à¶šà¶­à·Šà·€à¶º à¶´à¶»à·“à¶šà·Šà·‚à· à¶šà¶»à¶¸à·’à¶±à·Š',
+                  )
+                : _membershipText(
+                    'Messaging unavailable',
+                    'à®šà¯†à®¯à¯à®¤à®¿ à®…à®©à¯à®ªà¯à®ª à®®à¯à®Ÿà®¿à®¯à®¾à®¤à¯',
+                    'à¶´à¶«à·’à·€à·’à¶© à¶ºà·à·€à·’à¶º à¶±à·œà·„à·à¶š',
+                  ),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            ),
+          ),
+          if (!_membershipLoading) ...[
+            const SizedBox(height: 8),
+            Text(
+              _membershipError
+                  ? _membershipText(
+                      'Unable to verify membership. Please check your connection.',
+                      'à®‰à®±à¯à®ªà¯à®ªà®¿à®©à®°à¯ à®¨à®¿à®²à¯ˆà®¯à¯ˆ à®‰à®±à¯à®¤à®¿à®ªà¯à®ªà®Ÿà¯à®¤à¯à®¤ à®®à¯à®Ÿà®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ. à®‡à®£à¯ˆà®¯ à®‡à®£à¯ˆà®ªà¯à®ªà¯ˆà®šà¯ à®šà®°à®¿à®ªà®¾à®°à¯à®•à¯à®•à®µà¯à®®à¯.',
+                      'à·ƒà·à¶¸à·à¶¢à·’à¶šà¶­à·Šà·€à¶º à¶­à·„à·€à·”à¶»à·” à¶šà·… à¶±à·œà·„à·à¶š. à¶…à¶±à·Šà¶­à¶»à·Šà¶¢à·à¶½ à·ƒà¶¸à·Šà¶¶à¶±à·Šà¶°à¶­à·à·€à¶º à¶´à¶»à·“à¶šà·Šà·‚à· à¶šà¶»à¶±à·Šà¶±.',
+                    )
+                  : _membershipText(
+                      'An active and verified class membership is required to send messages.',
+                      'à®šà¯†à®¯à¯à®¤à®¿à®•à®³à¯ˆ à®…à®©à¯à®ªà¯à®ª à®‰à®±à¯à®¤à®¿à®ªà¯à®ªà®Ÿà¯à®¤à¯à®¤à®ªà¯à®ªà®Ÿà¯à®Ÿ à®µà®•à¯à®ªà¯à®ªà¯ à®‰à®±à¯à®ªà¯à®ªà®¿à®©à®°à¯ à®¨à®¿à®²à¯ˆ à®…à®µà®šà®¿à®¯à®®à¯.',
+                      'à¶´à¶«à·’à·€à·’à¶© à¶ºà·à·€à·“à¶¸à¶§ à¶­à·„à·€à·”à¶»à·” à¶šà·… à·ƒà¶šà·Šâ€à¶»à·“à¶º à¶´à¶±à·Šà¶­à·’ à·ƒà·à¶¸à·à¶¢à·’à¶šà¶­à·Šà·€à¶ºà¶šà·Š à¶…à·€à·à·Šâ€à¶º à·€à·š.',
+                    ),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildBlockedComposer() {
+    if (_membershipLoading || !_membershipAllowed) {
+      return _buildMembershipComposer();
+    }
+
     final colors = Theme.of(context).colorScheme;
 
     return Container(
@@ -1733,8 +1866,8 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
                                       },
                                       decoration: InputDecoration(
                                         hintText: switch (_typingLanguage) {
-                                          'Tamil' => 'செய்தி',
-                                          'Sinhala' => 'පණිවිඩය',
+                                          'Tamil' => 'à®šà¯†à®¯à¯à®¤à®¿',
+                                          'Sinhala' => 'à¶´à¶«à·’à·€à·’à¶©à¶º',
                                           'Tanglish' => 'Message type pannunga',
                                           _ => 'Message',
                                         },
@@ -3837,7 +3970,7 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       );
     }
 
-    final contacts = provider();
+    final contacts = await provider();
     final uniqueContacts = <String, MemberChatContact>{};
 
     for (final contact in contacts) {
@@ -3967,6 +4100,33 @@ class _MemberChatScreenState extends State<MemberChatScreen> {
       if (!validContactIds.containsAll(selectedIds)) {
         _showComingSoon('Some selected contacts are no longer available');
         return;
+      }
+
+      final selectedContacts = availableContacts
+          .where((contact) => selectedIds.contains(contact.id))
+          .toList();
+
+      for (final contact in selectedContacts) {
+        if (contact.type != ChatContactType.teacher || widget.isAdmin) {
+          continue;
+        }
+
+        if (!contact.id.startsWith('fbteacher:')) {
+          _showComingSoon('Some selected contacts are no longer available');
+          return;
+        }
+
+        final allowed = await ChatMembershipService.checkAccess(
+          otherEmail: contact.id.substring('fbteacher:'.length),
+          isAdmin: false,
+        );
+
+        if (!mounted) return;
+
+        if (!allowed) {
+          _showComingSoon('Some selected contacts are no longer available');
+          return;
+        }
       }
 
       final targetConversationIds = <String>{};
@@ -5560,3 +5720,4 @@ class _ChatVoiceTypingDialogState extends State<_ChatVoiceTypingDialog> {
     );
   }
 }
+

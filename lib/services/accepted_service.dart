@@ -1,16 +1,12 @@
 import "package:cloud_firestore/cloud_firestore.dart";
-import "package:firebase_auth/firebase_auth.dart";
-import "package:firebase_core/firebase_core.dart";
+
 import "../mock_data.dart";
 import "member_service.dart";
+import "firebase_identity_service.dart";
 
-Future<List<Group>> loadAcceptedTeachers() async {
-  if (Firebase.apps.isEmpty) return [];
-  final me = FirebaseAuth.instance.currentUser?.email?.toLowerCase();
-  if (me == null) return [];
-  final snap = await FirebaseFirestore.instance.collection("requests").where("studentEmail", isEqualTo: me).get();
+List<Group> _acceptedGroups(QuerySnapshot<Map<String, dynamic>> snapshot) {
   return [
-    for (final r in snap.docs)
+    for (final r in snapshot.docs)
       if (r.data()["status"] == "accepted")
         Group(
           id: memberIdFor(r.data()["teacherEmail"] as String),
@@ -20,4 +16,32 @@ Future<List<Group>> loadAcceptedTeachers() async {
           teacherEmail: r.data()["teacherEmail"] as String,
         ),
   ];
+}
+
+Future<List<Group>> loadAcceptedTeachers() async {
+  final me = await FirebaseIdentityService.currentEmail();
+
+  if (me == null) return [];
+
+  final snapshot = await FirebaseFirestore.instance
+      .collection("requests")
+      .where("studentEmail", isEqualTo: me)
+      .get();
+
+  return _acceptedGroups(snapshot);
+}
+
+Stream<List<Group>> watchAcceptedTeachers() async* {
+  final me = await FirebaseIdentityService.currentEmail();
+
+  if (me == null) {
+    yield <Group>[];
+    return;
+  }
+
+  yield* FirebaseFirestore.instance
+      .collection("requests")
+      .where("studentEmail", isEqualTo: me)
+      .snapshots()
+      .map(_acceptedGroups);
 }

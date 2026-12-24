@@ -82,15 +82,64 @@ class TeacherSquares extends StatefulWidget {
 class _TeacherSquaresState extends State<TeacherSquares> {
   List<Group> _groups = [];
 
+  StreamSubscription<List<Group>>? _teacherSubscription;
+
+  int _loadGeneration = 0;
+
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
-    final groups = await loadMemberGroups(widget.member);
-    if (mounted) setState(() => _groups = groups);
+    final generation = ++_loadGeneration;
+
+    await _teacherSubscription?.cancel();
+
+    if (!mounted || generation != _loadGeneration) return;
+
+    final localGroups = [...MockDb.groupsForMember(widget.member)];
+
+    setState(() => _groups = localGroups);
+
+    _teacherSubscription = watchAcceptedTeachers().listen(
+      (teachers) {
+        if (!mounted || generation != _loadGeneration) return;
+
+        final groups = <Group>[
+          ...MockDb.groupsForMember(widget.member),
+          ...teachers,
+        ];
+
+        setState(() => _groups = groups);
+      },
+      onError: (Object error) {
+        if (!mounted || generation != _loadGeneration) return;
+
+        setState(() {
+          _groups = [...MockDb.groupsForMember(widget.member)];
+        });
+
+        debugPrint('Live accepted teachers: $error');
+      },
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant TeacherSquares oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (oldWidget.member.id != widget.member.id) {
+      unawaited(_load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadGeneration++;
+    _teacherSubscription?.cancel();
+    super.dispose();
   }
 
   void _openTeacher(Group group) {
@@ -255,11 +304,125 @@ class TeacherSpaceScreen extends StatefulWidget {
 }
 
 class _TeacherSpaceScreenState extends State<TeacherSpaceScreen> {
+  StreamSubscription<List<Group>>? _accessSubscription;
+
+  bool _accessLoading = true;
+  bool _hasAccess = false;
+  bool _accessError = false;
+
+  void _watchAccess() {
+    if (widget.group.teacherEmail.trim().isEmpty) {
+      _accessLoading = false;
+      _hasAccess = true;
+      return;
+    }
+
+    final teacherEmail = widget.group.teacherEmail.trim().toLowerCase();
+
+    _accessSubscription = watchAcceptedTeachers().listen(
+      (teachers) {
+        if (!mounted) return;
+
+        setState(() {
+          _accessLoading = false;
+          _accessError = false;
+          _hasAccess = teachers.any(
+            (teacher) =>
+                teacher.teacherEmail.trim().toLowerCase() == teacherEmail,
+          );
+        });
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+
+        setState(() {
+          _accessLoading = false;
+          _hasAccess = false;
+          _accessError = true;
+        });
+
+        debugPrint('Teacher Space access: $error');
+      },
+    );
+  }
+
+  Widget _buildAccessScreen() {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          _t('Daily Activities', 'தினசரி செயல்பாடுகள்', 'දෛනික ක්‍රියාකාරකම්'),
+        ),
+      ),
+      body: Center(
+        child: _accessLoading
+            ? const CircularProgressIndicator()
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 56,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        _accessError
+                            ? _t(
+                                'Unable to verify access',
+                                'அணுகலைச் சரிபார்க்க முடியவில்லை',
+                                'ප්‍රවේශය තහවුරු කළ නොහැක',
+                              )
+                            : _t(
+                                'Access Removed',
+                                'அணுகல் நீக்கப்பட்டது',
+                                'ප්‍රවේශය ඉවත් කර ඇත',
+                              ),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _accessError
+                            ? _t(
+                                'Please check your connection and try again.',
+                                'இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
+                                'සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+                              )
+                            : _t(
+                                'You are no longer a member of this class. Send a new request to join again.',
+                                'நீங்கள் இப்போது இந்த வகுப்பின் உறுப்பினர் அல்ல. மீண்டும் இணைய புதிய கோரிக்கையை அனுப்பவும்.',
+                                'ඔබ තවදුරටත් මෙම පන්තියේ සාමාජිකයෙකු නොවේ. නැවත එක්වීමට නව ඉල්ලීමක් යවන්න.',
+                              ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: () => Navigator.maybePop(context),
+                        child: Text(
+                          _t('Go Back', 'திரும்பிச் செல்லவும்', 'ආපසු යන්න'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
   Timer? _quizStatusTimer;
 
   @override
   void initState() {
     super.initState();
+    _watchAccess();
 
     if (widget.group.teacherEmail.trim().isNotEmpty) {
       _quizStatusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -270,6 +433,7 @@ class _TeacherSpaceScreenState extends State<TeacherSpaceScreen> {
 
   @override
   void dispose() {
+    _accessSubscription?.cancel();
     _quizStatusTimer?.cancel();
     super.dispose();
   }
@@ -570,6 +734,10 @@ class _TeacherSpaceScreenState extends State<TeacherSpaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_accessLoading || !_hasAccess) {
+      return _buildAccessScreen();
+    }
+
     final group = widget.group;
 
     final events = MockDb.eventsForGroup(group.id).toList();

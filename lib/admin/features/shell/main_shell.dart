@@ -481,7 +481,21 @@ class _MainShellState extends ConsumerState<MainShell> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _moreMenuItem(icon: Icons.person_add_alt_1_outlined, color: AppColors.brandBlue, title: _adminText(language, 'Requests', '\u0B95\u0BCB\u0BB0\u0BBF\u0B95\u0BCD\u0B95\u0BC8\u0B95\u0BB3\u0BCD', '\u0D89\u0DBD\u0DCA\u0DBD\u0DD3\u0DB8\u0DCA'), onTap: () { Navigator.pop(menuContext); context.go('/app/requests'); }), _moreMenuItem(
+                          _moreMenuItem(
+                            icon: Icons.person_add_alt_1_outlined,
+                            color: AppColors.brandBlue,
+                            title: _adminText(
+                              language,
+                              'Requests',
+                              '\u0B95\u0BCB\u0BB0\u0BBF\u0B95\u0BCD\u0B95\u0BC8\u0B95\u0BB3\u0BCD',
+                              '\u0D89\u0DBD\u0DCA\u0DBD\u0DD3\u0DB8\u0DCA',
+                            ),
+                            onTap: () {
+                              Navigator.pop(menuContext);
+                              context.push('/app/requests');
+                            },
+                          ),
+                          _moreMenuItem(
                             icon: AppIcons.groups,
                             color: AppColors.brandBlue,
                             title: _adminText(
@@ -562,11 +576,19 @@ class _MainShellState extends ConsumerState<MainShell> {
         );
         return Stack(
           children: [
-            Positioned(left: 0, right: 0, bottom: 0, height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
-              child: GestureDetector(behavior: HitTestBehavior.opaque,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 94 + MediaQuery.viewPaddingOf(menuContext).bottom,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTapUp: (d) {
                   final tabW = (screenSize.width - 32) / 5;
-                  final i = ((d.localPosition.dx - 16) / tabW).floor().clamp(0, 4).toInt();
+                  final i = ((d.localPosition.dx - 16) / tabW)
+                      .floor()
+                      .clamp(0, 4)
+                      .toInt();
                   Navigator.pop(menuContext);
                   if (i != 4) _onItemTapped(i, context);
                 },
@@ -1070,89 +1092,144 @@ class _MainShellState extends ConsumerState<MainShell> {
           : widget.child,
       bottomNavigationBar: screenWidth < 1000
           ? (!ref.watch(adminGlassProvider)
-              ? NavigationBar(
-                  selectedIndex: selectedIndex,
-                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                  onDestinationSelected: (index) async {
-                    if (index == 4) {
-                      setState(() => _moreOpen = true);
-                      await Future<void>.delayed(const Duration(milliseconds: 380));
-                      if (!mounted) return;
-                      await _showMoreMenu(this.context, currentLang);
-                      if (mounted) setState(() => _moreOpen = false);
-                    } else {
-                      _onItemTapped(index, context);
-                    }
-                  },
-                  destinations: [
-                    NavigationDestination(
-                      icon: Icon(AppIcons.home),
-                      selectedIcon: Icon(AppIcons.homeActive),
-                      label: _adminText(currentLang, 'Home', 'முகப்பு', 'මුල් පිටුව'),
-                    ),
-                    NavigationDestination(
-                      icon: Icon(AppIcons.chat),
-                      selectedIcon: Icon(AppIcons.chatActive),
-                      label: _adminText(currentLang, 'Chat', 'அரட்டை', 'කතාබස්'),
-                    ),
-                    NavigationDestination(
-                      icon: Icon(AppIcons.meetings),
-                      selectedIcon: Icon(AppIcons.meetingsActive),
-                      label: _adminText(currentLang, 'Meetings', 'கூட்டம்', 'රැස්වීම්'),
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.people_outline),
-                      selectedIcon: const Icon(Icons.people),
-                      label: _adminText(currentLang, 'Members', 'உறுப்பினர்கள்', 'සාමාජිකයින්'),
-                    ),
-                    NavigationDestination(
-                      icon: const Icon(Icons.more_vert),
-                      selectedIcon: const Icon(Icons.more_vert),
-                      label: _adminText(currentLang, 'More', 'மேலும்', 'තවත්'),
-                    ),
-                  ],
-                )
-              : GlassNavBar(
-              selectedIndex: selectedIndex,
-              onTap: (index) async {
-                if (index == 4) {
-                  setState(() => _moreOpen = true);
-                  await Future<void>.delayed(const Duration(milliseconds: 380));
-                  if (!mounted) return;
-                  await _showMoreMenu(this.context, currentLang);
-                  if (mounted) setState(() => _moreOpen = false);
-                } else {
-                  _onItemTapped(index, context);
-                }
-              },
-              items: [
-                GlassNavItem(
-                  icon: AppIcons.home,
-                  activeIcon: AppIcons.homeActive,
-                  label: _adminText(currentLang, 'Home', 'முகப்பு', 'මුල් පිටුව'),
-                ),
-                GlassNavItem(
-                  icon: AppIcons.chat,
-                  activeIcon: AppIcons.chatActive,
-                  label: _adminText(currentLang, 'Chat', 'அரட்டை', 'කතාබස්'),
-                ),
-                GlassNavItem(
-                  icon: AppIcons.meetings,
-                  activeIcon: AppIcons.meetingsActive,
-                  label: _adminText(currentLang, 'Meetings', 'கூட்டம்', 'රැස්වීම්'),
-                ),
-                GlassNavItem(
-                  icon: Icons.people_outline,
-                  activeIcon: Icons.people,
-                  label: _adminText(currentLang, 'Members', 'உறுப்பினர்கள்', 'සාමාජිකයින්'),
-                ),
-                GlassNavItem(
-                  icon: Icons.more_vert,
-                  activeIcon: Icons.more_vert,
-                  label: _adminText(currentLang, 'More', 'மேலும்', 'තවත්'),
-                ),
-              ],
-            ))
+                ? NavigationBar(
+                    selectedIndex: selectedIndex,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    onDestinationSelected: (index) async {
+                      if (index == 4) {
+                        setState(() => _moreOpen = true);
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 380),
+                        );
+                        if (!mounted) return;
+                        await _showMoreMenu(this.context, currentLang);
+                        if (mounted) setState(() => _moreOpen = false);
+                      } else {
+                        _onItemTapped(index, context);
+                      }
+                    },
+                    destinations: [
+                      NavigationDestination(
+                        icon: Icon(AppIcons.home),
+                        selectedIcon: Icon(AppIcons.homeActive),
+                        label: _adminText(
+                          currentLang,
+                          'Home',
+                          'முகப்பு',
+                          'මුල් පිටුව',
+                        ),
+                      ),
+                      NavigationDestination(
+                        icon: Icon(AppIcons.chat),
+                        selectedIcon: Icon(AppIcons.chatActive),
+                        label: _adminText(
+                          currentLang,
+                          'Chat',
+                          'அரட்டை',
+                          'කතාබස්',
+                        ),
+                      ),
+                      NavigationDestination(
+                        icon: Icon(AppIcons.meetings),
+                        selectedIcon: Icon(AppIcons.meetingsActive),
+                        label: _adminText(
+                          currentLang,
+                          'Meetings',
+                          'கூட்டம்',
+                          'රැස්වීම්',
+                        ),
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.people_outline),
+                        selectedIcon: const Icon(Icons.people),
+                        label: _adminText(
+                          currentLang,
+                          'Members',
+                          'உறுப்பினர்கள்',
+                          'සාමාජිකයින්',
+                        ),
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.more_vert),
+                        selectedIcon: const Icon(Icons.more_vert),
+                        label: _adminText(
+                          currentLang,
+                          'More',
+                          'மேலும்',
+                          'තවත්',
+                        ),
+                      ),
+                    ],
+                  )
+                : GlassNavBar(
+                    selectedIndex: selectedIndex,
+                    onTap: (index) async {
+                      if (index == 4) {
+                        setState(() => _moreOpen = true);
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 380),
+                        );
+                        if (!mounted) return;
+                        await _showMoreMenu(this.context, currentLang);
+                        if (mounted) setState(() => _moreOpen = false);
+                      } else {
+                        _onItemTapped(index, context);
+                      }
+                    },
+                    items: [
+                      GlassNavItem(
+                        icon: AppIcons.home,
+                        activeIcon: AppIcons.homeActive,
+                        label: _adminText(
+                          currentLang,
+                          'Home',
+                          'முகப்பு',
+                          'මුල් පිටුව',
+                        ),
+                      ),
+                      GlassNavItem(
+                        icon: AppIcons.chat,
+                        activeIcon: AppIcons.chatActive,
+                        label: _adminText(
+                          currentLang,
+                          'Chat',
+                          'அரட்டை',
+                          'කතාබස්',
+                        ),
+                      ),
+                      GlassNavItem(
+                        icon: AppIcons.meetings,
+                        activeIcon: AppIcons.meetingsActive,
+                        label: _adminText(
+                          currentLang,
+                          'Meetings',
+                          'கூட்டம்',
+                          'රැස්වීම්',
+                        ),
+                      ),
+                      GlassNavItem(
+                        icon: Icons.people_outline,
+                        activeIcon: Icons.people,
+                        label: _adminText(
+                          currentLang,
+                          'Members',
+                          'உறுப்பினர்கள்',
+                          'සාමාජිකයින්',
+                        ),
+                      ),
+                      GlassNavItem(
+                        icon: Icons.more_vert,
+                        activeIcon: Icons.more_vert,
+                        label: _adminText(
+                          currentLang,
+                          'More',
+                          'மேலும்',
+                          'තවත්',
+                        ),
+                      ),
+                    ],
+                  ))
           : null,
     );
   }
@@ -1184,7 +1261,19 @@ class _MainShellState extends ConsumerState<MainShell> {
             _desktopSectionLabel(
               _adminText(language, 'PEOPLE', 'மக்கள்', 'පුද්ගලයින්'),
             ),
-            _desktopNavItem(context, Icons.person_add_alt_1_outlined, _adminText(language, 'Requests', '\u0B95\u0BCB\u0BB0\u0BBF\u0B95\u0BCD\u0B95\u0BC8\u0B95\u0BB3\u0BCD', '\u0D89\u0DBD\u0DCA\u0DBD\u0DD3\u0DB8\u0DCA'), location.startsWith('/app/requests'), () => context.go('/app/requests')), _desktopNavItem(
+            _desktopNavItem(
+              context,
+              Icons.person_add_alt_1_outlined,
+              _adminText(
+                language,
+                'Requests',
+                '\u0B95\u0BCB\u0BB0\u0BBF\u0B95\u0BCD\u0B95\u0BC8\u0B95\u0BB3\u0BCD',
+                '\u0D89\u0DBD\u0DCA\u0DBD\u0DD3\u0DB8\u0DCA',
+              ),
+              location.startsWith('/app/requests'),
+              () => context.push('/app/requests'),
+            ),
+            _desktopNavItem(
               context,
               AppIcons.groups,
               _adminText(language, 'Groups', 'குழுக்கள்', 'කණ්ඩායම්'),

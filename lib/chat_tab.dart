@@ -1,4 +1,4 @@
-import 'package:intl/intl.dart';
+﻿import 'package:intl/intl.dart';
 
 import 'chat_bell.dart';
 import 'airo_history.dart';
@@ -2280,14 +2280,53 @@ class _ChatTabState extends State<ChatTab> {
               groupId: group!.id,
               memberName: widget.memberName,
               contact: contact,
-              forwardContactsProvider: () {
+              forwardContactsProvider: () async {
                 if (!mounted ||
                     widget.memberId != memberId ||
                     widget.group?.id != group.id) {
                   return <MemberChatContact>[];
                 }
 
-                return _allContacts(memberId: memberId, group: group);
+                final contacts = _allContacts(
+                  memberId: memberId,
+                  group: group,
+                ).where(
+                  (contact) => contact.type != ChatContactType.teacher,
+                );
+
+                final teachers = await loadAcceptedTeachers();
+
+                if (!mounted ||
+                    widget.memberId != memberId ||
+                    widget.group?.id != group.id) {
+                  return <MemberChatContact>[];
+                }
+
+                final result = <MemberChatContact>[
+                  ...contacts,
+                ];
+
+                for (final teacher in teachers) {
+                  final email = teacher.teacherEmail.trim().toLowerCase();
+                  if (email.isEmpty) continue;
+
+                  MockChatStore.instance.startFirebaseSync(
+                    teacherEmail: email,
+                    groupId: group.id,
+                  );
+
+                  result.add(
+                    MemberChatContact(
+                      id: 'fbteacher:$email',
+                      name: teacher.teacher.isEmpty
+                          ? email
+                          : teacher.teacher,
+                      type: ChatContactType.teacher,
+                    ),
+                  );
+                }
+
+                return result;
               },
             ),
           ),
@@ -2431,3 +2470,4 @@ class _ChatTabState extends State<ChatTab> {
     );
   }
 }
+

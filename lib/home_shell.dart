@@ -1,3 +1,4 @@
+import 'widgets/member_reminder_board.dart';
 import 'member_payments_screen.dart';
 import 'services/demo_phone_auth_service.dart';
 import 'chat_group_store.dart';
@@ -797,55 +798,59 @@ class _HomeShellState extends State<HomeShell> {
           ],
         ),
         body: pages[_index],
-        bottomNavigationBar: !AppSettings.instance.glassTheme ? _buildPlainNav() : GlassNavBar(
-          selectedIndex: _moreOpen ? 4 : _index,
-          onTap: (i) async {
-            if (i == 4) {
-              setState(() => _moreOpen = true);
-              await Future<void>.delayed(const Duration(milliseconds: 380));
-              if (!mounted) return;
-              await _showMoreOptions();
-              if (mounted) setState(() => _moreOpen = false);
-            } else {
-              setState(() => _index = i);
-            }
-          },
-          items: [
-            GlassNavItem(
-              icon: AppIcons.home,
-              activeIcon: AppIcons.homeActive,
-              label: _tr('Home'),
-            ),
-            GlassNavItem(
-              icon: AppIcons.chat,
-              activeIcon: AppIcons.chatActive,
-              label: _tr('Chat'),
-            ),
-            GlassNavItem(
-              icon: Icons.campaign_outlined,
-              activeIcon: Icons.campaign,
-              label:
-                  MediaQuery.sizeOf(context).width < 600 &&
-                      AppSettings.instance.isTamil
-                  ? 'அறிவிப்பு'
-                  : _tr('Notices'),
-            ),
-            GlassNavItem(
-              icon: AppIcons.meetings,
-              activeIcon: AppIcons.meetingsActive,
-              label:
-                  MediaQuery.sizeOf(context).width < 600 &&
-                      AppSettings.instance.isTamil
-                  ? 'கூட்டம்'
-                  : _tr('Meetings'),
-            ),
-            GlassNavItem(
-              icon: Icons.more_horiz,
-              activeIcon: Icons.more_horiz,
-              label: _tr('More'),
-            ),
-          ],
-        ),
+        bottomNavigationBar: !AppSettings.instance.glassTheme
+            ? _buildPlainNav()
+            : GlassNavBar(
+                selectedIndex: _moreOpen ? 4 : _index,
+                onTap: (i) async {
+                  if (i == 4) {
+                    setState(() => _moreOpen = true);
+                    await Future<void>.delayed(
+                      const Duration(milliseconds: 380),
+                    );
+                    if (!mounted) return;
+                    await _showMoreOptions();
+                    if (mounted) setState(() => _moreOpen = false);
+                  } else {
+                    setState(() => _index = i);
+                  }
+                },
+                items: [
+                  GlassNavItem(
+                    icon: AppIcons.home,
+                    activeIcon: AppIcons.homeActive,
+                    label: _tr('Home'),
+                  ),
+                  GlassNavItem(
+                    icon: AppIcons.chat,
+                    activeIcon: AppIcons.chatActive,
+                    label: _tr('Chat'),
+                  ),
+                  GlassNavItem(
+                    icon: Icons.campaign_outlined,
+                    activeIcon: Icons.campaign,
+                    label:
+                        MediaQuery.sizeOf(context).width < 600 &&
+                            AppSettings.instance.isTamil
+                        ? 'அறிவிப்பு'
+                        : _tr('Notices'),
+                  ),
+                  GlassNavItem(
+                    icon: AppIcons.meetings,
+                    activeIcon: AppIcons.meetingsActive,
+                    label:
+                        MediaQuery.sizeOf(context).width < 600 &&
+                            AppSettings.instance.isTamil
+                        ? 'கூட்டம்'
+                        : _tr('Meetings'),
+                  ),
+                  GlassNavItem(
+                    icon: Icons.more_horiz,
+                    activeIcon: Icons.more_horiz,
+                    label: _tr('More'),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -894,6 +899,7 @@ class _HomeShellState extends State<HomeShell> {
       ],
     );
   }
+
   Future<void> _showMoreOptions() async {
     final theme = _buildMemberTheme();
 
@@ -2842,6 +2848,7 @@ class _HomeTab extends StatelessWidget {
         vertical: 20,
       ),
       children: [
+        const MemberReminderBoard(),
         MemberNoticeBoard(notices: notices),
         const SizedBox(height: 20),
         TimetableBoard(group: group, member: member),

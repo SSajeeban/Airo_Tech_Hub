@@ -61,10 +61,34 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/members/$(myEmail()));
       allow read: if signedIn()
           && (resource.data.studentEmail == myEmail() || resource.data.teacherEmail == myEmail());
-      allow update: if signedIn()
-          && resource.data.teacherEmail == myEmail()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
-          && request.resource.data.status in ["accepted", "rejected"];
+
+      allow get: if signedIn()
+          && !exists(/databases/$(database)/documents/requests/$(id));
+      allow update: if signedIn() && (
+          (
+            isAdmin()
+            && resource.data.teacherEmail == myEmail()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+            && (
+              (
+                resource.data.status == "pending"
+                && request.resource.data.status in ["accepted", "rejected"]
+              )
+              || (
+                resource.data.status == "accepted"
+                && request.resource.data.status == "removed"
+              )
+            )
+          )
+          || (
+            resource.data.studentEmail == myEmail()
+            && resource.data.status in ["removed", "rejected"]
+            && request.resource.data.status == "pending"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "createdAt"])
+            && request.resource.data.createdAt == request.time
+            && exists(/databases/$(database)/documents/members/$(myEmail()))
+          )
+      );
       allow delete: if false;
     }
 
@@ -171,6 +195,60 @@ service cloud.firestore {
           && (resource.data.teacherEmail == myEmail() || acceptedBy(resource.data.teacherEmail));
       allow create: if isAdmin() && request.resource.data.teacherEmail == myEmail();
       allow delete: if isAdmin() && resource.data.teacherEmail == myEmail();
+    }
+
+    // Teacher-to-member reminders.
+    function reminderAccepted(data) {
+      return exists(/databases/$(database)/documents/requests/$(data.studentEmail + "__" + data.teacherEmail))
+          && get(/databases/$(database)/documents/requests/$(data.studentEmail + "__" + data.teacherEmail)).data.status == "accepted";
+    }
+
+    function validMemberReminder(data) {
+      return data.keys().hasAll([
+          "teacherEmail", "teacherName", "studentEmail",
+          "type", "message", "duration", "createdAt"
+        ])
+        && data.keys().hasOnly([
+          "teacherEmail", "teacherName", "studentEmail",
+          "type", "message", "duration", "createdAt"
+        ])
+        && data.teacherEmail is string
+        && data.teacherName is string
+        && data.teacherName.size() <= 200
+        && data.studentEmail is string
+        && data.type in ["Payment", "Class", "Other"]
+        && data.message is string
+        && data.message.size() > 0
+        && data.message.size() <= 1000
+        && data.duration in ["24h", "permanent"]
+        && data.createdAt is timestamp;
+    }
+
+    match /memberReminders/{id} {
+      allow read: if signedIn()
+          && (
+            resource.data.studentEmail == myEmail()
+            || (
+              isAdmin()
+              && resource.data.teacherEmail == myEmail()
+            )
+          );
+
+      allow create: if isAdmin()
+          && validMemberReminder(request.resource.data)
+          && request.resource.data.teacherEmail == myEmail()
+          && request.resource.data.createdAt == request.time
+          && reminderAccepted(request.resource.data);
+
+      allow update: if isAdmin()
+          && resource.data.teacherEmail == myEmail()
+          && validMemberReminder(request.resource.data)
+          && reminderAccepted(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["type", "message", "duration"]);
+
+      allow delete: if isAdmin()
+          && resource.data.teacherEmail == myEmail();
     }
 
     match /{document=**} {
